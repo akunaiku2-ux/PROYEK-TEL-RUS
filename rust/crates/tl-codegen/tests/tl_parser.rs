@@ -2,6 +2,7 @@
 
 use tl_codegen::MAX_TOTAL_BYTES;
 use tl_codegen::ast::{Decl, DefKind, TypeExpr};
+use tl_codegen::crc::declared_id;
 use tl_codegen::parser::{extend, parse};
 use tl_codegen::semantic::validate;
 
@@ -36,10 +37,12 @@ fn api_tier_parses_with_crc_verified_ids() {
 fn mtproto_tier_computes_absent_ids() {
     let schema = parse("schemas/mtproto.tl", MTPROTO_TL).expect("mtproto.tl harus parse");
     assert_eq!(schema.definitions.len(), 54);
+    // Parser mengisi id hasil-hitung sebagai Some — kenali ketiadaan id
+    // eksplisit dari baris sumbernya.
     let absent: Vec<&str> = schema
         .definitions
         .iter()
-        .filter(|def| def.id.is_none())
+        .filter(|def| declared_id(&def.source_line).is_none())
         .map(|def| def.name.as_str())
         .collect();
     assert_eq!(
@@ -184,7 +187,7 @@ fn malformed_inputs_are_rejected() {
 #[test]
 fn semantic_rejects_bad_flag_and_generic_references() {
     // Kondisi memakai bendera yang belum ada.
-    let schema = parse("x.tl", "foo ? flags.0?int = X;").expect("parse ok");
+    let schema = parse("x.tl", "foo ? x:flags.0?int = X;").expect("parse ok");
     let err = validate(&schema).expect_err("harus ditolak");
     assert!(err.reason.contains("bendera"), "{err}");
 
