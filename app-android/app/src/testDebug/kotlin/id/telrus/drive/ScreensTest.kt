@@ -180,10 +180,10 @@ class FlowTest {
     @Test
     fun `adding an account is unavailable when phone auth is not wired`() {
         val app = RuntimeEnvironment.getApplication()
-        open(Route.ACCOUNTS, UniFFIEngineGateway(app.filesDir, app.cacheDir) {})
-        rule.onNodeWithContentDescription(text(R.string.accounts_add)).assertIsNotEnabled()
-        val add = rule.onNodeWithContentDescription(text(R.string.accounts_add)).fetchSemanticsNode()
-        assertEquals(text(R.string.engine_missing_short), add.config[SemanticsProperties.StateDescription])
+        val session = open(Route.ACCOUNTS, UniFFIEngineGateway(app.filesDir, app.cacheDir) {})
+        rule.onNodeWithContentDescription(session.text(R.string.accounts_add)).assertIsNotEnabled()
+        val add = rule.onNodeWithContentDescription(session.text(R.string.accounts_add)).fetchSemanticsNode()
+        assertEquals(session.text(R.string.engine_missing_short), add.config[SemanticsProperties.StateDescription])
     }
 
     @Test
