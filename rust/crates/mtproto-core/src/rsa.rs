@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
 use crate::ige;
-use crate::{CoreError, AES_KEY_BYTES};
+use crate::{AES_KEY_BYTES, CoreError};
 
 /// Berkas kunci resmi (disematkan saat kompilasi).
 const KEYS_JSON: &str = include_str!("../../../../schemas/telegram_rsa_keys.json");

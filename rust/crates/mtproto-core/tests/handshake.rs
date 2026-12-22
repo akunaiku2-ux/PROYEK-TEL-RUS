@@ -120,7 +120,11 @@ fn official_handshake_reproduces_byte_exact() {
     let msg_id = le_u64(&fixture.constants.msg_id_req_dh);
     let req_packet = must(hs.make_req_dh_params(msg_id, &random), "req_dh");
     let official_req = decode_hex(&fixture.packets.req_dh_params_sent);
-    assert_eq!(req_packet.len(), official_req.len(), "panjang req_DH_params");
+    assert_eq!(
+        req_packet.len(),
+        official_req.len(),
+        "panjang req_DH_params"
+    );
     let server_dh = decode_hex(&fixture.packets.server_dh_params_ok_received);
     must(hs.handle_server_dh_params(&server_dh), "server_dh");
     let info = hs.server_dh().expect("info server dh");
@@ -160,8 +164,7 @@ fn factor_pq_matches_official_sample() {
 fn dh_validation_accepts_official_and_rejects_bad() {
     let fixture = load_fixture();
     let prime = BigUint::from_bytes_be(&decode_hex(&fixture.constants.dh_prime));
-    dh::validate_dh(&prime, fixture.constants.g)
-        .expect("validasi resmi");
+    dh::validate_dh(&prime, fixture.constants.g).expect("validasi resmi");
     assert!(dh::validate_dh(&prime, 8).is_err(), "g=8 ditolak");
     let small = BigUint::from(23u32);
     assert!(dh::validate_dh(&small, 5).is_err(), "bukan 2048 bit");

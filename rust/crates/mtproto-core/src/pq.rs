@@ -93,9 +93,5 @@ fn brent(n: u128, c: u128) -> Option<u128> {
             steps += 1;
         }
     }
-    if g > 1 && g < n {
-        Some(g)
-    } else {
-        None
-    }
+    if g > 1 && g < n { Some(g) } else { None }
 }
