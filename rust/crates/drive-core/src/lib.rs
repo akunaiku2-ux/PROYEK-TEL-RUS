@@ -20,9 +20,23 @@ pub use events::{AuthState, CacheCategory, EngineEvent, SecurityWarningKind, Tra
 /// Versi crate = versi kontrak (`core-contract-v0.1.0`).
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-// Versi kontrak dikunci saat kompilasi (lihat catatan const assertion di crate scaffold).
+// Versi kontrak dikunci saat kompilasi. `==` pada &str memanggil PartialEq yang
+// belum const-stable, jadi bandingkan byte-per-byte secara eksplisit.
 const _: () = {
-    assert!(CORE_VERSION == "0.1.0");
+    const fn same(a: &[u8], b: &[u8]) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i = 0;
+        while i < a.len() {
+            if a[i] != b[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+    assert!(same(CORE_VERSION.as_bytes(), b"0.1.0"));
 };
 
 #[cfg(test)]

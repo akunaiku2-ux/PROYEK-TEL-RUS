@@ -20,7 +20,21 @@ pub const MAX_TTL_SECS: u32 = 86400;
 // gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
 // bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
 const _: () = {
-    assert!(BIND_HOST == "127.0.0.1");
+    const fn same(a: &[u8], b: &[u8]) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i = 0;
+        while i < a.len() {
+            if a[i] != b[i] {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+    // `==` pada &str belum const-stable — bandingkan byte-per-byte.
+    assert!(same(BIND_HOST.as_bytes(), b"127.0.0.1"));
     assert!(TOKEN_HEX_LEN == 32);
     assert!(MIN_TTL_SECS < MAX_TTL_SECS);
     assert!(MAX_TTL_SECS == 86400);
