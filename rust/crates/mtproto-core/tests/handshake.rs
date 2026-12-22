@@ -153,7 +153,10 @@ fn official_handshake_reproduces_byte_exact() {
 #[test]
 fn factor_pq_matches_official_sample() {
     let fixture = load_fixture();
-    let (p, q) = must(pq::factor_pq(fixture.constants.pq_value), "faktorisasi");
+    let (p, q) = must(
+        pq::factor_pq(fixture.constants.pq_value.into()),
+        "faktorisasi",
+    );
     assert_eq!(p, fixture.constants.p_value);
     assert_eq!(q, fixture.constants.q_value);
     assert!(pq::factor_pq(17).is_err(), "prima harus ditolak");
@@ -228,7 +231,7 @@ fn rsa_unpad_roundtrip_without_rsa() {
 #[test]
 fn wrong_order_is_rejected() {
     let fixture = load_fixture();
-    let mut hs = sample_handshake(&fixture);
+    let hs = sample_handshake(&fixture);
     let result = hs.make_req_dh_params(4, &[0u8; 512]);
     let err = result.expect_err("harus gagal");
     assert!(matches!(err, CoreError::HandshakePhase(_)));
