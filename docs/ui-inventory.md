@@ -61,6 +61,7 @@ Handoff berlabel `handoff:ui-to-core`:
 - [#8](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/8): kunci database dari DPAPI (Windows).
 - [#9](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/9): nilai yang dapat diubah tetapi tidak dapat dibaca kembali, dan error `Crypto`.
 - [#10](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/10): field opsi unggah, unduhan, torrent, batas kecepatan, dan log.
+- [#12](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/12): implementasi metadata detail dan pemindahan folder pada `drive-core`.
 
 ## Batasan umum
 
@@ -288,7 +289,7 @@ Tekan lama atau klik kanan pada file.
 - FloodWait/Cooldown: Tidak berlaku.
 
 ### Validasi
-Nama baru divalidasi. Pindah ke sampah meminta konfirmasi.
+Nama baru divalidasi. Pindah ke sampah meminta konfirmasi. Menu konteks memilih `rename_folder` untuk folder dan `rename_file` untuk berkas.
 
 ### Engine Contract
 - API: `move_file`, `copy_file`, `rename_file`, `rename_folder`, `set_favorite`, `set_offline_pinned`, `enqueue_download_file`, `create_stream_url`, `trash_file`
@@ -544,7 +545,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 
 ### Test
 - Unit dan state: Pindah akun membuang data akun lama.
-- UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
+- UI: `ScreensTest` (4 tampilan), tombol tambah nonaktif dan menjelaskan alasan tanpa `start_phone`; `ui/tests.rs` (dua bahasa, tema, ukuran terkecil) memastikan aksi tambah tidak berjalan saat fungsi tidak tersedia.
 - Failure path: mode tanpa engine digambar dan diperiksa.
 
 ### Acceptance Criteria

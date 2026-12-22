@@ -180,7 +180,13 @@ fun EngineButton(
 fun EngineGlyph(function: String, @DrawableRes icon: Int, @StringRes label: Int, enabled: Boolean = true, onClick: () -> Unit) {
     val vm = LocalVm.current
     val state by vm.state.collectAsStateWithLifecycle()
-    GlyphButton(icon, label, enabled && vm.store.provides(function) && !state.isBusy(function), onClick = onClick)
+    val provided = vm.store.provides(function)
+    val missing = stringResource(R.string.engine_missing_short)
+    IconButton(
+        onClick,
+        modifier = if (provided) Modifier else Modifier.semantics { stateDescription = missing },
+        enabled = enabled && provided && !state.isBusy(function),
+    ) { Glyph(icon, stringResource(label), tint = if (provided) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /** Says why the controls around it are disabled. Shows nothing when the function exists. */
