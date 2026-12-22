@@ -1,0 +1,625 @@
+//! Mock server MTProto loopback (test-only): memerankan sisi server
+//! Telegram di atas `mtproto-core` — handshake DH dengan prima resmi,
+//! RSA_PAD dekripsi privat, record layer, dan skenario respons RPC.
+//!
+//! Bukan tes terhadap layanan Telegram nyata (Master Prompt §0.4 butir 12):
+//! seluruh percakapan terjadi di `127.0.0.1` dengan kunci RSA mock.
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use mtproto_core::binary::{ByteReader, ByteWriter};
+use mtproto_core::kdf::{Direction, auth_key_id};
+use mtproto_core::msg_id::msg_id_time;
+use mtproto_core::record::{RecordLayer, SealParams, open_unencrypted, seal_unencrypted};
+use mtproto_core::rsa::{rsa_decrypt_private, rsa_unpad};
+use mtproto_core::{CoreError, ige};
+use serde::Deserialize;
+use sha1::{Digest, Sha1};
+
+/// Jam dasar seluruh mock (Unix detik; muat dalam `i32` TL `server_time`).
+pub const TEST_TIME: i64 = 1_800_000_000;
+
+/// Salt pengganti yang dipakai skenario `BadServerSalt`.
+pub const REPLACEMENT_SALT: [u8; 8] = [0x11; 8];
+
+/// Skenario respons RPC setelah handshake.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scenario {
+    /// `rpc_result` sukses langsung.
+    Plain,
+    /// `bad_server_salt` lalu hasil pada kirim ulang.
+    BadServerSalt,
+    /// `bad_msg_notification` kode 16 (terlalu tua) + lompatan jam server.
+    ClockResync,
+    /// `rpc_error` `FLOOD_WAIT_5`.
+    FloodWait,
+    /// `rpc_error` `FILE_MIGRATE_2`.
+    Migrate,
+}
+
+/// Berkas kunci RSA mock (format `Keyring::from_json` + `d_hex` privat).
+const FIXTURE_JSON: &str = include_str!("../fixtures/mock_rsa_key.json");
+/// Prima DH resmi Telegram (dari fixture handshake `mtproto-core`).
+const DH_PRIME_HEX: &str = include_str!("../fixtures/dh_prime.txt");
+
+/// `req_pq_multi#be7e8ef1`.
+const REQ_PQ_MULTI: u32 = 0xbe7e_8ef1;
+/// `resPQ#05162463`.
+const RES_PQ: u32 = 0x0516_2463;
+/// `req_DH_params#d712e4be`.
+const REQ_DH_PARAMS: u32 = 0xd712_e4be;
+/// `server_DH_params_ok#d0e8075c`.
+const SERVER_DH_PARAMS_OK: u32 = 0xd0e8_075c;
+/// `server_DH_inner_data#b5890dba`.
+const SERVER_DH_INNER_DATA: u32 = 0xb589_0dba;
+/// `set_client_DH_params#f5045f1f`.
+const SET_CLIENT_DH_PARAMS: u32 = 0xf504_5f1f;
+/// `client_DH_inner_data#6643b654`.
+const CLIENT_DH_INNER_DATA: u32 = 0x6643_b654;
+/// `dh_gen_ok#3bcbf734`.
+const DH_GEN_OK: u32 = 0x3bcb_f734;
+/// `p_q_inner_data_dc#a9f55f95`.
+const P_Q_INNER_DATA_DC: u32 = 0xa9f5_5f95;
+/// `rpc_result#f35c6d01`.
+const RPC_RESULT: u32 = 0xf35c_6d01;
+/// `rpc_error#2144ca19`.
+const RPC_ERROR: u32 = 0x2144_ca19;
+/// `bad_msg_notification#a7eff811`.
+const BAD_MSG_NOTIFICATION: u32 = 0xa7ef_f811;
+/// `bad_server_salt#edab447b`.
+const BAD_SERVER_SALT: u32 = 0xedab_447b;
+/// `vector#1cb5c415` (peti `Vector<long>`).
+const VECTOR_LONG: u32 = 0x1cb5_c415;
+/// `help.getConfig#c4f9186b`.
+pub const HELP_GET_CONFIG: u32 = 0xc4f9_186b;
+/// `boolTrue#997275b5` — objek hasil semu untuk `rpc_result`.
+const BOOL_TRUE: u32 = 0x9972_75b5;
+
+/// Prima `p` dan `q` mock (keduanya prima ganjil; `pq ≤ u64::MAX` agar
+/// faktorisasi Brent di `mtproto-core` menerimanya).
+const MOCK_P: u64 = 2_147_483_647; // 2^31 − 1 (Mersenne)
+const MOCK_Q: u64 = 4_294_967_291; // 2^32 − 5
+/// Generator DH mock (`g ∈ {2..7}`).
+const MOCK_G: u32 = 3;
+/// Rahasia DH server mock (deterministik untuk test reproduktif).
+const MOCK_DH_SECRET: [u8; 32] = [0x42; 32];
+
+/// Fixture `mock_rsa_key.json` (kunci publik + eksponen privat test).
+#[derive(Deserialize)]
+struct Fixture {
+    keys: Vec<KeyEntry>,
+}
+
+/// Satu entri kunci mock.
+#[derive(Deserialize)]
+struct KeyEntry {
+    /// Modulus hex.
+    n_hex: String,
+    /// Eksponen publik hex.
+    e_hex: String,
+    /// Eksponen privat hex (hanya untuk dekripsi sisi server).
+    d_hex: String,
+    /// Fingerprint hex 8 byte.
+    fingerprint_hex: String,
+}
+
+/// Jalankan mock di loopback; mengembalikan alamat + handle yang pada
+/// akhirnya menghasilkan `auth_key_id` server (dibandingkan dengan klien).
+pub fn spawn_mock(
+    scenario: Scenario,
+    time_jump_secs: i64,
+) -> (SocketAddr, JoinHandle<Result<i64, String>>) {
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .expect("bind mock loopback");
+    let addr = listener.local_addr().expect("alamat mock");
+    let handle = thread::spawn(move || {
+        let (stream, _) = listener.accept().expect("terima koneksi");
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+        let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+        serve(stream, scenario, time_jump_secs)
+    });
+    (addr, handle)
+}
+
+/// Baca satu paket framing `u32` panjang big-endian.
+pub fn read_packet(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
+    let mut len_bytes = [0u8; 4];
+    stream
+        .read_exact(&mut len_bytes)
+        .map_err(|e| format!("baca panjang: {e}"))?;
+    let len = u32::from_be_bytes(len_bytes) as usize;
+    if len > 16 * 1024 * 1024 {
+        return Err(format!("panjang paket tidak wajar: {len}"));
+    }
+    let mut buf = vec![0u8; len];
+    stream
+        .read_exact(&mut buf)
+        .map_err(|e| format!("baca isi paket: {e}"))?;
+    Ok(buf)
+}
+
+/// Tulis satu paket dengan framing panjang.
+pub fn write_packet(stream: &mut TcpStream, packet: &[u8]) -> Result<(), String> {
+    let len = (packet.len() as u32).to_be_bytes();
+    stream
+        .write_all(&len)
+        .map_err(|e| format!("tulis panjang: {e}"))?;
+    stream
+        .write_all(packet)
+        .map_err(|e| format!("tulis isi: {e}"))?;
+    stream.flush().map_err(|e| format!("flush: {e}"))
+}
+
+/// Sisi server: handshake penuh lalu skenario RPC.
+fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, String> {
+    let fixture: Fixture = serde_json::from_str(FIXTURE_JSON)
+        .map_err(|e| format!("{e}"))?;
+    let key = fixture.keys.first().ok_or("fixture tanpa kunci")?;
+    let modulus = num_bigint::BigUint::from_bytes_be(&hex(&key.n_hex)?);
+    let private = num_bigint::BigUint::from_bytes_be(&hex(&key.d_hex)?);
+    let fingerprint = i64::from_le_bytes(hex8(&key.fingerprint_hex)?);
+
+    let prime = num_bigint::BigUint::from_bytes_be(&hex(DH_PRIME_HEX)?);
+    let generator = num_bigint::BigUint::from(MOCK_G);
+    let secret = num_bigint::BigUint::from_bytes_be(&MOCK_DH_SECRET);
+    let authority_now = TEST_TIME + jump;
+
+    // ---- langkah 1: req_pq_multi → resPQ
+    let packet = read_packet(&mut stream)?;
+    let message = open_unencrypted(&packet).map_err(err_core)?;
+    let mut reader = ByteReader::new(&message.body);
+    if reader.read_u32().map_err(err_core)? != REQ_PQ_MULTI {
+        return Err("bukan req_pq_multi".into());
+    }
+    let nonce = read_arr16(&mut reader)?;
+    let server_nonce = [0x66u8; 16];
+    let pq_value = MOCK_P * MOCK_Q;
+    let mut body = ByteWriter::new();
+    body.write_u32(RES_PQ);
+    body.write_bytes(&nonce);
+    body.write_bytes(&server_nonce);
+    write_tl_aligned(&mut body, &pq_value.to_be_bytes())?;
+    body.write_u32(VECTOR_LONG);
+    body.write_u32(1);
+    body.write_i64(fingerprint);
+    let mut counter = 1u64;
+    let reply = seal_unencrypted(server_msg_id(&mut counter, TEST_TIME), body.as_slice())
+        .map_err(err_core)?;
+    write_packet(&mut stream, &reply)?;
+
+    // ---- langkah 2: req_DH_params → server_DH_params_ok
+    let packet = read_packet(&mut stream)?;
+    let message = open_unencrypted(&packet).map_err(err_core)?;
+    let mut reader = ByteReader::new(&message.body);
+    if reader.read_u32().map_err(err_core)? != REQ_DH_PARAMS {
+        return Err("bukan req_DH_params".into());
+    }
+    if read_arr16(&mut reader)? != nonce {
+        return Err("nonce req_DH tidak cocok".into());
+    }
+    if read_arr16(&mut reader)? != server_nonce {
+        return Err("server_nonce req_DH tidak cocok".into());
+    }
+    let p_field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
+    reader.align4().map_err(err_core)?;
+    let q_field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
+    reader.align4().map_err(err_core)?;
+    if p_field != MOCK_P.to_be_bytes() || q_field != MOCK_Q.to_be_bytes() {
+        return Err("p/q tidak sesuai resPQ".into());
+    }
+    if reader.read_i64().map_err(err_core)? != fingerprint {
+        return Err("fingerprint berbeda".into());
+    }
+    let encrypted = reader.read_tl_bytes().map_err(err_core)?.to_vec();
+    reader.align4().map_err(err_core)?;
+    let key_aes = rsa_decrypt_private(&modulus, &private, &encrypted)
+        .map_err(err_core)?;
+    let data_with_padding = rsa_unpad(&key_aes).map_err(err_core)?;
+    let mut inner_reader = ByteReader::new(&data_with_padding);
+    if inner_reader.read_u32().map_err(err_core)? != P_Q_INNER_DATA_DC {
+        return Err("bukan p_q_inner_data_dc".into());
+    }
+    if read_tl_vec(&mut inner_reader)? != pq_value.to_be_bytes() {
+        return Err("pq inner tidak sama dengan resPQ".into());
+    }
+    if read_tl_vec(&mut inner_reader)? != MOCK_P.to_be_bytes() {
+        return Err("p inner tidak sama".into());
+    }
+    if read_tl_vec(&mut inner_reader)? != MOCK_Q.to_be_bytes() {
+        return Err("q inner tidak sama".into());
+    }
+    if read_arr16(&mut inner_reader)? != nonce {
+        return Err("nonce inner tidak cocok".into());
+    }
+    if read_arr16(&mut inner_reader)? != server_nonce {
+        return Err("server_nonce inner tidak cocok".into());
+    }
+    let mut new_nonce = [0u8; 32];
+    new_nonce.copy_from_slice(inner_reader.read_bytes(32).map_err(err_core)?);
+    let _dc = inner_reader.read_u32().map_err(err_core)?;
+
+    let g_a = generator.modpow(&secret, &prime);
+    let mut dh_inner = ByteWriter::new();
+    dh_inner.write_u32(SERVER_DH_INNER_DATA);
+    dh_inner.write_bytes(&nonce);
+    dh_inner.write_bytes(&server_nonce);
+    dh_inner.write_u32(MOCK_G);
+    write_tl_aligned(&mut dh_inner, &prime.to_bytes_be())?;
+    write_tl_aligned(&mut dh_inner, &g_a.to_bytes_be())?;
+    dh_inner.write_u32(TEST_TIME as u32);
+    let dh_inner = dh_inner.into_vec();
+    let mut answer = sha1(&dh_inner).to_vec();
+    answer.extend_from_slice(&dh_inner);
+    let pad = (16 - answer.len() % 16) % 16;
+    answer.extend(std::iter::repeat_n(0u8, pad));
+    let (tmp_key, tmp_iv) = tmp_aes_keys(&new_nonce, &server_nonce);
+    ige::encrypt(&tmp_key, &tmp_iv, &mut answer)
+        .map_err(err_core)?;
+    let mut body = ByteWriter::new();
+    body.write_u32(SERVER_DH_PARAMS_OK);
+    body.write_bytes(&nonce);
+    body.write_bytes(&server_nonce);
+    write_tl_aligned(&mut body, &answer)?;
+    let reply = seal_unencrypted(server_msg_id(&mut counter, TEST_TIME), body.as_slice())
+        .map_err(err_core)?;
+    write_packet(&mut stream, &reply)?;
+
+    // ---- langkah 3: set_client_DH_params → dh_gen_ok
+    let packet = read_packet(&mut stream)?;
+    let message = open_unencrypted(&packet).map_err(err_core)?;
+    let mut reader = ByteReader::new(&message.body);
+    if reader.read_u32().map_err(err_core)? != SET_CLIENT_DH_PARAMS {
+        return Err("bukan set_client_DH_params".into());
+    }
+    if read_arr16(&mut reader)? != nonce {
+        return Err("nonce set_client tidak cocok".into());
+    }
+    if read_arr16(&mut reader)? != server_nonce {
+        return Err("server_nonce set_client tidak cocok".into());
+    }
+    let plain_field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
+    reader.align4().map_err(err_core)?;
+    let mut plain = plain_field;
+    ige::decrypt(&tmp_key, &tmp_iv, &mut plain)
+        .map_err(err_core)?;
+    if plain.len() < 20 {
+        return Err("jawaban client_DH terlalu pendek".into());
+    }
+    let mut data_reader = ByteReader::new(&plain[20..]);
+    if data_reader.read_u32().map_err(err_core)? != CLIENT_DH_INNER_DATA {
+        return Err("bukan client_DH_inner_data".into());
+    }
+    if read_arr16(&mut data_reader)? != nonce {
+        return Err("nonce client inner tidak cocok".into());
+    }
+    if read_arr16(&mut data_reader)? != server_nonce {
+        return Err("server_nonce client inner tidak cocok".into());
+    }
+    let _retry = data_reader.read_u64().map_err(err_core)?;
+    let g_b_field = read_tl_vec(&mut data_reader)?;
+    let data_len = data_reader.position();
+    if plain[..20] != sha1(&plain[20..20 + data_len]) {
+        return Err("hash client_DH tidak cocok".into());
+    }
+    let g_b = num_bigint::BigUint::from_bytes_be(&g_b_field);
+    let mut auth_key = g_b.modpow(&secret, &prime).to_bytes_be();
+    if auth_key.len() > 256 {
+        return Err("auth_key terlalu panjang".into());
+    }
+    while auth_key.len() < 256 {
+        auth_key.insert(0, 0);
+    }
+    let aux = sha1(&auth_key);
+    let mut hasher = Sha1::new();
+    hasher.update(new_nonce);
+    hasher.update([1u8]);
+    hasher.update(&aux[..8]);
+    let digest = hasher.finalize();
+    let mut hash1 = [0u8; 16];
+    hash1.copy_from_slice(&digest[4..20]);
+    let mut body = ByteWriter::new();
+    body.write_u32(DH_GEN_OK);
+    body.write_bytes(&nonce);
+    body.write_bytes(&server_nonce);
+    body.write_bytes(&hash1);
+    let reply = seal_unencrypted(server_msg_id(&mut counter, TEST_TIME), body.as_slice())
+        .map_err(err_core)?;
+    write_packet(&mut stream, &reply)?;
+
+    let record = RecordLayer::new(&auth_key).map_err(err_core)?;
+    let server_auth_key_id = auth_key_id(&auth_key).map_err(err_core)?;
+    let mut server_salt = [0u8; 8];
+    for i in 0..8 {
+        server_salt[i] = new_nonce[i] ^ server_nonce[i];
+    }
+    let mut side = ServerSide {
+        record,
+        salt: server_salt,
+        session_id: None,
+        basis: TEST_TIME,
+        msg_counter: counter,
+        seq: 0,
+    };
+
+    // ---- fase RPC
+    match scenario {
+        Scenario::Plain => {
+            let request = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            let result = rpc_result_body(request.msg_id, &BOOL_TRUE.to_le_bytes())?;
+            side.send(&mut stream, &result)?;
+        }
+        Scenario::BadServerSalt => {
+            let request = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            let note = bad_server_salt_body(request.msg_id, request.seq_no, REPLACEMENT_SALT)?;
+            side.send(&mut stream, &note)?;
+            side.salt = REPLACEMENT_SALT;
+            let resent = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(resent.msg_id);
+            if resent.body != request.body {
+                return Err("kirim ulang membawa body berbeda".into());
+            }
+            let result = rpc_result_body(resent.msg_id, &BOOL_TRUE.to_le_bytes())?;
+            side.send(&mut stream, &result)?;
+        }
+        Scenario::ClockResync => {
+            let request = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            if request.msg_id_time >= authority_now - 300 {
+                return Err("msg_id klien seharusnya terlalu tua".into());
+            }
+            let notification = bad_msg_notification_body(request.msg_id, request.seq_no, 16)?;
+            side.send(&mut stream, &notification)?;
+            let resent = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(resent.msg_id);
+            if resent.msg_id_time < authority_now - 300 {
+                return Err("kirim ulang masih terlalu tua setelah resync".into());
+            }
+            let result = rpc_result_body(resent.msg_id, &BOOL_TRUE.to_le_bytes())?;
+            side.send(&mut stream, &result)?;
+        }
+        Scenario::FloodWait => {
+            let request = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            let error = rpc_error_body(420, "FLOOD_WAIT_5")?;
+            let result = rpc_result_body(request.msg_id, &error)?;
+            side.send(&mut stream, &result)?;
+        }
+        Scenario::Migrate => {
+            let request = side.read_request(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            let error = rpc_error_body(303, "FILE_MIGRATE_2")?;
+            let result = rpc_result_body(request.msg_id, &error)?;
+            side.send(&mut stream, &result)?;
+        }
+    }
+    Ok(server_auth_key_id)
+}
+
+/// Satu permintaan RPC terbuka dari klien.
+struct RpcRequest {
+    /// `msg_id` permintaan (basis waktu respons).
+    msg_id: u64,
+    /// Waktu yang tertanam di `msg_id`.
+    msg_id_time: i64,
+    /// `seq_no` konten-terkait.
+    seq_no: u32,
+    /// Body TL mentah.
+    body: Vec<u8>,
+}
+
+/// State kripto sisi server setelah handshake.
+struct ServerSide {
+    /// Lapisan record sesi.
+    record: RecordLayer,
+    /// Salt berlaku (diperbarui oleh `bad_server_salt`).
+    salt: [u8; 8],
+    /// `session_id` klien (dipantulkan pada respons; `None` sebelum RPC pertama).
+    session_id: Option<u64>,
+    /// Basis waktu `msg_id` respons (waktu klien terakhir).
+    basis: i64,
+    /// Penghitung `msg_id` ganjil server.
+    msg_counter: u64,
+    /// Penghitung `seq_no` konten server.
+    seq: u32,
+}
+
+impl ServerSide {
+    /// Terima satu paket RPC klien dan validasi header sesi.
+    fn read_request(&mut self, stream: &mut TcpStream) -> Result<RpcRequest, String> {
+        let packet = read_packet(stream)?;
+        let outer = self
+            .record
+            .open(Direction::ClientToServer, &packet)
+            .map_err(err_core)?;
+        if outer.server_salt != self.salt {
+            return Err("salt permintaan tidak cocok".into());
+        }
+        match self.session_id {
+            None => self.session_id = Some(outer.session_id),
+            Some(expected) if expected != outer.session_id => {
+                return Err("session_id permintaan berbeda".into());
+            }
+            Some(_) => {}
+        }
+        let mut reader = ByteReader::new(&outer.body);
+        if reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
+            return Err("bukan help.getConfig".into());
+        }
+        reader.finish().map_err(err_core)?;
+        Ok(RpcRequest {
+            msg_id: outer.msg_id,
+            msg_id_time: msg_id_time(outer.msg_id),
+            seq_no: outer.seq_no,
+            body: outer.body.clone(),
+        })
+    }
+
+    /// Segel dan kirim body server (msg_id ganjil, basis waktu klien).
+    fn send(&mut self, stream: &mut TcpStream, body: &[u8]) -> Result<(), String> {
+        self.msg_counter += 2;
+        let msg_id = ((self.basis as u64) << 32) | self.msg_counter;
+        let session_id = self.session_id.ok_or("session_id belum diketahui")?;
+        let seq_no = self.seq * 2 + 1;
+        self.seq += 1;
+        let padding = [0u8; 32];
+        let params = SealParams {
+            direction: Direction::ServerToClient,
+            server_salt: self.salt,
+            session_id,
+            msg_id,
+            seq_no,
+            body,
+            padding: &padding,
+        };
+        let packet = self.record.seal(&params).map_err(err_core)?;
+        write_packet(stream, &packet)
+    }
+}
+
+/// `msg_id` server: basis waktu << 32 | penghitung ganjil.
+fn server_msg_id(counter: &mut u64, basis: i64) -> u64 {
+    *counter += 2;
+    ((basis as u64) << 32) | *counter
+}
+
+/// Tulis field `bytes` TL lalu pad ke kelipatan 4 — `ByteWriter` tidak
+/// mempadding sendiri dan pembaca (`align4`) menuntutnya.
+fn write_tl_aligned(body: &mut ByteWriter, data: &[u8]) -> Result<(), String> {
+    body.write_tl_bytes(data).map_err(err_core)?;
+    let rem = body.len() % 4;
+    if rem != 0 {
+        body.write_bytes(&[0u8, 0u8, 0u8, 0u8][..4 - rem]);
+    }
+    Ok(())
+}
+
+/// Body `rpc_result` dengan objek hasil mentah.
+fn rpc_result_body(req_msg_id: u64, result: &[u8]) -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(RPC_RESULT);
+    body.write_u64(req_msg_id);
+    body.write_bytes(result);
+    Ok(body.into_vec())
+}
+
+/// Body `rpc_error` di dalam `rpc_result`.
+fn rpc_error_body(code: i32, message: &str) -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(RPC_ERROR);
+    body.write_i32(code);
+    write_tl_aligned(&mut body, message.as_bytes())?;
+    Ok(body.into_vec())
+}
+
+/// Body `bad_server_salt` (salt baru little-endian sebagai `long`).
+fn bad_server_salt_body(
+    bad_msg_id: u64,
+    seq_no: u32,
+    new_salt: [u8; 8],
+) -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(BAD_SERVER_SALT);
+    body.write_u64(bad_msg_id);
+    body.write_u32(seq_no);
+    body.write_u32(0);
+    body.write_u64(u64::from_le_bytes(new_salt));
+    Ok(body.into_vec())
+}
+
+/// Body `bad_msg_notification` dengan kode resync jam.
+fn bad_msg_notification_body(
+    bad_msg_id: u64,
+    seq_no: u32,
+    code: i32,
+) -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(BAD_MSG_NOTIFICATION);
+    body.write_u64(bad_msg_id);
+    body.write_u32(seq_no);
+    body.write_u32(code as u32);
+    Ok(body.into_vec())
+}
+
+/// `tmp_aes_key = SHA1(nn‖sn) ‖ SHA1(sn‖nn)[0..12]`,
+/// `tmp_aes_iv = SHA1(sn‖nn)[12..20] ‖ SHA1(nn‖nn) ‖ nn[0..4]`.
+fn tmp_aes_keys(new_nonce: &[u8], server_nonce: &[u8]) -> ([u8; 32], [u8; 32]) {
+    let h_ns = sha1_two(new_nonce, server_nonce);
+    let h_sn = sha1_two(server_nonce, new_nonce);
+    let h_nn = sha1_two(new_nonce, new_nonce);
+    let mut key = [0u8; 32];
+    key[..20].copy_from_slice(&h_ns);
+    key[20..].copy_from_slice(&h_sn[..12]);
+    let mut iv = [0u8; 32];
+    iv[..8].copy_from_slice(&h_sn[12..20]);
+    iv[8..28].copy_from_slice(&h_nn);
+    iv[28..].copy_from_slice(&new_nonce[..4]);
+    (key, iv)
+}
+
+/// SHA1 dua berkas digabung.
+fn sha1_two(first: &[u8], second: &[u8]) -> [u8; 20] {
+    let mut hasher = Sha1::new();
+    hasher.update(first);
+    hasher.update(second);
+    let digest = hasher.finalize();
+    let mut out = [0u8; 20];
+    out.copy_from_slice(&digest);
+    out
+}
+
+/// SHA1 satu berkas.
+fn sha1(data: &[u8]) -> [u8; 20] {
+    let digest = Sha1::digest(data);
+    let mut out = [0u8; 20];
+    out.copy_from_slice(&digest);
+    out
+}
+
+/// Baca field `int128` (16 byte) dari reader.
+fn read_arr16(reader: &mut ByteReader<'_>) -> Result<[u8; 16], String> {
+    let mut buf = [0u8; 16];
+    buf.copy_from_slice(reader.read_bytes(16).map_err(err_core)?);
+    Ok(buf)
+}
+
+/// Baca field `bytes` (TL) utuh.
+fn read_tl_vec(reader: &mut ByteReader<'_>) -> Result<Vec<u8>, String> {
+    let field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
+    reader.align4().map_err(err_core)?;
+    Ok(field)
+}
+
+/// Dekode hex (boleh ada whitespace).
+fn hex(text: &str) -> Result<Vec<u8>, String> {
+    let cleaned: String = text.chars().filter(|c| !c.is_whitespace()).collect();
+    if !cleaned.len().is_multiple_of(2) {
+        return Err("panjang hex ganjil".into());
+    }
+    cleaned
+        .as_bytes()
+        .chunks(2)
+        .map(|pair| {
+            let chunk = std::str::from_utf8(pair).map_err(|e| format!("hex: {e}"))?;
+            u8::from_str_radix(chunk, 16).map_err(|e| format!("hex: {e}"))
+        })
+        .collect()
+}
+
+/// Dekode tepat 8 byte hex.
+fn hex8(text: &str) -> Result<[u8; 8], String> {
+    let bytes = hex(text)?;
+    let len = bytes.len();
+    bytes
+        .try_into()
+        .map_err(|_| format!("hex panjang {len}, diharapkan 8 byte"))
+}
+
+/// Petakan error inti ke string mock.
+fn err_core(error: CoreError) -> String {
+    format!("mtproto-core: {error}")
+}
