@@ -66,7 +66,7 @@ class EngineStore(
         _state.update { it.copy(selfCheck = report) }
     }
 
-    fun setOnline(online: Boolean) = _state.update { it.copy(online = online) }
+    fun setOnline(online: Boolean) = transition { Reducer.network(it, online) }
 
     fun clearForms() = _state.update { it.copy(probe = Slot(), torrent = Slot(), scan = Slot()) }
 

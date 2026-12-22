@@ -4,7 +4,7 @@ use eframe::egui::{self, Align, Align2, Color32, CornerRadius, FontId, Key, Layo
 
 use super::dialogs::{Confirm, Dialog};
 use super::widgets::{Kind, banner, button, choice, empty, header, heading, icon, icon_button, muted};
-use super::{App, Pick};
+use super::{App, LinkUse, Pick};
 use crate::model::{Command, Entry, FileKind, Query, func};
 use crate::state::app_state::{FileFilter, SortKey, arrange};
 use crate::theme::icons;
@@ -249,8 +249,13 @@ impl App {
             self.open_entry(ui.ctx(), entry);
         }
         let media = matches!(entry.kind, FileKind::Video | FileKind::Audio);
-        if media && item(self, ui, icons::PLAY, "file_external", Some(func::STREAM_URL), single) {
+        // One link at a time, so an answer cannot be used for another file.
+        let linkable = single && !self.store.is_busy(func::STREAM_URL);
+        if media && item(self, ui, icons::PLAY, "file_external", Some(func::STREAM_URL), linkable) {
             self.open_in_player(ui.ctx(), entry.id.clone());
+        }
+        if !entry.is_folder() && item(self, ui, icons::LINK, "file_copy_link", Some(func::STREAM_URL), linkable) {
+            self.request_link(LinkUse::Copy, entry.id.clone());
         }
         if item(self, ui, icons::DOWNLOAD, "file_download", Some(func::DOWNLOAD_FILE), !entry.is_folder()) {
             self.selection.context(&entry.id);
@@ -457,9 +462,15 @@ impl App {
         });
         if self.slot(ui, &slot, &Query::Trash) {
             if has_items {
-                muted(ui, &p, self.t("trash_no_expiry"));
+                let items = slot.data.as_deref().unwrap_or_default();
+                // Items that are gone must not be part of the next action.
+                let picked: Vec<String> = items.iter().filter(|e| self.trash_chosen.contains(&e.id)).map(|e| e.id.clone()).collect();
+                self.trash_bar(ui, items, &picked);
                 ui.add_space(space::S);
-                self.simple_list(ui, slot.data.as_deref().unwrap_or_default(), |app, ui, entry| {
+                self.simple_list(ui, items, true, |app, ui, entry| {
+                    if !picked.is_empty() {
+                        return;
+                    }
                     if icon_button(ui, &p, icons::TRASH_2, app.t("trash_delete"), app.engine.provides(func::DELETE_FILE)).clicked() {
                         app.ask_delete(&format!("\"{}\"", entry.name), Command::DeleteForever(vec![entry.id.clone()]));
                     }
@@ -472,6 +483,31 @@ impl App {
             }
         }
         self.store.trash = slot;
+    }
+
+    fn trash_bar(&mut self, ui: &mut Ui, items: &[Entry], picked: &[String]) {
+        let p = self.palette;
+        ui.horizontal_wrapped(|ui| {
+            if picked.is_empty() {
+                if button(ui, &p, Kind::Plain, None, self.t("action_select_all"), true).clicked() {
+                    self.trash_chosen = items.iter().map(|e| e.id.clone()).collect();
+                }
+                muted(ui, &p, self.t("trash_no_expiry"));
+                return;
+            }
+            let count = self.tf("files_selected", &[&picked.len().to_string()]);
+            ui.label(RichText::new(count).font(semibold(14.0)));
+            if self.command_button(ui, Kind::Plain, Some(icons::ROTATE_CCW), "trash_restore", func::RESTORE_FILE, true) {
+                self.run(Command::Restore(picked.to_vec()));
+                self.trash_chosen.clear();
+            }
+            if self.command_button(ui, Kind::Plain, Some(icons::TRASH_2), "trash_delete", func::DELETE_FILE, true) {
+                self.ask_delete(&self.tf("files_items_shown", &[&picked.len().to_string()]), Command::DeleteForever(picked.to_vec()));
+            }
+            if icon_button(ui, &p, icons::X, self.t("action_clear_selection"), true).clicked() {
+                self.trash_chosen.clear();
+            }
+        });
     }
 
     fn ask_delete(&mut self, what: &str, command: Command) {
@@ -490,7 +526,7 @@ impl App {
                 let used = self.bytes(items.iter().map(|e| e.size).sum());
                 muted(ui, &p, &self.tf("offline_total", &[&used]));
                 ui.add_space(space::S);
-                self.simple_list(ui, items, |app, ui, entry| {
+                self.simple_list(ui, items, false, |app, ui, entry| {
                     if app.command_button(ui, Kind::Quiet, Some(icons::X), "file_unpin", func::SET_PINNED, true) {
                         app.dialog = Some(Dialog::Confirm(Confirm {
                             title: app.tf("offline_unpin_confirm", &[&format!("\"{}\"", entry.name)]),
@@ -509,13 +545,25 @@ impl App {
         self.store.offline = slot;
     }
 
-    fn simple_list(&mut self, ui: &mut Ui, items: &[Entry], actions: impl Fn(&mut Self, &mut Ui, &Entry)) {
+    fn simple_list(&mut self, ui: &mut Ui, items: &[Entry], ticks: bool, actions: impl Fn(&mut Self, &mut Ui, &Entry)) {
         let p = self.palette;
         egui::ScrollArea::vertical().id_salt("list").auto_shrink([false, false]).show_rows(ui, 44.0, items.len(), |ui, range| {
             for entry in &items[range] {
                 ui.push_id(&entry.id, |ui| {
                     ui.horizontal(|ui| {
                         ui.set_min_height(36.0);
+                        if ticks {
+                            let mut ticked = self.trash_chosen.contains(&entry.id);
+                            let response = ui.checkbox(&mut ticked, "");
+                            response.widget_info(|| WidgetInfo::selected(Role::CheckBox, true, ticked, &entry.name));
+                            if response.changed() {
+                                if ticked {
+                                    self.trash_chosen.insert(entry.id.clone());
+                                } else {
+                                    self.trash_chosen.remove(&entry.id);
+                                }
+                            }
+                        }
                         ui.label(icon(glyph(entry.kind), 17.0, p.text_muted));
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             actions(self, ui, entry);

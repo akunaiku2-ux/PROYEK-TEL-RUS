@@ -554,6 +554,7 @@ diag_self_check | Run self-check | Jalankan pemeriksaan mandiri
 diag_check_ok | OK | OK
 diag_check_not_wired | Not connected yet | Belum terhubung
 diag_check_failed | Failed | Gagal
+diag_part_mtproto | Telegram connection | Koneksi Telegram
 diag_data_writable | Data folder can be written | Folder data dapat ditulis
 diag_cache_writable | Cache folder can be written | Folder cache dapat ditulis
 # lock

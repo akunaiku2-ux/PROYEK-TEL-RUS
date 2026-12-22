@@ -119,7 +119,9 @@ impl Gateway for PreviewGateway {
             Query::Folder(None) => Data::Entries(self.files()),
             Query::Folder(Some(_)) => Data::Entries(Vec::new()),
             Query::Search(text) => Data::Entries(self.files().into_iter().filter(|f| f.name.to_lowercase().contains(&text.to_lowercase())).collect()),
-            Query::Trash => Data::Entries(vec![entry("x1", "old-sample.txt", "text/plain", 9_000, now - 90_000)]),
+            Query::Trash => {
+                Data::Entries(vec![entry("x1", "old-sample.txt", "text/plain", 9_000, now - 90_000), entry("x2", "old-photo.jpg", "image/jpeg", 2_100_000, now - 95_000)])
+            }
             Query::Offline => Data::Entries(vec![entry("f3", "notes.md", "text/markdown", 2_048, now - 500_000)]),
             Query::Transfers => Data::Transfers(self.transfers.lock().unwrap_or_else(PoisonError::into_inner).clone()),
             Query::Encryption => Data::Encryption(Encryption { enabled: true, locked: false, backup_exists: false }),

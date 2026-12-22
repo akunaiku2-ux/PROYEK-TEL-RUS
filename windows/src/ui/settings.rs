@@ -194,6 +194,15 @@ impl App {
         lines.join("\n")
     }
 
+    /// Known engine parts get a readable name. A part this version does not know keeps its own.
+    fn part_name<'a>(&self, name: &'a str) -> &'a str {
+        match name {
+            "database" => self.t("storage_database"),
+            "mtproto" => self.t("diag_part_mtproto"),
+            other => other,
+        }
+    }
+
     fn check_result(&self, ui: &mut Ui, status: &str) {
         let p = self.palette;
         let (glyph, key, color) = match status {
@@ -238,8 +247,9 @@ impl App {
                     for (key, ok) in [("diag_data_writable", check.data_dir_writable), ("diag_cache_writable", check.cache_dir_writable)] {
                         row(ui, &p, self.t(key), |ui| self.check_result(ui, if ok { "ok" } else { "error" }));
                     }
-                    for part in &check.components {
-                        row(ui, &p, &part.name, |ui| self.check_result(ui, &part.status));
+                    // The two folders are already listed above.
+                    for part in check.components.iter().filter(|c| c.name != "data_dir" && c.name != "cache_dir") {
+                        row(ui, &p, self.part_name(&part.name), |ui| self.check_result(ui, &part.status));
                     }
                 });
             } else if let Some(error) = &self.store.self_check.error {

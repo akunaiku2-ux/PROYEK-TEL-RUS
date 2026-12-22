@@ -60,11 +60,12 @@ Handoff berlabel `handoff:ui-to-core`:
 - [#7](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/7): ekspor fungsi engine lewat UniFFI (Android).
 - [#8](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/8): kunci database dari DPAPI (Windows).
 - [#9](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/9): nilai yang dapat diubah tetapi tidak dapat dibaca kembali, dan error `Crypto`.
+- [#10](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/10): field opsi unggah, unduhan, torrent, batas kecepatan, dan log.
 
 ## Batasan umum
 
 - Belum diuji pada perangkat Android fisik, PC Windows pengguna, TalkBack, atau Narrator.
-- Windows belum menampilkan banner offline tersendiri.
+- Status offline Windows dibaca dari `InternetGetConnectedState`. Artinya hanya ada atau tidak ada jaringan, bukan bukti Telegram dapat dijangkau.
 - Pada ukuran huruf besar, judul panjang di bilah atas Android mengecil dahulu, lalu dipotong dengan elipsis bila tetap tidak muat.
 - Engine tidak menyediakan daftar proses unduhan (`list_download_tasks`) lewat UI terpisah; UI mengharapkan satu daftar gabungan dari gateway.
 
@@ -96,7 +97,7 @@ Pembukaan pertama; kemudian dari Tambah akun.
 - Empty: Kolom kosong, tanpa nilai contoh.
 - Populated: Status tersimpan mengikuti jawaban engine.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Pesan per kolom, tanpa mengulang nilai input.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -158,7 +159,7 @@ Setelah API Setup, atau Tambah akun.
 - Empty: Tidak berlaku.
 - Populated: Tidak berlaku.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Kode atau kata sandi salah: langkah tetap, pesan di kolom.
 - Locked: Langkah 2FA hanya muncul bila diminta engine.
 - FloodWait/Cooldown: Tombol terkunci sampai waktu dari engine.
@@ -281,7 +282,7 @@ Tekan lama atau klik kanan pada file.
 - Empty: Tidak berlaku.
 - Populated: Tidak berlaku.
 - Selection: Jumlah terpilih selalu terlihat; aksi mengikuti jenis file.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Kegagalan per perintah dilaporkan; daftar tidak diubah lebih dulu.
 - Locked: Aksi tidak tersedia.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -302,7 +303,7 @@ Tautan stream hanya loopback, bertoken dan berbatas waktu; UI menjelaskannya seb
 Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard.
 
 ### Test
-- Unit dan state: Seleksi dan konfirmasi sampah, aturan seleksi Explorer, validasi URL pemutar.
+- Unit dan state: Seleksi dan konfirmasi sampah, tautan sementara tersalin dari menu Windows, aturan seleksi Explorer, validasi URL pemutar.
 - UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
 - Failure path: mode tanpa engine digambar dan diperiksa.
 
@@ -313,7 +314,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-Info memakai metadata dari daftar; `get_file_detail` dan `move_folder` belum dipetakan. Checksum hanya tampil bila engine mengirimnya. Bot pengunggah tidak ada di kontrak.
+Info memakai metadata dari daftar; `get_file_detail` dan `move_folder` belum dipetakan. Checksum hanya tampil bila engine mengirimnya. Bot pengunggah tidak ada di kontrak. Bagikan ke aplikasi lain hanya ada di Android.
 
 ## [14.5] Unified Transfers dan Downloader
 
@@ -403,7 +404,7 @@ Tab ketiga atau sidebar.
 - Empty: Penjelasan dan tombol tambah.
 - Populated: Waktu berhasil terakhir, atau belum pernah.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Sumber yang tidak dapat dibuka dilaporkan.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -463,7 +464,7 @@ Ketuk file.
 - Empty: Tidak berlaku.
 - Populated: Isi file.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Rusak, terlalu besar, atau tidak didukung, masing-masing dengan alasan.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -521,7 +522,7 @@ Ikon akun atau sidebar.
 - Empty: Ajakan masuk.
 - Populated: Tidak berlaku.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Pesan dan coba lagi.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -581,7 +582,7 @@ Menu Lainnya atau sidebar.
 - Empty: Penjelasan fungsi bot.
 - Populated: Tidak berlaku.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Pesan dan coba lagi.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Sisa waktu per bot; token yang dicabut tidak tertutup oleh waktu tunggu.
@@ -641,7 +642,7 @@ Menu Lainnya, sidebar, atau baris channel aktif.
 - Empty: Ajakan membuat channel.
 - Populated: Hasil pindai: ditemukan, diimpor, dilewati, gagal.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Pesan dan coba lagi.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -702,7 +703,7 @@ Menu Lainnya atau sidebar.
 - Empty: Tidak berlaku.
 - Populated: Aktif/nonaktif, terkunci/terbuka, cadangan ada/tidak.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Passphrase salah atau kunci tidak tersedia dibedakan.
 - Locked: Hanya buka kunci dan pulihkan yang tersedia.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -761,7 +762,7 @@ Menu Lainnya atau sidebar.
 - Empty: Penjelasan singkat.
 - Populated: Tidak berlaku.
 - Selection: Pulihkan atau hapus beberapa sekaligus.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Pesan dan coba lagi.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -818,7 +819,7 @@ Menu Lainnya atau sidebar.
 - Empty: Cara menyematkan file.
 - Populated: Tidak berlaku.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Pesan dan coba lagi.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -877,7 +878,7 @@ Menu Lainnya atau sidebar.
 - Empty: Tidak berlaku.
 - Populated: Ukuran dibaca ulang setelah dibersihkan.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Ukuran lama tetap.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -993,7 +994,7 @@ Menu Lainnya atau sidebar.
 - Empty: Penjelasan singkat.
 - Populated: Tidak berlaku.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: Gagal uji dibedakan dari gagal memuat.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
@@ -1053,7 +1054,7 @@ Menu Lainnya atau sidebar.
 - Empty: Tidak berlaku.
 - Populated: Nilai yang tampil adalah nilai tersimpan.
 - Selection: Tidak berlaku.
-- Offline: Android: banner umum aplikasi. Data terakhir tetap tampil di kedua platform.
+- Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: File pengaturan rusak: kembali ke bawaan, file lama disisihkan (Windows).
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.

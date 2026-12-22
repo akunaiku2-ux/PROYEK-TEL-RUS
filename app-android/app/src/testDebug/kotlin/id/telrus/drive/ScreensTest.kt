@@ -397,4 +397,11 @@ class FlowTest {
         rule.onNodeWithText("engine wrote this", substring = true).assertIsDisplayed()
         assertTrue(session.store.state.value.log.none { "engine wrote this" in it.text })
     }
+
+    @Test
+    fun `engine parts have readable names`() = with(open(Route.DIAGNOSTICS)) {
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.diag_part_mtproto)))
+        rule.onNodeWithText(text(R.string.diag_part_mtproto)).assertIsDisplayed()
+        assertTrue(rule.onAllNodes(hasText("mtproto")).fetchSemanticsNodes().isEmpty())
+    }
 }

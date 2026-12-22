@@ -416,7 +416,8 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     Panel {
                         CheckLine(stringResource(R.string.diag_data_writable), if (check.dataWritable) "ok" else "error")
                         CheckLine(stringResource(R.string.diag_cache_writable), if (check.cacheWritable) "ok" else "error")
-                        check.components.forEach { CheckLine(it.name, it.status) }
+                        // The two folders are already listed above.
+                        check.components.filter { it.name != "data_dir" && it.name != "cache_dir" }.forEach { CheckLine(partName(it.name), it.status) }
                     }
                 }
             }
@@ -436,6 +437,14 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             items(engineLines.orEmpty()) { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         }
     }
+}
+
+/** Known engine parts get a readable name. A part this version does not know keeps its own. */
+@Composable
+private fun partName(name: String) = when (name) {
+    "database" -> stringResource(R.string.storage_database)
+    "mtproto" -> stringResource(R.string.diag_part_mtproto)
+    else -> name
 }
 
 @Composable

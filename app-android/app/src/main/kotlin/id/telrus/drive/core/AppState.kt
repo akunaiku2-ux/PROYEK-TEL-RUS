@@ -93,6 +93,10 @@ object Reducer {
 
     private fun <T> update(state: AppState, query: Query<T>, change: (Slot<T>) -> Slot<T>) = state.with(query, change(state[query]))
 
+    /** What was loaded stays when the connection drops, and is read again when it returns. */
+    fun network(state: AppState, online: Boolean): Step =
+        Step(state.copy(online = online), if (online && !state.online) loads(Query.Transfers) + Effect.ReloadFiles else emptyList())
+
     fun executing(state: AppState, command: Command): AppState = state.started(command.function).let {
         when (command) {
             is Command.ProbeLink -> it.copy(probe = Slot(loading = true))
