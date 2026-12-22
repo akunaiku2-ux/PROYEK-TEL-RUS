@@ -52,6 +52,8 @@ pub enum Msg {
     },
     Notice(EngineNotice),
     SelfCheck(Result<SelfCheckReport, UiError>),
+    /// Windows gained or lost its network connection.
+    Network(bool),
     TrayOpen,
     TrayPauseAll,
     TrayResumeAll,

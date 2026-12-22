@@ -127,6 +127,8 @@ fn live_engine_shows_missing_functions_instead_of_data() {
     b.save("live-Files");
     b.go(Screen::Diagnostics);
     assert!(b.sees("Not connected yet"));
+    assert!(b.sees("Telegram connection"));
+    assert!(!b.sees("mtproto"));
     b.save("live-Diagnostics");
 }
 
@@ -244,4 +246,68 @@ fn engine_log_is_shown_apart_from_the_app_log() {
     let mut b = bench(WIDE, false, |app| app.go(Screen::Diagnostics));
     assert!(b.app().store.engine_log.data.as_ref().is_some_and(|lines| lines.len() == 2));
     assert!(b.app().store.log.iter().all(|(_, line)| !line.contains("sample engine line")));
+}
+
+#[test]
+fn offline_is_announced_and_files_stay_visible() {
+    let mut b = bench([760.0, 480.0], false, |_| {});
+    assert!(!b.sees("You are offline"));
+    b.app().store.apply(Msg::Network(false), 0);
+    b.settle();
+    assert!(b.sees("You are offline"));
+    assert!(b.sees("sample-photo.jpg"));
+    b.save("offline-Files");
+}
+
+#[test]
+fn a_temporary_link_is_copied_from_the_file_menu() {
+    let mut b = bench(WIDE, false, |_| {});
+    b.harness.query_all_by_label_contains("sample-photo.jpg").next().expect("row").click_secondary();
+    b.settle();
+    b.save("file-menu");
+    b.harness.get_by_label("Copy temporary link").click();
+    let mut copied = None;
+    let end = Instant::now() + Duration::from_secs(5);
+    while copied.is_none() && Instant::now() < end {
+        b.harness.step();
+        copied = b.harness.output().platform_output.commands.iter().find_map(|c| match c {
+            egui::OutputCommand::CopyText(text) => Some(text.clone()),
+            _ => None,
+        });
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(copied.as_deref(), Some("http://127.0.0.1:9/sample"));
+    b.settle();
+    assert!(b.sees("The link works only on this device"));
+}
+
+#[test]
+fn several_trash_items_are_restored_together() {
+    let mut b = bench(WIDE, false, |app| app.go(Screen::Trash));
+    b.harness.get_by_role_and_label(egui::Role::CheckBox, "old-photo.jpg").click();
+    b.settle();
+    assert!(b.sees("1 selected"));
+    b.harness.get_by_role_and_label(egui::Role::CheckBox, "old-sample.txt").click();
+    b.settle();
+    assert!(b.sees("2 selected"));
+    b.save("trash-selection");
+    b.harness.get_by_label("Delete permanently").click();
+    b.settle();
+    assert!(b.sees("This cannot be undone"));
+    b.press(Shortcut::Close);
+    b.harness.get_by_label("Restore").click();
+    b.settle();
+    assert!(b.sees("Restored: 2"));
+    assert!(b.app().trash_chosen.is_empty());
+}
+
+#[test]
+fn a_very_long_list_draws_only_the_visible_rows() {
+    let mut b = bench(WIDE, false, |_| {});
+    let sample = b.app().store.files.data.as_ref().and_then(|d| d.last()).cloned().expect("sample");
+    let many = (0..10_000).map(|i| crate::model::Entry { id: format!("b{i}"), name: format!("bulk-{i:05}.jpg"), ..sample.clone() }).collect();
+    b.app().store.files.data = Some(many);
+    b.settle();
+    let drawn = b.harness.query_all_by_label_contains("bulk-").count();
+    assert!((5..60).contains(&drawn), "{drawn} rows");
 }

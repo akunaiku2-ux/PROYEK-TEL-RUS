@@ -51,6 +51,9 @@ impl App {
             if self.engine.is_preview() {
                 banner(ui, &p, icons::INFO, p.warning, self.t("preview_banner"), |_| {});
             }
+            if self.store.disconnected {
+                banner(ui, &p, icons::WIFI_OFF, p.warning, self.t("state_offline"), |_| {});
+            }
             self.top_bar(ui);
             self.content(ui);
         });
@@ -210,7 +213,7 @@ impl App {
         let p = self.palette;
         ui.horizontal_centered(|ui| {
             ui.style_mut().override_text_style = Some(egui::TextStyle::Small);
-            let offline = self.store.accounts.error.as_ref().is_some_and(|e| e.code == drive_core::ErrorCode::Network);
+            let offline = self.store.disconnected || self.store.accounts.error.as_ref().is_some_and(|e| e.code == drive_core::ErrorCode::Network);
             if offline {
                 badge(ui, icons::WIFI_OFF, self.t("desk_status_offline"), p.warning);
             } else {

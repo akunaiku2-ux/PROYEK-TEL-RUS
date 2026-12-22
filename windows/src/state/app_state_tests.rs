@@ -195,3 +195,15 @@ fn selection_follows_explorer_rules() {
     s.clear();
     assert!(s.is_empty());
 }
+
+#[test]
+fn going_offline_keeps_data_and_coming_back_reads_it_again() {
+    let mut s = with_transfers(vec![transfer("a", TransferState::Running)]);
+    assert!(s.apply(Msg::Network(true), 0).is_empty(), "the first report is not a reconnect");
+    assert!(s.apply(Msg::Network(false), 1).is_empty());
+    assert!(s.disconnected);
+    assert_eq!(s.transfers.data.as_ref().map(Vec::len), Some(1));
+    let effects = s.apply(Msg::Network(true), 2);
+    assert!(!s.disconnected);
+    assert_eq!(effects, [Effect::Query(Query::Transfers), Effect::Query(Query::Folder(None))]);
+}

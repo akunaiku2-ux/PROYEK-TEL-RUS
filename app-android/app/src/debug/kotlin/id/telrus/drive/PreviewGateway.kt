@@ -130,7 +130,7 @@ class PreviewGateway(private val now: Long) : CoreEngineGateway {
         else -> Reply.Done
     }
 
-    override suspend fun selfCheck() = SelfCheck("preview", true, true, listOf(ComponentStatus("database", "not_wired")))
+    override suspend fun selfCheck() = SelfCheck("preview", true, true, listOf(ComponentStatus("database", "not_wired"), ComponentStatus("mtproto", "not_wired")))
 
     override fun shutdown() = Unit
 }

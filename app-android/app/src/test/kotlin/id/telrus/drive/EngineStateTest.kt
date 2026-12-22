@@ -268,4 +268,17 @@ class EngineStateTest {
         assertTrue(spec.constraints.requiresCharging())
         assertNotNull(spec.input.getString("rule"))
     }
+
+    @Test
+    fun `losing the network keeps data and coming back reads it again`() {
+        transfers(transfer("a", TransferState.Running))
+        gateway.queried.clear()
+        store.setOnline(true)
+        store.setOnline(false)
+        assertFalse(store.state.value.online)
+        assertEquals("a", store.state.value.transfers.single().id)
+        assertTrue(gateway.queried.isEmpty())
+        store.setOnline(true)
+        assertEquals(listOf(Query.Transfers, Query.Folder(null)), gateway.queried)
+    }
 }

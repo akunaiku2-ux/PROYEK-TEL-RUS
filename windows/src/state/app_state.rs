@@ -157,6 +157,8 @@ pub struct Store {
     pub image: Slot<Vec<u8>>,
     pub latency: HashMap<String, (u32, i64)>,
     pub stream: Option<(Secret, i64)>,
+    /// Windows has no network connection. What was loaded stays on screen.
+    pub disconnected: bool,
     pub bots_checked: Option<i64>,
 
     busy: HashMap<&'static str, usize>,
@@ -249,6 +251,11 @@ impl Store {
             Msg::SelfCheck(result) => {
                 self.self_check.set(result);
                 Vec::new()
+            }
+            Msg::Network(online) => {
+                let returned = online && self.disconnected;
+                self.disconnected = !online;
+                if returned { vec![Effect::Query(Query::Transfers), Effect::Query(Query::Folder(self.folder()))] } else { Vec::new() }
             }
             Msg::TrayOpen => vec![Effect::ShowWindow],
             Msg::TrayPauseAll => vec![Effect::Execute(Command::PauseAll)],

@@ -517,6 +517,7 @@
     <string name="diag_check_ok">OK</string>
     <string name="diag_check_not_wired">Not connected yet</string>
     <string name="diag_check_failed">Failed</string>
+    <string name="diag_part_mtproto">Telegram connection</string>
     <string name="diag_data_writable">Data folder can be written</string>
     <string name="diag_cache_writable">Cache folder can be written</string>
     <string name="lock_title">App is locked</string>

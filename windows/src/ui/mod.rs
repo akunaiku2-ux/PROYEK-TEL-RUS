@@ -17,6 +17,7 @@ pub mod widgets;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -25,7 +26,7 @@ use eframe::egui::{self, Key, ViewportCommand};
 
 use crate::engine::{Engine, Gateway, Msg};
 use crate::model::{BackupRule, Command, Query, func};
-use crate::platform::{external_player, single_instance, system, tray, watcher};
+use crate::platform::{external_player, network, single_instance, system, tray, watcher};
 use crate::portable::DataPaths;
 use crate::state::app_state::{Effect, FileFilter, Selection, SortKey, Store, Tone, TransferFilter};
 use crate::state::config::UiConfig;
@@ -103,6 +104,13 @@ impl Screen {
 
 type Picked = (Pick, Vec<PathBuf>);
 
+/// Why a stream link was requested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LinkUse {
+    Player,
+    Copy,
+}
+
 /// What a file dialog was opened for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {
@@ -144,8 +152,10 @@ pub struct App {
     pub details: bool,
     /// Files waiting for a destination, and whether they are copied.
     pub carrying: Option<(Vec<String>, bool)>,
-    /// Set while a stream link was requested for the external player.
-    opening_player: bool,
+    /// Set while a stream link was requested.
+    link_use: Option<LinkUse>,
+    /// Items ticked in the trash.
+    trash_chosen: BTreeSet<String>,
     pub forms: onboarding::Forms,
     pub viewer: preview::Viewer,
 
@@ -188,7 +198,8 @@ impl App {
             transfer_filter: TransferFilter::All,
             details: false,
             carrying: None,
-            opening_player: false,
+            link_use: None,
+            trash_chosen: BTreeSet::new(),
             forms: onboarding::Forms::default(),
             viewer: preview::Viewer::default(),
             picks: channel(),
@@ -215,6 +226,8 @@ impl App {
             wake.request_repaint();
         };
         self.tray = tray::Tray::new(send.clone());
+        let report = send.clone();
+        network::watch(move |online| report(Msg::Network(online)));
         single_instance::listen(instance, move |items| {
             send(Msg::Forwarded(items));
             true
@@ -240,6 +253,7 @@ impl App {
 
     pub fn go(&mut self, screen: Screen) {
         self.screen = screen;
+        self.trash_chosen.clear();
         let queries: &[Query] = match screen {
             Screen::Files => &[Query::Folder(None)],
             Screen::Transfers => &[Query::Transfers],
@@ -459,12 +473,19 @@ impl App {
         }
     }
 
-    fn open_player_when_ready(&mut self) {
-        if !self.opening_player {
+    fn use_link_when_ready(&mut self, ctx: &egui::Context) {
+        let Some(purpose) = self.link_use else { return };
+        let Some((url, expires_at)) = self.store.stream.take() else { return };
+        self.link_use = None;
+        if purpose == LinkUse::Copy {
+            if validate::stream_url(&url.0) {
+                ctx.copy_text(url.0.clone());
+                self.store.toast(Tone::Info, "file_link_note", Some(crate::state::app_state::Arg::Text(self.clock(expires_at))), self.now);
+            } else {
+                self.store.toast(Tone::Error, "error_path_blocked", None, self.now);
+            }
             return;
         }
-        let Some((url, expires_at)) = self.store.stream.take() else { return };
-        self.opening_player = false;
         let result = match &self.config.player {
             Some(player) => external_player::open(player, &url.0, expires_at, self.now),
             None => Err(external_player::PlayerError::NotFound),
@@ -479,7 +500,12 @@ impl App {
             self.pick(ctx, Pick::Player);
             return;
         }
-        self.opening_player = true;
+        self.request_link(LinkUse::Player, file);
+    }
+
+    /// Links expire, so every use asks the engine for a new one.
+    fn request_link(&mut self, purpose: LinkUse, file: String) {
+        self.link_use = Some(purpose);
         self.store.stream = None;
         self.run(Command::StreamUrl { file });
     }
@@ -547,7 +573,7 @@ impl App {
         while let Ok((purpose, paths)) = self.picks.1.try_recv() {
             self.picked(ctx, purpose, paths);
         }
-        self.open_player_when_ready();
+        self.use_link_when_ready(ctx);
         self.flush(ctx);
         self.refresh_watch(ctx);
         self.store.toasts.retain(|t| t.until > self.now);
