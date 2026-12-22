@@ -292,7 +292,7 @@ Tekan lama atau klik kanan pada file.
 Nama baru divalidasi. Pindah ke sampah meminta konfirmasi. Menu konteks memilih `rename_folder` untuk folder dan `rename_file` untuk berkas.
 
 ### Engine Contract
-- API: `move_file`, `copy_file`, `rename_file`, `rename_folder`, `set_favorite`, `set_offline_pinned`, `enqueue_download_file`, `create_stream_url`, `trash_file`
+- API: `move_file` (berkas), `move_folder` (folder), `copy_file`, `rename_file`, `rename_folder`, `get_file_detail`, `set_favorite`, `set_offline_pinned`, `enqueue_download_file`, `create_stream_url`, `trash_file`
 - Event: `FileTreeChanged`, `StreamTokenCreated`
 - Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
 - Status kontrak: Tercantum di v0.1.0, belum diimplementasikan engine.
@@ -304,7 +304,7 @@ Tautan stream hanya loopback, bertoken dan berbatas waktu; UI menjelaskannya seb
 Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard.
 
 ### Test
-- Unit dan state: Seleksi dan konfirmasi sampah, tautan sementara tersalin dari menu Windows, aturan seleksi Explorer, validasi URL pemutar.
+- Unit dan state: Seleksi dan konfirmasi sampah, perutean pindah file/folder ke fungsi kontrak masing-masing, penolakan seleksi campuran, tautan sementara tersalin dari menu Windows, aturan seleksi Explorer, validasi URL pemutar.
 - UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
 - Failure path: mode tanpa engine digambar dan diperiksa.
 
@@ -315,7 +315,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-Info memakai metadata dari daftar; `get_file_detail` dan `move_folder` belum dipetakan. Checksum hanya tampil bila engine mengirimnya. Bot pengunggah tidak ada di kontrak. Bagikan ke aplikasi lain hanya ada di Android.
+Kontrak sudah mencantumkan `get_file_detail` dan `move_folder`, tetapi implementasi engine/binding belum tersedia (handoff #12). Info tetap memakai metadata ringkas dari daftar; UI tidak mengklaim ukuran aktual atau daftar part dari API detail. Pindah folder memakai fungsi kontrak `move_folder` yang terpisah dan tetap nonaktif sampai gateway menyediakannya; seleksi campuran file/folder ditolak. Checksum hanya tampil bila engine mengirimnya. Bot pengunggah tidak ada di kontrak. Bagikan ke aplikasi lain hanya ada di Android.
 
 ## [14.5] Unified Transfers dan Downloader
 

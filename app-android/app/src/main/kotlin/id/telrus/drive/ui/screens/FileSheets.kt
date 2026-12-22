@@ -189,7 +189,7 @@ fun MoreSheet(entries: List<Entry>, onDismiss: () -> Unit, onRename: (Entry) -> 
 
 /** Folder picker for move and copy. The destination is always the folder whose name is shown. */
 @Composable
-fun TargetSheet(ids: List<String>, copy: Boolean, onDismiss: () -> Unit) {
+fun TargetSheet(ids: List<String>, copy: Boolean, folders: Boolean, onDismiss: () -> Unit) {
     val vm = LocalVm.current
     val state by vm.state.collectAsStateWithLifecycle()
     var path by remember { mutableStateOf(emptyList<Crumb>()) }
@@ -218,9 +218,14 @@ fun TargetSheet(ids: List<String>, copy: Boolean, onDismiss: () -> Unit) {
             Loading()
         }
         val target = path.lastOrNull()?.id
-        EngineButton(if (copy) Fn.COPY else Fn.MOVE, if (copy) R.string.file_copy_here else R.string.file_move_here, kind = Kind.Primary, enabled = entries != null) {
+        val function = when {
+            copy -> Fn.COPY
+            folders -> Fn.MOVE_FOLDER
+            else -> Fn.MOVE
+        }
+        EngineButton(function, if (copy) R.string.file_copy_here else R.string.file_move_here, kind = Kind.Primary, enabled = entries != null) {
             onDismiss()
-            vm.store.execute(if (copy) Command.Copy(ids, target) else Command.Move(ids, target))
+            vm.store.execute(if (copy) Command.Copy(ids, target) else Command.Move(ids, target, folders))
             vm.change { it.copy(selection = emptySet()) }
         }
     }

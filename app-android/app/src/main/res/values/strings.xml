@@ -169,6 +169,7 @@
     <string name="files_no_channel">No channel selected</string>
     <string name="files_items_shown">%1$s items</string>
     <string name="file_move">Move</string>
+    <string name="file_move_mixed_note">Move files and folders separately.</string>
     <string name="file_copy_to">Copy to folder</string>
     <string name="file_rename">Rename</string>
     <string name="file_new_name">New name</string>

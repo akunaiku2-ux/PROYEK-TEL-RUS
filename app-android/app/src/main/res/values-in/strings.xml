@@ -168,6 +168,7 @@
     <string name="files_no_channel">Belum ada channel dipilih</string>
     <string name="files_items_shown">%1$s item</string>
     <string name="file_move">Pindahkan</string>
+    <string name="file_move_mixed_note">Pindahkan file dan folder secara terpisah.</string>
     <string name="file_copy_to">Salin ke folder</string>
     <string name="file_rename">Ganti nama</string>
     <string name="file_new_name">Nama baru</string>

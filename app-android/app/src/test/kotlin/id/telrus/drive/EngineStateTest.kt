@@ -8,7 +8,9 @@ import id.telrus.drive.core.Bot
 import id.telrus.drive.core.BotState
 import id.telrus.drive.core.Command
 import id.telrus.drive.core.EngineEvent
+import id.telrus.drive.core.Entry
 import id.telrus.drive.core.ErrorCode
+import id.telrus.drive.core.FileKind
 import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Query
 import id.telrus.drive.core.Reply
@@ -20,6 +22,7 @@ import id.telrus.drive.core.TransferState
 import id.telrus.drive.core.UiError
 import id.telrus.drive.core.UniFFIEngineGateway
 import id.telrus.drive.core.asUiError
+import id.telrus.drive.core.moveFunctionFor
 import id.telrus.drive.platform.AppSettings
 import id.telrus.drive.work.BackupSchedule
 import java.nio.file.Files
@@ -42,6 +45,19 @@ class EngineStateTest {
     private fun transfers(vararg list: Transfer) {
         gateway.answer(Query.Transfers, list.toList())
         store.load(Query.Transfers)
+    }
+
+    @Test
+    fun `move actions separate files from folders and reject mixed selections`() {
+        fun entry(id: String, kind: FileKind) = Entry(id, id, "/$id", kind, "", 0, 0)
+        val file = entry("file", FileKind.Other)
+        val folder = entry("folder", FileKind.Folder)
+        assertEquals(Fn.MOVE, moveFunctionFor(listOf(file)))
+        assertEquals(Fn.MOVE_FOLDER, moveFunctionFor(listOf(folder)))
+        assertNull(moveFunctionFor(listOf(file, folder)))
+        assertNull(moveFunctionFor(emptyList()))
+        assertEquals(Fn.MOVE, Command.Move(listOf(file.id), null).function)
+        assertEquals(Fn.MOVE_FOLDER, Command.Move(listOf(folder.id), null, folders = true).function)
     }
 
     @Test

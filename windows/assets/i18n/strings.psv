@@ -181,6 +181,7 @@ files_no_channel | No channel selected | Belum ada channel dipilih
 files_folder | Folder | Folder
 files_items_shown | {0} items | {0} item
 file_move | Move | Pindahkan
+file_move_mixed_note | Move files and folders separately. | Pindahkan file dan folder secara terpisah.
 file_copy_to | Copy to folder | Salin ke folder
 file_rename | Rename | Ganti nama
 file_new_name | New name | Nama baru

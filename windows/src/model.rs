@@ -222,6 +222,12 @@ impl Entry {
     }
 }
 
+/// The engine exposes distinct move methods; mixed selections cannot use one command safely.
+pub fn move_folders(entries: &[Entry]) -> Option<bool> {
+    let first = entries.first()?.is_folder();
+    entries.iter().all(|entry| entry.is_folder() == first).then_some(first)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransferSource {
     Upload,
@@ -441,7 +447,7 @@ pub enum Command {
     SetBotRate { bot: i64, interval_ms: u64, burst: u32 },
     CreateFolder { parent: Option<String>, name: String },
     Rename { id: String, folder: bool, name: String },
-    Move { ids: Vec<String>, to: Option<String> },
+    Move { ids: Vec<String>, to: Option<String>, folders: bool },
     Copy { ids: Vec<String>, to: Option<String> },
     Trash(Vec<String>),
     Restore(Vec<String>),
@@ -515,7 +521,8 @@ impl Command {
             Self::CreateFolder { .. } => func::CREATE_FOLDER,
             Self::Rename { folder: true, .. } => func::RENAME_FOLDER,
             Self::Rename { folder: false, .. } => func::RENAME_FILE,
-            Self::Move { .. } => func::MOVE_FILE,
+            Self::Move { folders: true, .. } => func::MOVE_FOLDER,
+            Self::Move { folders: false, .. } => func::MOVE_FILE,
             Self::Copy { .. } => func::COPY_FILE,
             Self::Trash(_) => func::TRASH_FILE,
             Self::Restore(_) => func::RESTORE_FILE,
@@ -599,6 +606,7 @@ functions! {
     RENAME_FOLDER = "rename_folder",
     RENAME_FILE = "rename_file",
     MOVE_FILE = "move_file",
+    MOVE_FOLDER = "move_folder",
     COPY_FILE = "copy_file",
     TRASH_FILE = "trash_file",
     RESTORE_FILE = "restore_file",
@@ -699,6 +707,40 @@ mod tests {
         assert_eq!(t.eta_secs(), None);
         t.total = None;
         assert_eq!(t.fraction(), None);
+    }
+
+    #[test]
+    fn move_batches_must_have_one_item_kind_and_route_to_matching_contract() {
+        let entry = |id: &str, kind| Entry {
+            id: id.into(),
+            name: id.into(),
+            path: format!("/{id}"),
+            kind,
+            mime: String::new(),
+            size: 0,
+            modified: 0,
+            favorite: false,
+            pinned: false,
+            parts: 1,
+            channel: String::new(),
+            encrypted: false,
+            sha256: None,
+        };
+        let files = vec![entry("file", FileKind::Other)];
+        let folders = vec![entry("folder", FileKind::Folder)];
+        let mixed = vec![files[0].clone(), folders[0].clone()];
+        assert_eq!(move_folders(&files), Some(false));
+        assert_eq!(move_folders(&folders), Some(true));
+        assert_eq!(move_folders(&mixed), None);
+        assert_eq!(move_folders(&[]), None);
+        assert_eq!(
+            Command::Move { ids: vec!["f".into()], to: None, folders: false }.function(),
+            func::MOVE_FILE
+        );
+        assert_eq!(
+            Command::Move { ids: vec!["d".into()], to: None, folders: true }.function(),
+            func::MOVE_FOLDER
+        );
     }
 
     #[test]

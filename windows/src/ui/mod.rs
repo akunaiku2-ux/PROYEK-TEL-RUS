@@ -151,7 +151,7 @@ pub struct App {
     pub transfer_filter: TransferFilter,
     pub details: bool,
     /// Files waiting for a destination, and whether they are copied.
-    pub carrying: Option<(Vec<String>, bool)>,
+    pub carrying: Option<(Vec<String>, bool, bool)>,
     /// Set while a stream link was requested.
     link_use: Option<LinkUse>,
     /// Items ticked in the trash.
