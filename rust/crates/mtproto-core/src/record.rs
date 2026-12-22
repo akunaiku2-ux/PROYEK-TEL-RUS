@@ -140,7 +140,7 @@ impl RecordLayer {
         msg_key.copy_from_slice(reader.read_bytes(MSG_KEY_BYTES)?);
         let encrypted_len = reader.remaining();
         let mut inner = reader.read_bytes(encrypted_len)?.to_vec();
-        if inner.len() % crate::AES_BLOCK_BYTES != 0 {
+        if !inner.len().is_multiple_of(crate::AES_BLOCK_BYTES) {
             return Err(CoreError::IgeNotBlockAligned(inner.len()));
         }
         if inner.len() < INNER_PREFIX + PADDING_MIN {
@@ -163,7 +163,7 @@ impl RecordLayer {
         let pad_len = inner_reader.remaining();
         inner_reader.read_bytes(pad_len)?;
         check_padding(pad_len)?;
-        if (INNER_PREFIX + body_len + pad_len) % crate::AES_BLOCK_BYTES != 0 {
+        if !(INNER_PREFIX + body_len + pad_len).is_multiple_of(crate::AES_BLOCK_BYTES) {
             return Err(CoreError::InvalidPadding("total not divisible by 16"));
         }
         inner_reader.finish()?;
@@ -203,7 +203,7 @@ fn padding_len(body_len: usize) -> usize {
 }
 
 fn check_padding(pad_len: usize) -> Result<(), CoreError> {
-    if pad_len < PADDING_MIN || pad_len > PADDING_MAX {
+    if !(PADDING_MIN..=PADDING_MAX).contains(&pad_len) {
         return Err(CoreError::InvalidPadding("outside 12..=1024"));
     }
     Ok(())

@@ -19,7 +19,7 @@ fn check_args(key: &[u8], iv: &[u8], data: &[u8]) -> Result<(), CoreError> {
     if iv.len() != IGE_IV_BYTES {
         return Err(CoreError::InvalidLength(iv.len()));
     }
-    if data.len() % AES_BLOCK_BYTES != 0 {
+    if !data.len().is_multiple_of(AES_BLOCK_BYTES) {
         return Err(CoreError::IgeNotBlockAligned(data.len()));
     }
     Ok(())
@@ -42,7 +42,7 @@ pub fn encrypt(key: &[u8], iv: &[u8], data: &mut [u8]) -> Result<(), CoreError> 
     let mut prev_p = [0u8; AES_BLOCK_BYTES];
     prev_c.copy_from_slice(&iv[0..AES_BLOCK_BYTES]);
     prev_p.copy_from_slice(&iv[AES_BLOCK_BYTES..IGE_IV_BYTES]);
-    for chunk in data.chunks_exact_mut(AES_BLOCK_BYTES) {
+    for chunk in data.as_chunks_mut::<AES_BLOCK_BYTES>().0 {
         let mut plain = [0u8; AES_BLOCK_BYTES];
         plain.copy_from_slice(chunk);
         let mixed = xor16(&plain, &prev_c);
@@ -69,7 +69,7 @@ pub fn decrypt(key: &[u8], iv: &[u8], data: &mut [u8]) -> Result<(), CoreError> 
     let mut prev_p = [0u8; AES_BLOCK_BYTES];
     prev_c.copy_from_slice(&iv[0..AES_BLOCK_BYTES]);
     prev_p.copy_from_slice(&iv[AES_BLOCK_BYTES..IGE_IV_BYTES]);
-    for chunk in data.chunks_exact_mut(AES_BLOCK_BYTES) {
+    for chunk in data.as_chunks_mut::<AES_BLOCK_BYTES>().0 {
         let mut enc_block = [0u8; AES_BLOCK_BYTES];
         enc_block.copy_from_slice(chunk);
         let mixed = xor16(&enc_block, &prev_p);

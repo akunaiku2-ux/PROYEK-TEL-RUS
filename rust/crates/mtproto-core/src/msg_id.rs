@@ -15,7 +15,7 @@ pub const MAX_PAST_SECS: i64 = 300;
 
 /// Verifikasi paritas: `msg_id` klien→server harus genap, server→klien ganjil.
 pub fn check_parity(msg_id: u64, from_client: bool) -> Result<(), CoreError> {
-    let is_even = msg_id % 2 == 0;
+    let is_even = msg_id.is_multiple_of(2);
     if from_client != is_even {
         return Err(CoreError::InvalidMsgId("parity"));
     }
@@ -65,10 +65,8 @@ impl MsgIdWindow {
         if self.seen.contains(&msg_id) {
             return Err(CoreError::MsgIdReplayed);
         }
-        if let Some(&lowest) = self.seen.iter().next() {
-            if msg_id < lowest {
-                return Err(CoreError::MsgIdReplayed);
-            }
+        if self.seen.iter().next().is_some_and(|&lowest| msg_id < lowest) {
+            return Err(CoreError::MsgIdReplayed);
         }
         self.seen.insert(msg_id);
         while self.seen.len() > REPLAY_WINDOW {
