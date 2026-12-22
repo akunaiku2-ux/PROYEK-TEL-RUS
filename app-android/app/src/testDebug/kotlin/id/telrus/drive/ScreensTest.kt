@@ -225,6 +225,31 @@ class FlowTest {
     }
 
     @Test
+    fun `folder selection opens the folder move contract and submits folder move`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.Folder(null), runBlocking { PreviewGateway(NOW).query(Query.Folder(null)) })
+        val session = open(Route.FILES, gateway)
+
+        rule.onNodeWithText("Sample folder").performClickLong()
+        rule.onNodeWithContentDescription(session.text(R.string.file_move)).assertIsEnabled().performClick()
+        rule.onNodeWithText(session.text(R.string.file_choose_destination)).assertIsDisplayed()
+        rule.onNodeWithText(session.text(R.string.file_move_here)).performClick()
+        rule.waitForIdle()
+
+        assertEquals(Command.Move(listOf("d1"), null, folders = true), gateway.executed.last())
+    }
+
+    @Test
+    fun `mixed file and folder selection cannot start a move`() = with(open(Route.FILES)) {
+        rule.onNodeWithText("Sample folder").performClickLong()
+        rule.onNodeWithText("sample-photo.jpg").performClickLong()
+        assertEquals(setOf("d1", "f1"), vm.browse.value.selection)
+        rule.onNodeWithContentDescription(text(R.string.file_move)).assertIsNotEnabled()
+        rule.onNodeWithText(text(R.string.file_move_mixed_note)).assertIsDisplayed()
+        Unit
+    }
+
+    @Test
     fun `selecting files offers actions and trash asks first`() = with(open(Route.FILES)) {
         rule.onNodeWithText("sample-photo.jpg").performClickLong()
         shot("flow-selection")
