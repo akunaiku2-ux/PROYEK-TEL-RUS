@@ -2,13 +2,17 @@
 //! Sumber kebenaran: `docs/contracts/core-api-spec.md` §0 dan §13.
 
 use std::path::Path;
+
 use std::sync::atomic::{AtomicBool, Ordering};
+
 use std::sync::{Arc, Mutex};
 
 use tokio::sync::broadcast;
 
 use crate::config::DriveConfig;
+
 use crate::error::DriveError;
+
 use crate::events::EngineEvent;
 
 /// Kapasitas kanal event (kontrak §0).
@@ -158,7 +162,9 @@ fn status_str(ok: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::config::MasterKeyProvider;
+
     use tokio::sync::broadcast::error::TryRecvError;
 
     fn test_config(root: &Path) -> DriveConfig {

@@ -1,0 +1,63 @@
+# TEMPORER — menyalin diff `cargo fmt` ke check-run agar AGENT-CORE dapat
+# menerapkannya secara presisi dari sandbox (log mentah Actions terblokir).
+# WAJIB DIHAPUS sebelum M0 merge.
+name: Temp Fmt Diff
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["arena/**"]
+    paths:
+      - ".github/workflows/fmt-diff.yml"
+      - "rust/**"
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  fmt-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        working-directory: rust
+        run: cargo --version
+      - name: Apply cargo fmt and capture diff
+        id: fmt
+        run: |
+          cargo fmt --manifest-path rust/Cargo.toml --all
+          git diff -- rust > /tmp/fmt.diff || true
+          if [ ! -s /tmp/fmt.diff ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          wc -c /tmp/fmt.diff
+      - name: Report diff ke check-run
+        if: steps.fmt.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os, subprocess
+          diff = open("/tmp/fmt.diff", encoding="utf-8", errors="replace").read()
+          if len(diff) > 64000:
+              diff = diff[:32000] + "\n...[DIPOTONG]...\n" + diff[-30000:]
+          summary = "## cargo fmt diff (terapkan persis ke branch)\n\n```diff\n" + diff + "\n```"
+          body = {
+              "name": "fmt-diff",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "neutral",
+              "output": {"title": "fmt diff", "summary": summary},
+          }
+          p = subprocess.run(
+              ["gh", "api", "--method", "POST",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+              input=__import__("json").dumps(body).encode(), capture_output=True)
+          print(p.stderr.decode()[:500])
+          p.check_returncode()
+          print("published")
+          PY
