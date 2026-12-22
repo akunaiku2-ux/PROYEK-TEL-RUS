@@ -65,7 +65,12 @@ impl MsgIdWindow {
         if self.seen.contains(&msg_id) {
             return Err(CoreError::MsgIdReplayed);
         }
-        if self.seen.iter().next().is_some_and(|&lowest| msg_id < lowest) {
+        if self
+            .seen
+            .iter()
+            .next()
+            .is_some_and(|&lowest| msg_id < lowest)
+        {
             return Err(CoreError::MsgIdReplayed);
         }
         self.seen.insert(msg_id);
