@@ -7,3 +7,5 @@ publish = false
 description = "Parser skema .tl Telegram dan generator serializer/deserializer Rust."
 
 [dependencies]
+crc32fast = "=1.5.6"
+thiserror = "=2.0.21"
