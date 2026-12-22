@@ -18,7 +18,10 @@ pub fn factor_pq(pq: u128) -> Result<(u64, u64), CoreError> {
     }
     let mut c = 1u128;
     while c <= MAX_ATTEMPTS {
-        if let Some(factor) = brent(pq, c) && factor > 1 && factor < pq {
+        if let Some(factor) = brent(pq, c)
+            && factor > 1
+            && factor < pq
+        {
             let other = pq / factor;
             if factor != other
                 && !factor.is_multiple_of(2)
