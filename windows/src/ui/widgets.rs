@@ -127,7 +127,7 @@ pub fn empty(ui: &mut Ui, p: &Palette, glyph: char, heading_text: &str, body: &s
         ui.add_space(space::S);
         ui.label(RichText::new(heading_text).font(semibold(17.0)).color(p.text));
         ui.scope(|ui| {
-            ui.set_max_width(440.0);
+            ui.set_max_width(ui.available_width().min(440.0));
             muted(ui, p, body);
         });
         ui.add_space(space::M);

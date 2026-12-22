@@ -224,6 +224,7 @@ pub fn apply(ctx: &egui::Context, palette: &Palette, mode: Mode, reduce_motion: 
         v.warn_fg_color = p.warning;
         v.error_fg_color = p.error;
         v.selection.bg_fill = p.primary_soft;
+        v.slider_trailing_fill = true;
         v.selection.stroke = Stroke::new(1.5, p.on_primary_soft);
         let radius = CornerRadius::same(radius::CONTROL);
         let set = |w: &mut egui::style::WidgetVisuals, fill: Color32, border: Stroke, text: Color32| {
@@ -235,7 +236,7 @@ pub fn apply(ctx: &egui::Context, palette: &Palette, mode: Mode, reduce_motion: 
             w.expansion = 0.0;
         };
         set(&mut v.widgets.noninteractive, p.surface, Stroke::new(1.0, p.outline), p.text);
-        set(&mut v.widgets.inactive, p.raised, Stroke::new(1.0, p.outline), p.text);
+        set(&mut v.widgets.inactive, p.raised, Stroke::new(1.0, p.outline_strong), p.text);
         set(&mut v.widgets.hovered, p.hover, Stroke::new(1.0, p.outline_strong), p.text);
         set(&mut v.widgets.active, p.hover, Stroke::new(2.0, p.primary), p.text);
         set(&mut v.widgets.open, p.hover, Stroke::new(1.0, p.outline_strong), p.text);

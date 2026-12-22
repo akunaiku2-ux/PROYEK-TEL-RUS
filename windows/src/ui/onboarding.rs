@@ -40,7 +40,7 @@ impl App {
     pub(super) fn welcome(&mut self, ui: &mut Ui) {
         let p = self.palette;
         scroll(ui, "welcome", |ui| {
-            ui.set_max_width(520.0);
+            ui.set_max_width(ui.available_width().min(520.0));
             ui.add_space(space::XL);
             ui.add(egui::Label::new(RichText::new(self.t("onboarding_title")).font(semibold(28.0)).color(p.text)).wrap());
             ui.add_space(space::S);
@@ -73,7 +73,7 @@ impl App {
         let p = self.palette;
         header(ui, &p, self.t("setup_title"), |_| {});
         scroll(ui, "setup", |ui| {
-            ui.set_max_width(520.0);
+            ui.set_max_width(ui.available_width().min(520.0));
             muted(ui, &p, self.t("setup_body"));
             if button(ui, &p, Kind::Quiet, Some(icons::EXTERNAL_LINK), self.t("setup_open_site"), true).clicked() {
                 ui.ctx().open_url(OpenUrl::new_tab(API_SITE));
@@ -108,7 +108,7 @@ impl App {
         let p = self.palette;
         header(ui, &p, self.t("auth_title"), |_| {});
         scroll(ui, "sign-in", |ui| {
-            ui.set_max_width(520.0);
+            ui.set_max_width(ui.available_width().min(520.0));
             match self.store.auth.step.clone() {
                 AuthStep::Phone => self.phone_step(ui),
                 AuthStep::Code { phone_masked, .. } => self.code_step(ui, &phone_masked),

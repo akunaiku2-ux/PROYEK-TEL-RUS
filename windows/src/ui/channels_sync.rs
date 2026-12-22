@@ -6,7 +6,6 @@ use super::App;
 use super::dialogs::{Confirm, Dialog};
 use super::widgets::{Kind, badge, card, empty, header, icon, muted, progress, scroll};
 use crate::model::{Command, Query, func};
-use crate::state::format;
 use crate::theme::icons;
 use crate::theme::palette::{semibold, space};
 
@@ -47,7 +46,7 @@ impl App {
                                 }
                                 let synced = channel.last_sync.map_or(self.t("channels_never_synced").to_string(), |t| self.tf("channels_last_scan", &[&self.when(t)]));
                                 let rollover = match channel.rollover {
-                                    Some(percent) => format!("{}: {}", self.t("channels_rollover"), format::percent(f32::from(percent) / 100.0, self.lang)),
+                                    Some(percent) => format!("{}: {}", self.t("channels_rollover"), format_args!("{percent}%")),
                                     None => String::new(),
                                 };
                                 muted(ui, &p, format!("{synced}. {rollover}").trim_end_matches([' ', '.']));

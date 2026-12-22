@@ -1,4 +1,4 @@
-# Windows client: format, lint, tests, release build and portable package.
+# Windows client: format, lint, tests, release build, checks and portable package.
 name: CI Windows
 
 on:
@@ -44,46 +44,153 @@ jobs:
         with:
           workspaces: windows
 
-      - name: Bring-up files
-        if: always()
-        run: |
-          cargo generate-lockfile 2>&1 | tail -5
-          cp Cargo.lock "$RUNNER_TEMP/logs/Cargo.lock"
-          cp -r src "$RUNNER_TEMP/before"
-          cargo fmt || true
-          mkdir -p "$RUNNER_TEMP/logs/fmt" && cp -r src build.rs "$RUNNER_TEMP/logs/fmt/"
-
-      - name: Clippy
-        if: always()
+      - name: Format
         run: |
           set -o pipefail
-          cargo clippy --all-targets --message-format short -- -D warnings 2>&1 | tee "$RUNNER_TEMP/logs/clippy.log"
+          cargo fmt -- --check 2>&1 | tee "$RUNNER_TEMP/logs/fmt.log"
 
-      - name: Clippy errors in full
-        if: failure()
-        run: cargo clippy --all-targets -- -D warnings 2>&1 | grep -v Compiling | head -c 200000 > "$RUNNER_TEMP/logs/clippy-full.log" || true
+      - name: Clippy
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/logs/clippy.log"
+          cargo clippy --locked --features preview -- -D warnings 2>&1 | tee -a "$RUNNER_TEMP/logs/clippy.log"
 
       - name: Tests
         env:
           UI_SHOTS: ${{ runner.temp }}/shots
         run: |
           set -o pipefail
-          cargo test 2>&1 | tee "$RUNNER_TEMP/logs/test.log"
+          cargo test --locked 2>&1 | tee "$RUNNER_TEMP/logs/test.log"
 
+      - name: Release build
+        run: |
+          set -o pipefail
+          cargo build --locked --release --target "$TARGET" 2>&1 | tee "$RUNNER_TEMP/logs/release.log"
+
+      - name: Release refuses the preview adapter
+        run: |
+          set -o pipefail
+          if cargo check --locked --release --features preview > "$RUNNER_TEMP/preview.txt" 2>&1; then
+            echo "a release build accepted the preview feature" | tee "$RUNNER_TEMP/logs/preview.log"; exit 1
+          fi
+          grep -q "preview adapter must not be part of a release build" "$RUNNER_TEMP/preview.txt" || { tee "$RUNNER_TEMP/logs/preview.log" < "$RUNNER_TEMP/preview.txt"; exit 1; }
+
+      - name: Package
+        run: |
+          set -o pipefail
+          {
+            version=$(cargo pkgid | sed 's/.*[#@]//')
+            name="TelRus-Drive-$version-windows-x64-portable"
+            stage="$RUNNER_TEMP/package/$name"
+            mkdir -p "$stage"
+            cp "target/$TARGET/release/telrus-drive.exe" README-PORTABLE.txt ../NOTICE-UI.md ../NOTICE-CORE.md "$stage/"
+            : > "$stage/portable.mode"
+            (cd "$stage" && sha256sum -- * > "$RUNNER_TEMP/sums" && mv "$RUNNER_TEMP/sums" SHA256SUMS.txt && cat SHA256SUMS.txt)
+            (cd "$RUNNER_TEMP/package" && 7z a -tzip "$name.zip" "$name" > /dev/null && sha256sum "$name.zip" | tee "$name.zip.sha256")
+            echo "PACKAGE=$name" >> "$GITHUB_ENV"
+          } 2>&1 | tee "$RUNNER_TEMP/logs/package.log"
+
+      - name: Run the packaged program
+        run: |
+          set -o pipefail
+          {
+            work="$RUNNER_TEMP/try"
+            mkdir -p "$work"
+            7z x "$RUNNER_TEMP/package/$PACKAGE.zip" -o"$work" > /dev/null
+            cd "$work/$PACKAGE"
+            sha256sum -c SHA256SUMS.txt
+            ./telrus-drive.exe --version
+            ./telrus-drive.exe --self-check
+            if ./telrus-drive.exe --no-such-option; then echo "an unknown option was accepted"; exit 1; fi
+            test ! -d data || { echo "self-check wrote into the data folder"; exit 1; }
+            powershell -NoProfile -Command '
+              $p = Start-Process ./telrus-drive.exe -PassThru
+              Start-Sleep 10
+              if ($p.HasExited) { "window closed early, code $($p.ExitCode)"; exit 1 }
+              $p.Refresh(); "window title: $($p.MainWindowTitle)"
+              Start-Process ./telrus-drive.exe -Wait
+              "second start handed over"
+              [void]$p.CloseMainWindow()
+              if (-not $p.WaitForExit(10000)) { "did not close"; $p.Kill(); exit 1 }
+              "closed, code $($p.ExitCode)"; exit $p.ExitCode'
+            find data -type f
+          } 2>&1 | tee "$RUNNER_TEMP/logs/run.log"
+
+      - name: Pure Rust check
+        run: |
+          set -o pipefail
+          {
+            echo "== source"
+            found=$(find . -path ./target -prune -o -type f \( -name '*.kt' -o -name '*.java' -o -name '*.jar' -o -name '*.js' -o -name '*.ts' -o -name '*.html' -o -name '*.css' -o -name '*.c' -o -name '*.cpp' \) -print)
+            test -z "$found" || { echo "$found"; exit 1; }
+            echo "== dependency graph"
+            cargo tree --locked --target "$TARGET" --edges normal,build --prefix none | sort -u > "$RUNNER_TEMP/tree.txt"
+            wc -l < "$RUNNER_TEMP/tree.txt"
+            if grep -iE '^(webview2|wry|tauri|electron|jni|j4rs|boa_engine|deno_core|rusty_v8|v8|quick-js|rquickjs|cef|slint|i-slint)' "$RUNNER_TEMP/tree.txt"; then exit 1; fi
+            echo "== package"
+            python - <<'PY'
+          import os, pathlib, sys
+          root = pathlib.Path(os.environ["RUNNER_TEMP"], "package", os.environ["PACKAGE"])
+          want = {"telrus-drive.exe", "portable.mode", "README-PORTABLE.txt", "NOTICE-UI.md", "NOTICE-CORE.md", "SHA256SUMS.txt"}
+          have = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
+          print(sorted(have))
+          if have != want: sys.exit("package content differs")
+          exe = (root / "telrus-drive.exe").read_bytes()
+          low = exe.lower()
+          for text in [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]:
+              if text in low: sys.exit(f"found {text!r} in the program")
+          PY
+            echo "== imported libraries"
+            vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | tail -1)
+            "$(cygpath "$vs")" -nologo -dependents "$(cygpath -w "$RUNNER_TEMP/package/$PACKAGE/telrus-drive.exe")" | grep -i '\.dll' | tee "$RUNNER_TEMP/dlls.txt"
+            if grep -iE 'vcruntime|msvcp|webview' "$RUNNER_TEMP/dlls.txt"; then echo "an extra runtime is needed"; exit 1; fi
+          } 2>&1 | tee "$RUNNER_TEMP/logs/pure.log"
+
+      - name: Summary
+        run: |
+          {
+            echo "## Windows portable package"
+            echo; echo "Not code signed. Windows may show a SmartScreen warning."
+            echo; echo '```'
+            ls -l "$RUNNER_TEMP/package/$PACKAGE.zip" "$RUNNER_TEMP/package/$PACKAGE/telrus-drive.exe" | awk '{print $5, $9}'
+            cat "$RUNNER_TEMP/package/$PACKAGE.zip.sha256" "$RUNNER_TEMP/logs/run.log" "$RUNNER_TEMP/logs/pure.log"
+            grep "test result" "$RUNNER_TEMP/logs/test.log"
+            echo '```'
+          } | tee "$RUNNER_TEMP/logs/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: |
+            ${{ runner.temp }}/package/*.zip
+            ${{ runner.temp }}/package/*.zip.sha256
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: windows-screenshots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+
+      # --- bring-up only
       - name: Exchange
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp -r src "$RUNNER_TEMP/orig"; cargo fmt || true
+          mkdir -p "$RUNNER_TEMP/logs/fmt" && cp -r src build.rs "$RUNNER_TEMP/logs/fmt/"; cp Cargo.lock "$RUNNER_TEMP/logs/"
           cd "$RUNNER_TEMP"
-          find logs -name "*.rs" -exec sed -i "s|\r$||" {} +; tar czf x.tgz logs $( [ -d shots ] && echo shots )
+          tar czf x.tgz logs $( [ -d shots ] && echo shots )
           python - <<'PY'
           import base64, json, os, subprocess
           repo = os.environ["GITHUB_REPOSITORY"]
           def api(path, body):
               p = subprocess.run(["gh", "api", "--method", "POST", f"repos/{repo}/{path}", "--input", "-"], input=json.dumps(body).encode(), capture_output=True)
               print(p.stderr.decode()[:400]); return json.loads(p.stdout or "{}")
-          data = open("x.tgz", "rb").read(); print(len(data))
+          data = open("x.tgz", "rb").read()
           sha = api("git/blobs", {"content": base64.b64encode(data).decode(), "encoding": "base64"}).get("sha", "none")
           api("check-runs", {"name": "win-exchange", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral", "output": {"title": sha, "summary": sha}})
           PY

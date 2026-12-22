@@ -46,7 +46,7 @@ impl App {
         let p = self.palette;
         header(ui, &p, self.t("settings_title"), |_| {});
         scroll(ui, "settings", |ui| {
-            ui.set_max_width(720.0);
+            ui.set_max_width(ui.available_width().min(720.0));
             let before = self.config.clone();
             card(ui, &p, |ui| self.appearance(ui));
             self.forms.unsaved |= self.config != before;
@@ -216,7 +216,7 @@ impl App {
             }
         });
         scroll(ui, "diagnostics", |ui| {
-            ui.set_max_width(720.0);
+            ui.set_max_width(ui.available_width().min(720.0));
             card(ui, &p, |ui| {
                 let facts = [
                     ("diag_app_version", crate::APP_VERSION.to_string()),

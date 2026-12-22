@@ -180,7 +180,9 @@ impl App {
             return;
         }
         let path = self.store.path.clone();
-        if button(ui, &p, Kind::Quiet, None, self.t("files_root"), !path.is_empty()).clicked() {
+        if path.is_empty() {
+            ui.label(self.t("files_root"));
+        } else if button(ui, &p, Kind::Quiet, None, self.t("files_root"), true).clicked() {
             self.open_folder(Vec::new());
         }
         // Long paths keep the first and the last two folders.
@@ -196,7 +198,9 @@ impl App {
             ui.label(icon(icons::CHEVRON_RIGHT, 13.0, p.text_muted));
             let last = index + 1 == path.len();
             let short: String = if name.chars().count() > 28 { name.chars().take(27).chain(['…']).collect() } else { name.clone() };
-            if button(ui, &p, Kind::Quiet, None, &short, !last).clicked() {
+            if last {
+                ui.label(&short);
+            } else if button(ui, &p, Kind::Quiet, None, &short, true).clicked() {
                 self.open_folder(path[..=index].to_vec());
             }
         }

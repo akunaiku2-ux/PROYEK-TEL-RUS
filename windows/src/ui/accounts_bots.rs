@@ -119,6 +119,7 @@ impl App {
         let p = self.palette;
         card(ui, &p, |ui| {
             ui.horizontal(|ui| {
+                let roomy = ui.available_width() > 520.0;
                 ui.label(icon(icons::BOT, 18.0, p.text_muted));
                 ui.label(RichText::new(format!("@{}", bot.username)).font(semibold(14.0)));
                 if let Some(wait) = bot_wait(bot, self.now) {
@@ -148,7 +149,10 @@ impl App {
                     if icon_button(ui, &p, icons::SLIDERS_HORIZONTAL, self.t("bots_advanced"), self.engine.provides(func::SET_BOT_RATE)).clicked() {
                         self.dialog = Some(Dialog::BotRate { bot: bot.id, interval_ms: bot.interval_ms, burst: bot.burst });
                     }
+                    // The pace dialog shows it too, so it goes first when space is short.
+                    if roomy {
                     ui.label(RichText::new(self.tf("bots_interval", &[&bot.interval_ms.to_string()])).size(13.0).color(p.text_muted));
+                    }
                 });
             });
         });
