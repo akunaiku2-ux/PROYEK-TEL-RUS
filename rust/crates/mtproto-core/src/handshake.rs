@@ -130,6 +130,7 @@ impl Handshake {
         let mut server_nonce = [0u8; 16];
         server_nonce.copy_from_slice(reader.read_bytes(16)?);
         let pq_field = reader.read_tl_bytes()?;
+        reader.align4()?;
         if pq_field.is_empty() || pq_field.len() > 16 {
             return Err(CoreError::InvalidLength(pq_field.len()));
         }
