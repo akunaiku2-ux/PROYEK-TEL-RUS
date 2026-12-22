@@ -44,9 +44,11 @@ fn subset_contains_handshake_and_root_constructors() {
         "int128 harus dipetakan ke Vec<u8>"
     );
     assert!(code.contains("pub struct DhGenOk {"), "dh_gen_ok harus ada");
-    // `ping` adalah constructor mtproto (bukan function) → struct + id di doc.
-    assert!(code.contains("pub struct Ping {"), "ping harus tergenerasi");
-    assert!(code.contains("`ping#7abe77ec`"), "id ping tercantum");
+    // Function dengan id CRC (ping di bagian ---functions--- mtproto.tl).
+    assert!(
+        code.contains("pub const PING: u32 = 0x7abe77ec;"),
+        "ping harus tergenerasi"
+    );
     assert!(
         code.contains("pub const MESSAGES_SEND_MESSAGE: u32 = 0x545cd15a;"),
         "messages.sendMessage harus tergenerasi"
