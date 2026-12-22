@@ -1,0 +1,62 @@
+# Workflow SEMENTARA (dihapus sebelum M0 di-merge): riset versi & sumber resmi dari runner.
+name: core-probe
+on:
+  push:
+    branches: ["arena/**"]
+    paths: [".github/workflows/core-probe.yml"]
+permissions:
+  contents: write
+  checks: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Toolchain
+        run: |
+          mkdir -p out
+          { rustup check || true; rustc --version; cargo --version; nproc; free -g | head -2;
+            echo "NDK=$ANDROID_NDK_LATEST_HOME"; ls /usr/local/lib/android/sdk/ndk 2>/dev/null; cat /etc/os-release | head -2; } > out/00-toolchain.txt 2>&1
+      - name: Crate versions
+        run: |
+          for c in tokio tokio-util tokio-rustls rustls webpki-roots rusqlite libsqlite3-sys uniffi aes aes-gcm sha1 sha2 hmac pbkdf2 blake3 getrandom rand_core subtle num-bigint num-traits num-integer zeroize thiserror serde serde_json flate2 zip quick-xml globset librqbit librqbit-core librqbit-bencode librqbit-buffers reqwest hyper httparse url percent-encoding uuid base64 hex crc32fast proptest tempfile tracing bytes futures futures-util async-trait ctr cipher parking_lot openssl-src cargo-ndk cargo-deny cargo-audit socket2 idna criterion; do
+            curl -sS -A "core-probe (github actions)" "https://crates.io/api/v1/crates/$c" \
+              | jq -r '. as $r | ($r.crate.max_stable_version) as $v | ($r.versions[] | select(.num==$v)) | "\(.crate) \(.num) msrv=\(.rust_version) ed=\(.edition) lic=\(.license) feat=\(.features|keys|join(","))"' ; sleep 0.3
+          done > out/01-crates.txt 2>&1
+      - name: Telegram sources
+        run: |
+          get() { code=$(curl -sS -L -m 40 -A "Mozilla/5.0 (X11; Linux x86_64)" -o "out/$2" -w '%{http_code}' "$1" || echo ERR); echo "$1 -> $code $(wc -c < out/$2 2>/dev/null)" >> out/02-telegram.txt; }
+          get https://core.telegram.org/schema/mtproto-json tg-mtproto.json
+          get https://core.telegram.org/schema/json tg-api.json
+          get https://core.telegram.org/schema/mtproto tg-mtproto.html
+          get https://core.telegram.org/schema tg-api.html
+          get https://core.telegram.org/api/srp tg-srp.html
+          get https://core.telegram.org/mtproto/auth_key tg-auth_key.html
+          get https://core.telegram.org/mtproto/samples-auth_key tg-samples-auth_key.html
+          get https://core.telegram.org/mtproto/description tg-description.html
+          get https://core.telegram.org/mtproto/security_guidelines tg-security.html
+          get https://core.telegram.org/mtproto/mtproto-transports tg-transports.html
+          get https://core.telegram.org/mtproto/service_messages tg-service.html
+          get https://core.telegram.org/mtproto/service_messages_about_messages tg-service2.html
+          get https://core.telegram.org/api/files tg-files.html
+          get https://core.telegram.org/api/errors tg-errors.html
+          get https://core.telegram.org/api/config tg-config.html
+          get https://core.telegram.org/bots/faq tg-botfaq.html
+          get https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/SourceFiles/mtproto/scheme/api.tl tdesktop-api.tl
+          get https://raw.githubusercontent.com/telegramdesktop/tdesktop/dev/Telegram/SourceFiles/mtproto/scheme/mtproto.tl tdesktop-mtproto.tl
+          ls -la out >> out/02-telegram.txt
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar czf /tmp/out.tgz out
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          repo=os.environ["GITHUB_REPOSITORY"]
+          def post(path, body):
+              p=subprocess.run(["gh","api","--method","POST",f"repos/{repo}/{path}","--input","-"],input=json.dumps(body).encode(),capture_output=True)
+              print(p.stderr.decode()[:500]); return json.loads(p.stdout)
+          b=post("git/blobs",{"content":base64.b64encode(open("/tmp/out.tgz","rb").read()).decode(),"encoding":"base64"})
+          txt="".join(open(f"out/{f}").read() for f in ("00-toolchain.txt","02-telegram.txt"))
+          post("check-runs",{"name":"probe-report","head_sha":os.environ["GITHUB_SHA"],"status":"completed","conclusion":"success","output":{"title":"probe","summary":"BLOB="+b["sha"],"text":txt[:65000]}})
+          PY
