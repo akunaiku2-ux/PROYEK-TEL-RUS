@@ -38,6 +38,22 @@ pub struct SrpDerivatives {
     pub m1: [u8; 32],
 }
 
+impl std::fmt::Debug for SrpDerivatives {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SrpDerivatives")
+            .field("ph1", &"[redacted]")
+            .field("x", &"[redacted]")
+            .field("verifier", &"[redacted]")
+            .field("k", &self.k)
+            .field("g_a", &self.g_a)
+            .field("u", &self.u)
+            .field("s", &"[redacted]")
+            .field("session_key", &"[redacted]")
+            .field("m1", &self.m1)
+            .finish()
+    }
+}
+
 impl Drop for SrpDerivatives {
     fn drop(&mut self) {
         use zeroize::Zeroize;
