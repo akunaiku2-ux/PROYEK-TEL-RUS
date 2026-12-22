@@ -98,8 +98,6 @@ struct Fixture {
 struct KeyEntry {
     /// Modulus hex.
     n_hex: String,
-    /// Eksponen publik hex.
-    e_hex: String,
     /// Eksponen privat hex (hanya untuk dekripsi sisi server).
     d_hex: String,
     /// Fingerprint hex 8 byte.
