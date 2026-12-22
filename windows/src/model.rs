@@ -733,14 +733,8 @@ mod tests {
         assert_eq!(move_folders(&folders), Some(true));
         assert_eq!(move_folders(&mixed), None);
         assert_eq!(move_folders(&[]), None);
-        assert_eq!(
-            Command::Move { ids: vec!["f".into()], to: None, folders: false }.function(),
-            func::MOVE_FILE
-        );
-        assert_eq!(
-            Command::Move { ids: vec!["d".into()], to: None, folders: true }.function(),
-            func::MOVE_FOLDER
-        );
+        assert_eq!(Command::Move { ids: vec!["f".into()], to: None, folders: false }.function(), func::MOVE_FILE);
+        assert_eq!(Command::Move { ids: vec!["d".into()], to: None, folders: true }.function(), func::MOVE_FOLDER);
     }
 
     #[test]
