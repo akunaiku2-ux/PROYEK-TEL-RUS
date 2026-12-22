@@ -164,7 +164,9 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let authority_now = TEST_TIME + jump;
 
     // ---- langkah 1: req_pq_multi → resPQ
+    eprintln!("mock: menunggu req_pq_multi");
     let packet = read_packet(&mut stream)?;
+    eprintln!("mock: req_pq_multi diterima");
     let message = open_unencrypted(&packet).map_err(err_core)?;
     let mut reader = ByteReader::new(&message.body);
     if reader.read_u32().map_err(err_core)? != REQ_PQ_MULTI {
@@ -185,9 +187,12 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let reply = seal_unencrypted(server_msg_id(&mut counter, TEST_TIME), body.as_slice())
         .map_err(err_core)?;
     write_packet(&mut stream, &reply)?;
+    eprintln!("mock: resPQ terkirim");
 
     // ---- langkah 2: req_DH_params → server_DH_params_ok
+    eprintln!("mock: menunggu req_DH_params");
     let packet = read_packet(&mut stream)?;
+    eprintln!("mock: req_DH_params diterima");
     let message = open_unencrypted(&packet).map_err(err_core)?;
     let mut reader = ByteReader::new(&message.body);
     if reader.read_u32().map_err(err_core)? != REQ_DH_PARAMS {
@@ -251,6 +256,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let pad = (16 - answer.len() % 16) % 16;
     answer.extend(std::iter::repeat_n(0u8, pad));
     let (tmp_key, tmp_iv) = tmp_aes_keys(&new_nonce, &server_nonce);
+    eprintln!("mock: inner tervalidasi, bangun server_DH_inner");
     ige::encrypt(&tmp_key, &tmp_iv, &mut answer).map_err(err_core)?;
     let mut body = ByteWriter::new();
     body.write_u32(SERVER_DH_PARAMS_OK);
@@ -260,9 +266,12 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let reply = seal_unencrypted(server_msg_id(&mut counter, TEST_TIME), body.as_slice())
         .map_err(err_core)?;
     write_packet(&mut stream, &reply)?;
+    eprintln!("mock: server_DH_params_ok terkirim");
 
     // ---- langkah 3: set_client_DH_params → dh_gen_ok
+    eprintln!("mock: menunggu set_client_DH_params");
     let packet = read_packet(&mut stream)?;
+    eprintln!("mock: set_client_DH_params diterima");
     let message = open_unencrypted(&packet).map_err(err_core)?;
     let mut reader = ByteReader::new(&message.body);
     if reader.read_u32().map_err(err_core)? != SET_CLIENT_DH_PARAMS {
@@ -321,6 +330,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let reply = seal_unencrypted(server_msg_id(&mut counter, TEST_TIME), body.as_slice())
         .map_err(err_core)?;
     write_packet(&mut stream, &reply)?;
+    eprintln!("mock: dh_gen_ok terkirim, masuk fase RPC");
 
     let record = RecordLayer::new(&auth_key).map_err(err_core)?;
     let server_auth_key_id = auth_key_id(&auth_key).map_err(err_core)?;

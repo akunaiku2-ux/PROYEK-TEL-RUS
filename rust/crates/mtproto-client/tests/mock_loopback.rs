@@ -74,9 +74,9 @@ fn pump_handshake(
     stream: &mut TcpStream,
     events: &mut Vec<Event>,
 ) -> Result<(), String> {
-    for _ in 0..3 {
-        drain(engine, stream)?;
-        receive(engine, stream, events)?;
+    for round in 0..3 {
+        drain(engine, stream).map_err(|e| format!("drain r{round}: {e}"))?;
+        receive(engine, stream, events).map_err(|e| format!("receive r{round}: {e}"))?;
     }
     drain(engine, stream)?;
     Ok(())
@@ -101,7 +101,14 @@ fn run_scenario(scenario: Scenario, jump: i64, rounds: usize) -> Vec<Event> {
     let (mut stream, handle) = connect(scenario, jump);
     let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME).expect("engine baru");
     let mut events = Vec::new();
-    pump_handshake(&mut engine, &mut stream, &mut events).expect("handshake loopback");
+    if let Err(e) = pump_handshake(&mut engine, &mut stream, &mut events) {
+        let mock = match handle.join() {
+            Ok(Ok(_)) => "selesai tanpa error".to_string(),
+            Ok(Err(me)) => me,
+            Err(_) => "thread mock panic".to_string(),
+        };
+        panic!("handshake: {e} | mock: {mock}");
+    }
     engine
         .request(get_config_body(), TEST_TIME)
         .expect("ajukan rpc");
@@ -119,7 +126,14 @@ fn handshake_loopback_establishes_auth_key() {
     let (mut stream, handle) = connect(Scenario::Plain, 0);
     let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME).expect("engine baru");
     let mut events = Vec::new();
-    pump_handshake(&mut engine, &mut stream, &mut events).expect("handshake loopback");
+    if let Err(e) = pump_handshake(&mut engine, &mut stream, &mut events) {
+        let mock = match handle.join() {
+            Ok(Ok(_)) => "selesai tanpa error".to_string(),
+            Ok(Err(me)) => me,
+            Err(_) => "thread mock panic".to_string(),
+        };
+        panic!("handshake: {e} | mock: {mock}");
+    }
     assert!(engine.is_ready(), "sesi harus Ready setelah dh_gen_ok");
     let completed = events
         .iter()
