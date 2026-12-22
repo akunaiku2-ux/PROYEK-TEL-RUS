@@ -1,0 +1,6 @@
+.gradle/
+local.properties
+.kotlin/
+# Produced by CI from rust/crates/drive-ffi
+/app/src/main/jniLibs/
+/app/src/main/uniffi/

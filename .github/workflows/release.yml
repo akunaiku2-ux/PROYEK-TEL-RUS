@@ -1,0 +1,133 @@
+# Combined release. Builds nothing unless every gate is met, and leaves a draft for a person to publish.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - name: Acceptance tags
+        run: |
+          failed=0
+          for tag in core-ready-v1.0.0 ui-android-ready-v1.0.0 ui-windows-ready-v1.0.0; do
+            if ! git rev-parse -q --verify "refs/tags/$tag^{commit}" > /dev/null; then echo "::error::missing tag $tag"; failed=1
+            elif ! git merge-base --is-ancestor "$tag" HEAD; then echo "::error::$tag is not part of this release"; failed=1; fi
+          done
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::the release is not on main"; failed=1; }
+          exit "$failed"
+
+      - name: Versions match the tag
+        if: success() || failure()
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          android=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app-android/app/build.gradle.kts)
+          windows=$(sed -n 's/^version = "\(.*\)"/\1/p' windows/Cargo.toml | head -1)
+          echo "tag $want, Android $android, Windows $windows"
+          [ "$android" = "$want" ] && [ "$windows" = "$want" ] || { echo "::error::versions differ"; exit 1; }
+
+      - name: The engine is connected
+        if: success() || failure()
+        run: |
+          # The placeholder set in the production gateway and the "not_wired" components must be gone.
+          if grep -n 'provided: Set<String> = emptySet()' app-android/app/src/main/kotlin/id/telrus/drive/core/UniFFIEngineGateway.kt; then
+            echo "::error::the Android gateway is not connected to the engine"; exit 1
+          fi
+          if grep -rnF '"not_wired"' rust/crates/drive-core/src; then echo "::error::the engine still reports parts that are not connected"; exit 1; fi
+
+      - name: Production signing key
+        if: success() || failure()
+        env:
+          KEYSTORE: ${{ secrets.TELRUS_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.TELRUS_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.TELRUS_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TELRUS_KEY_PASSWORD }}
+        run: |
+          [ -n "$KEYSTORE" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$ALIAS" ] && [ -n "$KEY_PASSWORD" ] || { echo "::error::signing secrets are missing"; exit 1; }
+
+  android:
+    needs: gate
+    uses: ./.github/workflows/ci-android-arm64.yml
+    with:
+      production: true
+    secrets: inherit
+
+  windows:
+    needs: gate
+    uses: ./.github/workflows/ci-windows.yml
+
+  draft:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-arm64-apk
+          path: android
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-portable
+          path: windows
+
+      - name: Verify and collect
+        run: |
+          (cd android && sha256sum -c SHA256SUMS.txt)
+          (cd windows && sha256sum -c ./*.zip.sha256)
+          mkdir out
+          cp android/*.apk windows/*.zip out/
+          [ "$(ls out | wc -l)" = 2 ] || { ls -l out; echo "::error::expected one APK and one ZIP"; exit 1; }
+          if ls out | grep -i test; then echo "::error::a test build must not be released"; exit 1; fi
+          (cd out && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt) | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'MD'
+          <!-- Draft. Fill in every TODO and check each statement before publishing. -->
+          TelRus Drive stores files in your own private Telegram channels.
+
+          ## Files
+          - Android: APK for `arm64-v8a`, Android 8.0 or newer.
+          - Windows: portable ZIP for 64-bit Windows 10 and 11. The program is not code signed, so SmartScreen may show a warning.
+          - `SHA256SUMS.txt`: compare it with your downloads.
+
+          ## Features and important changes
+          TODO
+
+          ## Setup
+          1. Create your own `api_id` and `api_hash` at https://my.telegram.org.
+          2. Enter them in the app, then sign in with your phone number or a QR code.
+          3. Create or choose a private storage channel.
+
+          ## Limits
+          TODO
+
+          ## Not tested
+          TODO: name the devices and flows that were not tested by hand.
+          MD
+          gh release create "$GITHUB_REF_NAME" out/* --draft --verify-tag --title "TelRus Drive $GITHUB_REF_NAME" --notes-file notes.md

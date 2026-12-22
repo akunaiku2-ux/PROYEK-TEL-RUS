@@ -1,0 +1,74 @@
+[workspace]
+members = ["."]
+resolver = "3"
+
+[package]
+name = "telrus-drive-windows"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+license-file = "../NOTICE-UI.md"
+description = "TelRus Drive desktop client for Windows, written entirely in Rust."
+build = "build.rs"
+
+[lib]
+name = "telrus_drive"
+path = "src/lib.rs"
+
+[[bin]]
+name = "telrus-drive"
+path = "src/main.rs"
+
+[features]
+# Sample data for design work. Refused in release builds by a compile_error in src/engine/mod.rs.
+preview = []
+
+[dependencies]
+drive-core = { path = "../rust/crates/drive-core" }
+eframe = { version = "0.38.1", default-features = false, features = ["accesskit", "clipboard", "links", "system_fonts", "wgpu"] }
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+notify = "9.0.1"
+pollster = "1.0"
+qrcodegen = "1.8"
+rfd = "0.18.0"
+serde = { version = "1.0", features = ["derive"] }
+tokio = { version = "1.55.0", default-features = false, features = ["sync"] }
+toml = "1.2"
+tray-icon = "0.28.0"
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_Time",
+    "Win32_UI_WindowsAndMessaging",
+] }
+zeroize = "1.8"
+
+[dev-dependencies]
+egui_kittest = { version = "0.38.1", features = ["wgpu"] }
+tempfile = "3.27.0"
+
+[build-dependencies]
+winresource = "0.1"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+dbg_macro = "deny"
+print_stdout = "warn"
+todo = "deny"
+unwrap_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
