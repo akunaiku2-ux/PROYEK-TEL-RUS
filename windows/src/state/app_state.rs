@@ -6,7 +6,7 @@ use drive_core::{EngineEvent, ErrorCode, SelfCheckReport};
 
 use crate::engine::{EngineNotice, Msg};
 use crate::model::{
-    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, Entry, FileKind, HttpProbe, Proxy, Query, Reply, ScanReport, Secret, Storage, Torrent,
+    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, Query, Reply, ScanReport, Secret, Storage, Torrent,
     Transfer, TransferSource, TransferState, UiError,
 };
 
@@ -139,6 +139,7 @@ pub struct Store {
     pub rules: Slot<Vec<BackupRule>>,
     pub storage: Slot<Storage>,
     pub proxies: Slot<Vec<Proxy>>,
+    pub settings: Slot<EngineSettings>,
     pub self_check: Slot<SelfCheckReport>,
 
     /// Open folder and its ancestors, root excluded.
@@ -209,6 +210,7 @@ impl Store {
             Query::BackupRules => self.rules.loading = true,
             Query::Storage => self.storage.loading = true,
             Query::Proxies => self.proxies.loading = true,
+            Query::Settings => self.settings.loading = true,
         }
     }
 
@@ -282,6 +284,7 @@ impl Store {
             Query::BackupRules => put!(self.rules, BackupRules),
             Query::Storage => put!(self.storage, Storage),
             Query::Proxies => put!(self.proxies, Proxies),
+            Query::Settings => put!(self.settings, Settings),
         }
     }
 
@@ -403,7 +406,9 @@ impl Store {
                 self.bots_checked = Some(now);
                 ask(Query::Bots)
             }
-            Command::SetPreset(_) | Command::SetBotRate { .. } => ask(Query::Bots),
+            Command::SetPreset(_) => vec![Effect::Query(Query::Settings), Effect::Query(Query::Bots)],
+            Command::SetAutoSync(_) => ask(Query::Settings),
+            Command::SetBotRate { .. } => ask(Query::Bots),
             Command::Restore(ids) => {
                 self.toast(Tone::Success, "trash_restored", Some(Arg::Text(ids.len().to_string())), now);
                 ask(Query::Trash)

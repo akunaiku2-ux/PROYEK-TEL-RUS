@@ -5,7 +5,7 @@ use qrcodegen::{QrCode, QrCodeEcc};
 
 use super::widgets::{Field, Kind, badge, button, field, header, icon, muted, scroll};
 use super::{App, Screen};
-use crate::model::{Command, RatePreset, Secret, func};
+use crate::model::{Command, Secret, func};
 use crate::state::app_state::{AuthStep, remaining};
 use crate::state::{format, validate};
 use crate::theme::icons;
@@ -23,7 +23,6 @@ pub struct Forms {
     code: Secret,
     password: Secret,
     polled_at: i64,
-    pub preset: Option<RatePreset>,
     pub quota_mib: Option<u64>,
     /// Settings changed while the pointer was still down.
     pub unsaved: bool,

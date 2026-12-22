@@ -162,6 +162,13 @@ pub enum RatePreset {
     Fast,
 }
 
+/// Settings kept by the engine rather than by this program.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EngineSettings {
+    pub preset: RatePreset,
+    pub auto_sync: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FileKind {
     Folder,
@@ -363,6 +370,7 @@ pub enum Query {
     BackupRules,
     Storage,
     Proxies,
+    Settings,
 }
 
 impl Query {
@@ -381,6 +389,7 @@ impl Query {
             Self::BackupRules => "list_backup_rules",
             Self::Storage => "get_storage_breakdown",
             Self::Proxies => "list_proxies",
+            Self::Settings => "get_settings",
         }
     }
 }
@@ -397,6 +406,7 @@ pub enum Data {
     BackupRules(Vec<BackupRule>),
     Storage(Storage),
     Proxies(Vec<Proxy>),
+    Settings(EngineSettings),
 }
 
 /// Everything the interface asks the engine to do.
@@ -421,6 +431,7 @@ pub enum Command {
     RemoveBot { channel: String, bot: i64 },
     CheckBots,
     SetPreset(RatePreset),
+    SetAutoSync(bool),
     SetBotRate { bot: i64, interval_ms: u64, burst: u32 },
     CreateFolder { parent: Option<String>, name: String },
     Rename { id: String, folder: bool, name: String },
@@ -492,6 +503,7 @@ impl Command {
             Self::RemoveBot { .. } => func::REMOVE_BOT,
             Self::CheckBots => func::CHECK_BOTS,
             Self::SetPreset(_) => func::SET_PRESET,
+            Self::SetAutoSync(_) => func::UPDATE_SETTINGS,
             Self::SetBotRate { .. } => func::SET_BOT_RATE,
             Self::CreateFolder { .. } => func::CREATE_FOLDER,
             Self::Rename { folder: true, .. } => func::RENAME_FOLDER,
@@ -573,6 +585,7 @@ functions! {
     REMOVE_BOT = "remove_bot_from_channel",
     CHECK_BOTS = "check_bots_health",
     SET_PRESET = "set_rate_limit_preset",
+    UPDATE_SETTINGS = "update_settings",
     SET_BOT_RATE = "update_bot_rate_limit",
     CREATE_FOLDER = "create_folder",
     RENAME_FOLDER = "rename_folder",

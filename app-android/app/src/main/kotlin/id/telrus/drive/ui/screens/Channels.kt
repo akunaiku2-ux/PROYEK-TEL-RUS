@@ -8,6 +8,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.telrus.drive.R
 import id.telrus.drive.core.Channel
 import id.telrus.drive.core.Command
@@ -53,6 +55,9 @@ fun ChannelsScreen(onBack: () -> Unit) {
     var rolling by remember { mutableStateOf<Channel?>(null) }
     var scanning by remember { mutableStateOf<Channel?>(null) }
     var promoting by remember { mutableStateOf<Channel?>(null) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val settings = state[Query.Settings].data
+    LaunchedEffect(Unit) { vm.store.load(Query.Settings) }
     val add = { creating = true }
     Screen(stringResource(R.string.channels_title), onBack, actions = { EngineGlyph(Fn.CREATE_CHANNEL, R.drawable.ic_add, R.string.channels_create, onClick = add) }) {
         Loaded(Query.Channels) { channels ->
@@ -62,6 +67,11 @@ fun ChannelsScreen(onBack: () -> Unit) {
                         Message(R.drawable.ic_cell_tower, stringResource(R.string.channels_empty), stringResource(R.string.channels_empty_body)) {
                             EngineButton(Fn.CREATE_CHANNEL, R.string.channels_create, kind = Kind.Primary, onClick = add)
                         }
+                    }
+                }
+                if (settings != null && channels.isNotEmpty()) {
+                    item {
+                        Toggle(R.string.settings_auto_sync, settings.autoSync, enabled = vm.store.provides(Fn.UPDATE_SETTINGS)) { vm.store.execute(Command.SetAutoSync(it)) }
                     }
                 }
                 items(channels, key = Channel::id) { channel -> ChannelCard(channel, { scanning = channel }, { rolling = channel }, { promoting = channel }) }

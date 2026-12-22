@@ -13,6 +13,7 @@ import id.telrus.drive.core.CoreEngineGateway
 import id.telrus.drive.core.Encryption
 import id.telrus.drive.core.EngineEvent
 import id.telrus.drive.core.EngineException
+import id.telrus.drive.core.EngineSettings
 import id.telrus.drive.core.Entry
 import id.telrus.drive.core.ErrorCode
 import id.telrus.drive.core.FileKind
@@ -20,6 +21,7 @@ import id.telrus.drive.core.HttpProbe
 import id.telrus.drive.core.ProxyKind
 import id.telrus.drive.core.ProxyServer
 import id.telrus.drive.core.Query
+import id.telrus.drive.core.RatePreset
 import id.telrus.drive.core.Reply
 import id.telrus.drive.core.ScanReport
 import id.telrus.drive.core.Secret
@@ -45,6 +47,8 @@ class PreviewGateway(private val now: Long) : CoreEngineGateway {
         Transfer("t3", TransferSource.Link, "sample-disk.iso", TransferState.Failed, 60_000_000, 900_000_000, error = UiError(ErrorCode.Network)),
         Transfer("t4", TransferSource.Torrent, "sample-photos.tar", TransferState.Completed, 900_000_000, 900_000_000),
     )
+
+    private var settings = EngineSettings(RatePreset.Balanced, autoSync = true)
 
     private fun entry(id: String, name: String, mime: String, size: Long, age: Long) = Entry(
         id = id, name = name, path = "/$name", kind = if (mime.isEmpty()) FileKind.Folder else FileKind.of(mime, name), mime = mime, size = size,
@@ -88,6 +92,7 @@ class PreviewGateway(private val now: Long) : CoreEngineGateway {
                 CacheCategory.Thumbnails to 12_000_000L, CacheCategory.Logs to 0L,
             ),
         )
+        Query.Settings -> settings
         Query.Proxies -> listOf(ProxyServer("p1", ProxyKind.Socks5, "proxy.example", 1080, true))
     } as T
 
@@ -105,6 +110,8 @@ class PreviewGateway(private val now: Long) : CoreEngineGateway {
         is Command.SubmitPassword -> Reply.SignedIn
         Command.StartQr -> Reply.Qr("sample", Secret("tg://login?token=sample"), now + 60)
         is Command.PollQr -> Reply.QrPending
+        is Command.SetPreset -> Reply.Done.also { settings = settings.copy(preset = command.preset) }
+        is Command.SetAutoSync -> Reply.Done.also { settings = settings.copy(autoSync = command.enabled) }
         is Command.Pause -> set(command.id, TransferState.Paused)
         is Command.Resume -> set(command.id, TransferState.Running)
         is Command.Retry -> set(command.id, TransferState.Running)

@@ -65,6 +65,9 @@ data class AdminQuota(val used: Int, val limit: Int) {
 
 enum class RatePreset { Gentle, Balanced, Fast }
 
+/** Settings kept by the engine rather than by this app. */
+data class EngineSettings(val preset: RatePreset, val autoSync: Boolean)
+
 enum class FileKind {
     Folder, Image, Video, Audio, Document, Archive, Other;
 
@@ -195,6 +198,7 @@ sealed class Query<out T>(val function: String) {
     data object BackupRules : Query<List<BackupRule>>("list_backup_rules")
     data object StorageUse : Query<Storage>("get_storage_breakdown")
     data object Proxies : Query<List<ProxyServer>>("list_proxies")
+    data object Settings : Query<EngineSettings>("get_settings")
 }
 
 /** Names of the contract methods behind commands. */
@@ -218,6 +222,7 @@ object Fn {
     const val REMOVE_BOT = "remove_bot_from_channel"
     const val CHECK_BOTS = "check_bots_health"
     const val SET_PRESET = "set_rate_limit_preset"
+    const val UPDATE_SETTINGS = "update_settings"
     const val SET_BOT_RATE = "update_bot_rate_limit"
     const val CREATE_FOLDER = "create_folder"
     const val RENAME_FOLDER = "rename_folder"
@@ -269,7 +274,7 @@ object Fn {
     /** Every contract method the interface depends on. */
     val all: List<String> = listOf(
         SET_API, START_PHONE, SUBMIT_CODE, RESEND_CODE, SUBMIT_PASSWORD, START_QR, POLL_QR, CANCEL_AUTH, SWITCH_ACCOUNT, LOGOUT,
-        CREATE_CHANNEL, SET_PRIMARY, SET_ROLLOVER, SYNC_CHANNEL, SCAN_CHANNEL, ADD_BOT, REMOVE_BOT, CHECK_BOTS, SET_PRESET, SET_BOT_RATE,
+        CREATE_CHANNEL, SET_PRIMARY, SET_ROLLOVER, SYNC_CHANNEL, SCAN_CHANNEL, ADD_BOT, REMOVE_BOT, CHECK_BOTS, SET_PRESET, SET_BOT_RATE, UPDATE_SETTINGS,
         CREATE_FOLDER, RENAME_FOLDER, RENAME_FILE, MOVE, COPY, TRASH, RESTORE, DELETE, EMPTY_TRASH, FAVORITE, PIN, SAVE_NOTE, UPLOAD,
         UPLOAD_FOLDER, DOWNLOAD, PAUSE, RESUME, CANCEL, RETRY, PAUSE_ALL, RESUME_ALL, PROBE_LINK, DOWNLOAD_LINK, INSPECT_TORRENT,
         INSPECT_MAGNET, DOWNLOAD_TORRENT, STREAM_URL, TEXT_PREVIEW, ENABLE_ENCRYPTION, UNLOCK, LOCK, BACKUP_KEY, RESTORE_KEY,
@@ -277,7 +282,7 @@ object Fn {
         USE_PROXY, TEST_PROXY, EXPORT_CONFIG, IMPORT_CONFIG,
     ) + listOf(
         Query.Accounts, Query.Channels, Query.Bots, Query.Quota(""), Query.Folder(null), Query.Search(""), Query.Trash,
-        Query.Offline, Query.Transfers, Query.EncryptionStatus, Query.BackupRules, Query.StorageUse, Query.Proxies,
+        Query.Offline, Query.Transfers, Query.EncryptionStatus, Query.BackupRules, Query.StorageUse, Query.Proxies, Query.Settings,
     ).map { it.function }
 }
 
@@ -302,6 +307,7 @@ sealed class Command(val function: String) {
     data class RemoveBot(val channel: String, val bot: Long) : Command(Fn.REMOVE_BOT)
     data object CheckBots : Command(Fn.CHECK_BOTS)
     data class SetPreset(val preset: RatePreset) : Command(Fn.SET_PRESET)
+    data class SetAutoSync(val enabled: Boolean) : Command(Fn.UPDATE_SETTINGS)
     data class SetBotRate(val bot: Long, val intervalMs: Int, val burst: Int) : Command(Fn.SET_BOT_RATE)
     data class CreateFolder(val parent: String?, val name: String) : Command(Fn.CREATE_FOLDER)
     data class Rename(val id: String, val folder: Boolean, val name: String) : Command(if (folder) Fn.RENAME_FOLDER else Fn.RENAME_FILE)

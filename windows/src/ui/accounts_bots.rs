@@ -166,15 +166,15 @@ impl App {
             (RatePreset::Balanced, "bots_preset_balanced", "bots_preset_balanced_note"),
             (RatePreset::Fast, "bots_preset_fast", "bots_preset_fast_note"),
         ];
-        let mut preset = self.forms.preset;
+        let current = self.store.settings.data.map(|s| s.preset);
+        let mut preset = current;
         ui.add_enabled_ui(self.engine.provides(func::SET_PRESET), |ui| choice(ui, &p, &mut preset, &presets.map(|(v, key, _)| (Some(v), self.t(key)))));
         if let Some(value) = preset
-            && preset != self.forms.preset
+            && preset != current
         {
-            self.forms.preset = preset;
             self.run(Command::SetPreset(value));
         }
-        if let Some((_, _, note)) = presets.iter().find(|(v, _, _)| Some(*v) == self.forms.preset) {
+        if let Some((_, _, note)) = presets.iter().find(|(v, _, _)| Some(*v) == current) {
             muted(ui, &p, self.t(note));
         }
     }

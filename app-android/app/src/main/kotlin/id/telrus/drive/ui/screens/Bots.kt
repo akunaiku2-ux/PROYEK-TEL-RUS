@@ -14,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,9 +72,11 @@ fun BotsScreen(onBack: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var pacing by remember { mutableStateOf<Bot?>(null) }
     var removing by remember { mutableStateOf<Bot?>(null) }
-    // The engine has no call that returns the current preset, so none is marked until one is chosen here.
-    var preset by rememberSaveable { mutableStateOf<RatePreset?>(null) }
-    LaunchedEffect(Unit) { vm.store.load(Query.Channels) }
+    val preset = state[Query.Settings].data?.preset
+    LaunchedEffect(Unit) {
+        vm.store.load(Query.Channels)
+        vm.store.load(Query.Settings)
+    }
     LaunchedEffect(channel) { if (channel != null) vm.store.load(Query.Quota(channel)) }
     val canAdd = channel != null && quota?.full != true
     Screen(stringResource(R.string.bots_title), onBack, actions = { EngineGlyph(Fn.ADD_BOT, R.drawable.ic_add, R.string.bots_add, canAdd) { adding = true } }) {
@@ -96,7 +97,6 @@ fun BotsScreen(onBack: () -> Unit) {
                     item {
                         SectionTitle(R.string.bots_pace)
                         Choice(presets.map { (value, label) -> value to stringResource(label) }, preset, enabled = vm.store.provides(Fn.SET_PRESET)) {
-                            preset = it
                             if (it != null) vm.store.execute(Command.SetPreset(it))
                         }
                         presets.firstOrNull { it.first == preset }?.let { Muted(stringResource(it.third)) }

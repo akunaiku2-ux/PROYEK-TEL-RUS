@@ -1,6 +1,7 @@
 package id.telrus.drive
 
 import android.graphics.Bitmap
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -9,6 +10,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -19,9 +22,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -45,6 +50,7 @@ import id.telrus.drive.ui.PreviewTarget
 import id.telrus.drive.ui.Route
 import id.telrus.drive.ui.theme.TelRusTheme
 import java.io.File
+import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -57,6 +63,8 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 
 private typealias ScreenRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
 
@@ -81,8 +89,20 @@ private class Session(private val rule: ScreenRule, gateway: CoreEngineGateway, 
     /** Saves what is on screen, a dialog or sheet included. */
     fun shot(name: String) {
         val folder = File(System.getProperty("telrus.shots") ?: return).apply { mkdirs() }
-        val roots = rule.onAllNodes(isRoot())
-        val bitmap = roots[roots.fetchSemanticsNodes().lastIndex].captureToImage().asAndroidBitmap()
+        rule.waitForIdle()
+        val dialog = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }
+        val bitmap = if (dialog == null) {
+            rule.onRoot().captureToImage().asAndroidBitmap()
+        } else {
+            // Pixel copies of a dialog window are cropped here, so its views are drawn directly.
+            rule.runOnUiThread {
+                val view = dialog.window!!.decorView
+                Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+                    it.eraseColor(android.graphics.Color.GRAY)
+                    view.draw(android.graphics.Canvas(it))
+                }
+            }
+        }
         File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
@@ -181,6 +201,8 @@ class FlowTest {
         session.shot("flow-qr")
         gateway.run = { failure(ErrorCode.AuthQr) }
         session.store.execute(Command.PollQr("h"))
+        // The screen looks at the clock once a second.
+        rule.mainClock.advanceTimeBy(1_500)
         rule.waitForIdle()
         rule.onNodeWithText(session.text(R.string.auth_qr_expired)).assertIsDisplayed()
         rule.onNodeWithText(session.text(R.string.auth_qr_new)).assertIsEnabled()
@@ -218,7 +240,9 @@ class FlowTest {
     @Test
     fun `search waits for typing to stop and shows matches`() = with(open(Route.FILES)) {
         rule.runOnIdle { vm.type("report") }
-        rule.waitUntil(5_000) { vm.browse.value.searched == "report" }
+        assertEquals("", vm.browse.value.searched)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(AppViewModel.SEARCH_DELAY + 50))
+        assertEquals("report", vm.browse.value.searched)
         rule.waitForIdle()
         rule.onNodeWithText("sample-report.pdf").assertIsDisplayed()
         assertTrue(rule.onAllNodesWithText("sample-photo.jpg").fetchSemanticsNodes().isEmpty())
@@ -298,7 +322,42 @@ class FlowTest {
         rule.runOnIdle { session.vm.incoming(android.net.Uri.parse("magnet:?xt=urn:btih:${"a".repeat(40)}")) }
         rule.waitForIdle()
         assertEquals(Route.TRANSFERS, session.nav.currentDestination?.route)
+        rule.onNode(hasSetTextAction() and hasText("urn:btih", substring = true)).assertIsDisplayed()
         session.shot("flow-magnet")
         assertTrue(gateway.executed.none { it is Command.DownloadTorrent })
+    }
+
+    /** Opens sheets and dialogs that need a tap, for the visual review. */
+    @Test
+    fun `sheets open from their buttons`() = with(open(Route.FILES)) {
+        rule.onNodeWithContentDescription(text(R.string.files_new)).performClick()
+        shot("sheet-add")
+        assertTrue(rule.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1)
+        Unit
+    }
+
+    @Test
+    fun `proxy form refuses an impossible port`() = with(open(Route.PROXY)) {
+        rule.onNodeWithContentDescription(text(R.string.proxy_add)).performClick()
+        rule.waitForIdle()
+        val fields = rule.onAllNodes(hasSetTextAction())
+        fields[0].performTextInput("proxy.example")
+        fields[1].performTextReplacement("70000")
+        rule.onNodeWithText(text(R.string.invalid_port)).assertExists()
+        shot("sheet-proxy")
+        rule.onAllNodesWithText(text(R.string.action_save)).onFirst().assertIsNotEnabled()
+        fields[1].performTextReplacement("1080")
+        rule.onAllNodesWithText(text(R.string.action_save)).onFirst().assertIsEnabled()
+        Unit
+    }
+
+    @Test
+    fun `engine settings are shown and changed through the engine`() = with(open(Route.CHANNELS)) {
+        val label = text(R.string.settings_auto_sync)
+        rule.onNodeWithText(label).assertIsOn().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(label).assertIsOff()
+        assertEquals(false, store.state.value[Query.Settings].data?.autoSync)
+        Unit
     }
 }

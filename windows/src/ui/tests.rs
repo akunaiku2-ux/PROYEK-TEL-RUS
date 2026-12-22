@@ -10,7 +10,7 @@ use super::dialogs::{Dialog, KeyTask};
 use super::*;
 use crate::engine::live::{LiveGateway, config};
 use crate::engine::preview::PreviewGateway;
-use crate::model::{Encryption, UiError};
+use crate::model::{Encryption, RatePreset, UiError};
 use crate::state::i18n::LanguageChoice;
 
 const WIDE: [f32; 2] = [1120.0, 720.0];
@@ -211,4 +211,15 @@ fn navigation_works_by_accessible_name() {
     b.settle();
     assert_eq!(b.app().screen, Screen::Bots);
     assert!(b.sees("Channel admins: 48 of 50"));
+}
+
+#[test]
+fn engine_settings_are_shown_and_changed_through_the_engine() {
+    let mut b = bench(WIDE, false, |app| app.go(Screen::Channels));
+    b.harness.get_by_label("Sync the index automatically").click();
+    b.settle();
+    assert_eq!(b.app().store.settings.data.map(|s| s.auto_sync), Some(false));
+    b.app().run(Command::SetPreset(RatePreset::Fast));
+    b.settle();
+    assert_eq!(b.app().store.settings.data.map(|s| s.preset), Some(RatePreset::Fast));
 }

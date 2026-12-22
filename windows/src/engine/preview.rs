@@ -6,13 +6,14 @@ use drive_core::{CacheCategory, ComponentStatus, ErrorCode, SelfCheckReport};
 
 use super::{EngineNotice, Gateway};
 use crate::model::{
-    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, Entry, FileKind, HttpProbe, Proxy, ProxyKind, Query, Reply, ScanReport, Secret, Storage,
+    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, ProxyKind, Query, RatePreset, Reply, ScanReport, Secret, Storage,
     Torrent, TorrentFile, Transfer, TransferSource, TransferState, UiError,
 };
 
 pub struct PreviewGateway {
     now: i64,
     transfers: Mutex<Vec<Transfer>>,
+    settings: Mutex<EngineSettings>,
     events: Mutex<mpsc::Receiver<EngineNotice>>,
     stop: Mutex<Option<mpsc::Sender<EngineNotice>>>,
 }
@@ -53,7 +54,8 @@ impl PreviewGateway {
             transfer("t4", "sample-photos.tar", TransferSource::Torrent, TransferState::Completed, 900_000_000, 0),
         ];
         let (stop, events) = mpsc::channel();
-        Self { now, transfers: Mutex::new(transfers), events: Mutex::new(events), stop: Mutex::new(Some(stop)) }
+        let settings = EngineSettings { preset: RatePreset::Balanced, auto_sync: true };
+        Self { now, transfers: Mutex::new(transfers), settings: Mutex::new(settings), events: Mutex::new(events), stop: Mutex::new(Some(stop)) }
     }
 
     /// Changes one transfer, or all unfinished ones.
@@ -64,6 +66,11 @@ impl PreviewGateway {
             t.speed = if state == TransferState::Running { 3_000_000 } else { 0 };
             t.error = None;
         }
+        Reply::Done
+    }
+
+    fn configure(&self, change: impl FnOnce(&mut EngineSettings)) -> Reply {
+        change(&mut self.settings.lock().unwrap_or_else(PoisonError::into_inner));
         Reply::Done
     }
 
@@ -133,6 +140,7 @@ impl Gateway for PreviewGateway {
                 quota: 2 << 30,
                 categories: vec![(CacheCategory::Downloads, 640_000_000), (CacheCategory::Previews, 81_000_000), (CacheCategory::Thumbnails, 12_000_000), (CacheCategory::Logs, 0)],
             }),
+            Query::Settings => Data::Settings(*self.settings.lock().unwrap_or_else(PoisonError::into_inner)),
             Query::Proxies => Data::Proxies(vec![Proxy { id: "p1".into(), kind: ProxyKind::Socks5, host: "proxy.example".into(), port: 1080, active: true }]),
         })
     }
@@ -145,6 +153,8 @@ impl Gateway for PreviewGateway {
             Command::SubmitPassword(_) => Reply::SignedIn,
             Command::StartQr => Reply::Qr { handle: "sample".into(), url: "tg://login?token=sample".into(), expires_at },
             Command::PollQr(_) => Reply::QrPending,
+            Command::SetPreset(preset) => self.configure(|s| s.preset = preset),
+            Command::SetAutoSync(on) => self.configure(|s| s.auto_sync = on),
             Command::Pause(id) => self.set(Some(&id), TransferState::Paused),
             Command::Resume(id) | Command::Retry(id) => self.set(Some(&id), TransferState::Running),
             Command::Cancel(id) => self.set(Some(&id), TransferState::Cancelled),

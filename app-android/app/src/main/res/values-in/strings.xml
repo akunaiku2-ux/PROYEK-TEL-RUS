@@ -477,6 +477,7 @@
     <string name="settings_app_lock_note">Meminta sidik jari, wajah, atau kunci layar saat aplikasi dibuka. Fitur ini menyembunyikan layar, bukan mengenkripsi file.</string>
     <string name="settings_secure_screen">Blokir tangkapan layar</string>
     <string name="settings_secure_screen_note">Juga menyembunyikan isi aplikasi di daftar aplikasi terbaru.</string>
+    <string name="settings_auto_sync">Sinkronkan indeks otomatis</string>
     <string name="settings_config">File pengaturan</string>
     <string name="settings_export">Ekspor pengaturan terenkripsi</string>
     <string name="settings_import">Impor pengaturan</string>

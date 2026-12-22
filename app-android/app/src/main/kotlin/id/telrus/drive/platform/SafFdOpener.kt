@@ -18,7 +18,9 @@ import java.io.FileNotFoundException
 class SafFdOpener(private val resolver: ContentResolver, private val ownAuthority: String) {
     data class Source(val name: String, val size: Long)
 
-    fun <T> lend(uri: Uri, block: (fd: Int, source: Source) -> T): T = open(uri).use { descriptor ->
+    fun <T> lend(uri: Uri, block: (fd: Int, source: Source) -> T): T = lend(open(uri), uri, block)
+
+    internal fun <T> lend(opened: ParcelFileDescriptor, uri: Uri, block: (fd: Int, source: Source) -> T): T = opened.use { descriptor ->
         val size = descriptor.statSize
         // Pipes and virtual documents have no size and cannot be resumed.
         if (!descriptor.fileDescriptor.valid() || size < 0) throw EngineException(UiError(ErrorCode.Unsupported))

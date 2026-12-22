@@ -1,7 +1,6 @@
 # key | English | Bahasa Indonesia
 # Shared copy for Android and Windows. {0}, {1} are positional text arguments.
 app_name | TelRus Drive | TelRus Drive
-app_tagline | Your files, kept in your own private Telegram channel. | File Anda, tersimpan di channel Telegram pribadi milik Anda.
 # navigation
 nav_files | Files | File
 nav_transfers | Transfers | Transfer
@@ -30,13 +29,9 @@ action_close | Close | Tutup
 action_cancel | Cancel | Batal
 action_save | Save | Simpan
 action_retry | Try again | Coba lagi
-action_refresh | Refresh | Muat ulang
 action_delete | Delete | Hapus
-action_edit | Edit | Ubah
 action_add | Add | Tambah
-action_continue | Continue | Lanjut
 action_open | Open | Buka
-action_copy | Copy | Salin
 action_choose_file | Choose file | Pilih file
 action_choose_folder | Choose folder | Pilih folder
 action_more | More actions | Aksi lainnya
@@ -54,14 +49,12 @@ state_locked_title | This drive is locked | Drive ini terkunci
 state_locked_body | Unlock it with your passphrase to see file names and contents. | Buka dengan passphrase untuk melihat nama dan isi file.
 state_unlock_action | Unlock drive | Buka kunci drive
 state_cooldown | Telegram asked us to wait. You can try again in {0}. | Telegram meminta jeda. Anda bisa mencoba lagi dalam {0}.
-state_unknown | Status unknown, checking with the engine | Status belum diketahui, sedang diperiksa ke engine
 state_not_measured | Not available | Tidak tersedia
 state_calculating | Calculating | Menghitung
 engine_missing_title | Not available in this version | Belum tersedia pada versi ini
 engine_missing_body | The storage engine in this build does not provide this yet. Nothing was changed. | Engine penyimpanan pada build ini belum menyediakan fungsi ini. Tidak ada data yang berubah.
 engine_missing_short | Not available in this engine version | Belum tersedia pada versi engine ini
 engine_missing_detail | Needs engine function: {0} | Membutuhkan fungsi engine: {0}
-engine_failed_title | The storage engine did not start | Engine penyimpanan gagal dijalankan
 preview_banner | Preview build with sample data. Nothing here is real. | Build pratinjau dengan data contoh. Semua isi di sini bukan data asli.
 # errors: title and what to do
 error_invalid_argument | Something in the form is not valid. Check the values and try again. | Ada isian yang tidak valid. Periksa nilainya lalu coba lagi.
@@ -513,12 +506,7 @@ settings_app_lock | App lock | Kunci aplikasi
 settings_app_lock_note | Asks for your fingerprint, face or screen lock when you open the app. It hides the screen and does not encrypt files. | Meminta sidik jari, wajah, atau kunci layar saat aplikasi dibuka. Fitur ini menyembunyikan layar, bukan mengenkripsi file.
 settings_secure_screen | Block screenshots | Blokir tangkapan layar
 settings_secure_screen_note | Also hides the app in the recent apps list. | Juga menyembunyikan isi aplikasi di daftar aplikasi terbaru.
-settings_transfers | Transfers | Transfer
-settings_chunk | Upload part size | Ukuran bagian unggahan
-settings_random_names | Random part names | Nama bagian acak
 settings_auto_sync | Sync the index automatically | Sinkronkan indeks otomatis
-settings_down_limit | Download speed limit | Batas kecepatan unduh
-settings_no_limit | No limit | Tanpa batas
 settings_config | Settings file | File pengaturan
 settings_export | Export encrypted settings | Ekspor pengaturan terenkripsi
 settings_import | Import settings | Impor pengaturan
@@ -562,7 +550,6 @@ diag_check_not_wired | Not connected yet | Belum terhubung
 diag_check_failed | Failed | Gagal
 diag_data_writable | Data folder can be written | Folder data dapat ditulis
 diag_cache_writable | Cache folder can be written | Folder cache dapat ditulis
-diag_database | Database | Database
 # lock
 lock_title | App is locked | Aplikasi terkunci
 lock_action | Unlock | Buka kunci
@@ -590,7 +577,6 @@ desk_status_engine | Engine {0} | Engine {0}
 desk_shortcuts | Keyboard shortcuts | Pintasan papan ketik
 desk_details | Details panel | Panel detail
 desk_no_selection | Select a file to see its details. | Pilih file untuk melihat detailnya.
-desk_forwarded | Opened from another window | Dibuka dari jendela lain
 short_search | Search | Cari
 short_upload | Upload | Unggah
 short_new_folder | New folder | Folder baru

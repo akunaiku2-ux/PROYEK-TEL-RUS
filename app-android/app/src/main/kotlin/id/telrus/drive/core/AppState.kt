@@ -157,7 +157,9 @@ object Reducer {
         is Command.AddBot -> Step(state, loads(Query.Bots, Query.Quota(command.channel)))
         is Command.RemoveBot -> Step(state, loads(Query.Bots, Query.Quota(command.channel)))
         Command.CheckBots -> Step(state.copy(botsChecked = now), loads(Query.Bots))
-        is Command.SetPreset, is Command.SetBotRate -> Step(state, loads(Query.Bots))
+        is Command.SetPreset -> Step(state, loads(Query.Settings, Query.Bots))
+        is Command.SetAutoSync -> Step(state, loads(Query.Settings))
+        is Command.SetBotRate -> Step(state, loads(Query.Bots))
         is Command.Restore ->
             Step(state, loads(Query.Trash) + Effect.ReloadFiles + Effect.Notify(R.string.trash_restored, command.ids.size.toString()))
         is Command.DeleteForever, Command.EmptyTrash -> Step(state, loads(Query.Trash))

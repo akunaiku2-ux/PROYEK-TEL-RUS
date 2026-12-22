@@ -317,7 +317,7 @@ private fun SelectionBar(chosen: List<Entry>, shown: List<Entry>, modifier: Modi
     val vm = LocalVm.current
     HorizontalFloatingToolbar(expanded = true, modifier) {
         GlyphButton(R.drawable.ic_close, R.string.action_clear_selection) { vm.change { it.copy(selection = emptySet()) } }
-        Text(chosen.size.toString(), Modifier.padding(horizontal = Space.xs), style = MaterialTheme.typography.titleMedium.numbers())
+        Text(chosen.size.toString(), Modifier.align(Alignment.CenterVertically).padding(horizontal = Space.xs), style = MaterialTheme.typography.titleMedium.numbers())
         GlyphButton(R.drawable.ic_select_all, R.string.action_select_all) { vm.change { it.copy(selection = shown.map(Entry::id).toSet()) } }
         EngineGlyph(Fn.MOVE, R.drawable.ic_drive_file_move, R.string.file_move) { open(Open.Target(chosen.map(Entry::id), copy = false)) }
         EngineGlyph(Fn.TRASH, R.drawable.ic_delete, R.string.file_to_trash) { open(Open.Trash(chosen)) }

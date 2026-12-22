@@ -1,6 +1,6 @@
 //! Storage channels, rollover and synchronization.
 
-use eframe::egui::{Align, Layout, RichText, Ui};
+use eframe::egui::{Align, Checkbox, Layout, RichText, Ui};
 
 use super::App;
 use super::dialogs::{Confirm, Dialog};
@@ -24,6 +24,14 @@ impl App {
                 empty(ui, &p, icons::RADIO_TOWER, self.t("channels_empty"), self.t("channels_empty_body"), |_| {});
             } else {
                 scroll(ui, "channels", |ui| {
+                    if let Some(settings) = self.store.settings.data {
+                        let mut automatic = settings.auto_sync;
+                        let change = Checkbox::new(&mut automatic, self.t("settings_auto_sync"));
+                        if ui.add_enabled(self.engine.provides(func::UPDATE_SETTINGS), change).changed() {
+                            self.run(Command::SetAutoSync(automatic));
+                        }
+                        ui.add_space(space::S);
+                    }
                     for channel in channels {
                         ui.push_id(&channel.id, |ui| {
                             card(ui, &p, |ui| {

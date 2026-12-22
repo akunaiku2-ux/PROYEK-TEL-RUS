@@ -478,6 +478,7 @@
     <string name="settings_app_lock_note">Asks for your fingerprint, face or screen lock when you open the app. It hides the screen and does not encrypt files.</string>
     <string name="settings_secure_screen">Block screenshots</string>
     <string name="settings_secure_screen_note">Also hides the app in the recent apps list.</string>
+    <string name="settings_auto_sync">Sync the index automatically</string>
     <string name="settings_config">Settings file</string>
     <string name="settings_export">Export encrypted settings</string>
     <string name="settings_import">Import settings</string>

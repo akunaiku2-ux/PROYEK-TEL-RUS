@@ -57,6 +57,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -72,13 +73,12 @@ class SampleProvider : ContentProvider() {
     var file: File? = null
     var problem: Exception? = null
     var given: ParcelFileDescriptor? = null
-    var pipe = false
 
     override fun onCreate() = true
     override fun getType(uri: Uri) = "text/plain"
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         problem?.let { throw it }
-        given = if (pipe) ParcelFileDescriptor.createPipe()[0] else ParcelFileDescriptor.open(file ?: throw FileNotFoundException(), ParcelFileDescriptor.MODE_READ_ONLY)
+        given = ParcelFileDescriptor.open(file ?: throw FileNotFoundException(), ParcelFileDescriptor.MODE_READ_ONLY)
         return given
     }
 
@@ -109,7 +109,9 @@ class PlatformTest {
         assertEquals(ErrorCode.entries.size, english.toSet().size)
         assertEquals(ErrorCode.entries.size, indonesian.toSet().size)
         english.zip(indonesian).forEach { (en, id) -> assertNotEquals(en, id) }
-        ErrorCode.entries.forEach { code -> assertFalse((english + indonesian).any { code.name in it && code.name.length > 8 }) }
+        // Names such as FloodWait are for the log, not for people.
+        val internal = ErrorCode.entries.map { it.name }.filter { name -> name.count(Char::isUpperCase) > 1 }
+        (english + indonesian).forEach { text -> assertTrue(text, internal.none { it in text }) }
     }
 
     @Test
@@ -184,11 +186,25 @@ class PlatformTest {
         provider.problem = IllegalStateException()
         assertEquals(ErrorCode.Io, code { opener.check(uri) })
         provider.problem = null
-        provider.pipe = true
-        assertEquals(ErrorCode.Unsupported, code { opener.check(uri) })
-        assertFalse(provider.given!!.fileDescriptor.valid())
         assertEquals(ErrorCode.PathBlocked, code { opener.check("content://own.files/shared/a".toUri()) })
         assertEquals(ErrorCode.PathBlocked, code { opener.check("file:///data/data/id.telrus.drive/x".toUri()) })
+    }
+
+    /** Robolectric backs pipes with plain files, so the missing size is reported by hand. */
+    @Test
+    fun `document without a size is refused and closed`() {
+        val file = folder.newFile("b.txt")
+        var closed = 0
+        val stream = object : ParcelFileDescriptor(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) {
+            override fun getStatSize() = -1L
+            override fun close() {
+                closed++
+                super.close()
+            }
+        }
+        val opener = SafFdOpener(app.contentResolver, "own.files")
+        assertEquals(ErrorCode.Unsupported, code { opener.lend(stream, "content://other.app/b".toUri()) { _, _ -> fail("lent to the engine") } })
+        assertEquals(1, closed)
     }
 
     @Test
