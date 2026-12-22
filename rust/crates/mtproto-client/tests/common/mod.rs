@@ -209,7 +209,10 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let q_field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
     reader.align4().map_err(err_core)?;
     if p_field != MOCK_P.to_be_bytes() || q_field != MOCK_Q.to_be_bytes() {
-        return Err("p/q tidak sesuai resPQ".into());
+        return Err(format!(
+            "p/q tidak sesuai: p_field={p_field:02x?} q_field={q_field:02x?} pos={}",
+            reader.position()
+        ));
     }
     if reader.read_i64().map_err(err_core)? != fingerprint {
         return Err("fingerprint berbeda".into());
