@@ -6,8 +6,8 @@ use drive_core::{CacheCategory, ComponentStatus, ErrorCode, SelfCheckReport};
 
 use super::{EngineNotice, Gateway};
 use crate::model::{
-    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, ProxyKind, Query, RatePreset, Reply, ScanReport, Secret, Storage,
-    Torrent, TorrentFile, Transfer, TransferSource, TransferState, UiError,
+    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, ProxyKind, Query, RatePreset, Reply,
+    ScanReport, Secret, Storage, Torrent, TorrentFile, Transfer, TransferSource, TransferState, UiError,
 };
 
 pub struct PreviewGateway {

@@ -6,8 +6,8 @@ use drive_core::{EngineEvent, ErrorCode, SelfCheckReport};
 
 use crate::engine::{EngineNotice, Msg};
 use crate::model::{
-    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, Query, Reply, ScanReport, Secret, Storage, Torrent,
-    Transfer, TransferSource, TransferState, UiError,
+    Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, Query, Reply, ScanReport, Secret,
+    Storage, Torrent, Transfer, TransferSource, TransferState, UiError,
 };
 
 /// Data that is loaded from the engine. Old data stays visible while it reloads.
