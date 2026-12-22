@@ -211,8 +211,12 @@ mod tests {
             DriveError::DcMigrate { dc_id: 2 },
             DriveError::DatabaseCorrupted,
             DriveError::Cancelled,
-            DriveError::NotImplementedYet { feature: "x".to_string() },
-            DriveError::InvariantViolation { message: "boom".to_string() },
+            DriveError::NotImplementedYet {
+                feature: "x".to_string(),
+            },
+            DriveError::InvariantViolation {
+                message: "boom".to_string(),
+            },
         ];
         for err in samples {
             let _ = err.code();

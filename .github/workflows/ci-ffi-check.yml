@@ -1,6 +1,8 @@
 # Cross-compile & verifikasi FFI (Master Prompt §18.2) — milik AGENT-CORE.
 # Memastikan drive-ffi/drive-core selalu lolos Android arm64 16 KB DAN Windows x64,
 # sehingga AGENT-UI tidak pernah menerima crate yang gagal build lintas platform.
+# Catatan: SEMUA langkah cargo berjalan dari `rust/` agar rustup membaca
+# rust/rust-toolchain.toml (pin 1.100.1).
 name: CI FFI Check
 
 on:
@@ -10,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 concurrency:
   group: ci-ffi-${{ github.workflow }}-${{ github.ref }}
@@ -39,11 +42,13 @@ jobs:
 
       # §18.2.1: RUSTFLAGS 16 KB + cargo ndk (arm64-v8a).
       - name: Cross-compile drive-ffi -> aarch64-linux-android (release)
+        working-directory: rust
         env:
           RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
         run: |
+          set -o pipefail
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME}"
-          cargo ndk -t arm64-v8a build --manifest-path rust/Cargo.toml -p drive-ffi --release
+          cargo ndk -t arm64-v8a build -p drive-ffi --release 2>&1 | tee /tmp/ci-android-build.log
 
       # §18.2.2: SELURUH segmen LOAD wajib Align >= 0x4000 — bukan hanya percaya flag linker.
       - name: Assert every LOAD segment has Align >= 16 KB
@@ -51,10 +56,10 @@ jobs:
           SO="rust/target/aarch64-linux-android/release/libdrive_ffi.so"
           READELF="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
           test -f "$SO"
-          "$READELF" -l "$SO" | tee /tmp/libdrive_ffi-readelf.txt
+          "$READELF" -l "$SO" | tee /tmp/ci-readelf.log
           python3 - <<'PY'
-          import re, sys
-          text = open("/tmp/libdrive_ffi-readelf.txt", encoding="utf-8", errors="replace").read()
+          import sys
+          text = open("/tmp/ci-readelf.log", encoding="utf-8", errors="replace").read()
           loads = [l for l in text.splitlines() if l.strip().startswith("LOAD")]
           if not loads:
               print("TIDAK ADA segmen LOAD ditemukan!", file=sys.stderr)
@@ -76,15 +81,46 @@ jobs:
 
       # §18.2.3: uniffi-bindgen harus berhasil menghasilkan file .kt dari library.
       - name: Generate Kotlin bindings via uniffi-bindgen (library mode)
+        working-directory: rust
         run: |
+          set -o pipefail
           cargo install uniffi --version 0.33.0 --features cli
-          SO="rust/target/aarch64-linux-android/release/libdrive_ffi.so"
-          uniffi-bindgen generate --library "$SO" --language kotlin --out-dir /tmp/kotlin-bindings
+          SO="target/aarch64-linux-android/release/libdrive_ffi.so"
+          uniffi-bindgen generate --library "$SO" --language kotlin --out-dir /tmp/kotlin-bindings 2>&1 | tee /tmp/ci-bindgen.log
           echo "=== Hasil generate ==="
           find /tmp/kotlin-bindings -type f | sort
           test -n "$(find /tmp/kotlin-bindings -name '*.kt' -print -quit)"
 
-  windows-x64-check:
+      - name: Publish failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, subprocess
+          parts = []
+          for f in sorted(glob.glob("/tmp/ci-*.log")):
+              data = open(f, encoding="utf-8", errors="replace").read()
+              parts.append(f"### `{os.path.basename(f)}`\n```\n{data[-28000:]}\n```")
+          if not parts:
+              parts = ["(tidak ada log langkah yang tertangkap)"]
+          summary = "## CI FFI Check — failure log\n" + "\n".join(parts)
+          body = {
+              "name": "ci-ffi-failure-log",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "failure",
+              "output": {"title": "CI FFI failure log", "summary": summary[:64000]},
+          }
+          p = subprocess.run(
+              ["gh", "api", "--method", "POST",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+              input=json.dumps(body).encode(), capture_output=True)
+          print(p.stderr.decode()[:400])
+          PY
+
+  # Nama job: windows-core-check (Master Prompt §18.2.4).
+  windows-core-check:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -105,4 +141,33 @@ jobs:
 
       # §18.2.4: cross-check drive-core pada x86_64-pc-windows-msvc.
       - name: cargo check drive-core for x86_64-pc-windows-msvc
-        run: cargo check --manifest-path rust/Cargo.toml --target x86_64-pc-windows-msvc -p drive-core
+        working-directory: rust
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo check --target x86_64-pc-windows-msvc -p drive-core 2>&1 | tee /tmp/ci-windows-check.log
+
+      - name: Publish failure log
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          path = "/tmp/ci-windows-check.log"
+          data = open(path, encoding="utf-8", errors="replace").read() if os.path.exists(path) else "(log tidak tersedia)"
+          summary = "## windows-core-check — failure log\n```\n" + data[-56000:] + "\n```"
+          body = {
+              "name": "windows-core-check-failure-log",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "failure",
+              "output": {"title": "windows-core-check failure log", "summary": summary[:64000]},
+          }
+          p = subprocess.run(
+              ["gh", "api", "--method", "POST",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+              input=json.dumps(body).encode(), capture_output=True)
+          print(p.stderr.decode()[:400])
+          PY

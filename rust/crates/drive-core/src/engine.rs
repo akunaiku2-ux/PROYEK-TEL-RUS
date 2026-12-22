@@ -215,10 +215,16 @@ mod tests {
             Ok(EngineEvent::EngineShutdown) => {}
             other => panic!("expected EngineShutdown, got {other:?}"),
         }
-        assert_eq!(rx.try_recv().expect_err("channel must close"), TryRecvError::Closed);
+        assert_eq!(
+            rx.try_recv().expect_err("channel must close"),
+            TryRecvError::Closed
+        );
         let err = engine.self_check().await.expect_err("after shutdown");
         assert_eq!(err, DriveError::Shutdown);
         let mut closed = engine.subscribe_events();
-        assert_eq!(closed.try_recv().expect_err("closed receiver"), TryRecvError::Closed);
+        assert_eq!(
+            closed.try_recv().expect_err("closed receiver"),
+            TryRecvError::Closed
+        );
     }
 }

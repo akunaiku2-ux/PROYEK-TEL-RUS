@@ -26,9 +26,10 @@ jobs:
         run: cargo --version
       - name: Apply cargo fmt and capture diff
         id: fmt
+        working-directory: rust
         run: |
-          cargo fmt --manifest-path rust/Cargo.toml --all
-          git diff -- rust > /tmp/fmt.diff || true
+          cargo fmt --all
+          git diff > /tmp/fmt.diff || true
           if [ ! -s /tmp/fmt.diff ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else

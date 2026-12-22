@@ -48,13 +48,17 @@ pub enum CacheCategory {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EngineEvent {
     // ---- Lifecycle ----
-    EngineStarted { account_id: String },
+    EngineStarted {
+        account_id: String,
+    },
     EngineShutdown,
     AuthStateChanged {
         account_id: String,
         state: AuthState,
     },
-    AccountChanged { account_id: String },
+    AccountChanged {
+        account_id: String,
+    },
     SettingsChanged,
 
     // ---- Transfer ----
@@ -71,15 +75,24 @@ pub enum EngineEvent {
         total_bytes: u64,
         bytes_per_sec: u64,
     },
-    TransferPaused { transfer_id: String },
-    TransferResumed { transfer_id: String },
-    TransferCompleted { transfer_id: String, file_id: String },
+    TransferPaused {
+        transfer_id: String,
+    },
+    TransferResumed {
+        transfer_id: String,
+    },
+    TransferCompleted {
+        transfer_id: String,
+        file_id: String,
+    },
     TransferFailed {
         transfer_id: String,
         code: ErrorCode,
         message: String,
     },
-    TransferCancelled { transfer_id: String },
+    TransferCancelled {
+        transfer_id: String,
+    },
 
     // ---- Downloader ----
     DownloadTaskStarted {
@@ -93,16 +106,23 @@ pub enum EngineEvent {
         total_bytes: Option<u64>,
         bytes_per_sec: u64,
     },
-    DownloadTaskCompleted { task_id: String, dest_path: String },
+    DownloadTaskCompleted {
+        task_id: String,
+        dest_path: String,
+    },
     DownloadTaskFailed {
         task_id: String,
         code: ErrorCode,
         message: String,
     },
-    DownloadTaskCancelled { task_id: String },
+    DownloadTaskCancelled {
+        task_id: String,
+    },
 
     // ---- Sync ----
-    SyncStarted { channel_id: String },
+    SyncStarted {
+        channel_id: String,
+    },
     SyncProgress {
         channel_id: String,
         scanned: u64,
@@ -120,7 +140,9 @@ pub enum EngineEvent {
     },
 
     // ---- Bot pool & channel ----
-    ChannelChanged { channel_id: String },
+    ChannelChanged {
+        channel_id: String,
+    },
     RolloverOccurred {
         from_channel_id: String,
         to_channel_id: String,
@@ -130,8 +152,14 @@ pub enum EngineEvent {
         healthy: u32,
         total: u32,
     },
-    BotPromoted { channel_id: String, bot_id: i64 },
-    BotDemoted { channel_id: String, bot_id: i64 },
+    BotPromoted {
+        channel_id: String,
+        bot_id: i64,
+    },
+    BotDemoted {
+        channel_id: String,
+        bot_id: i64,
+    },
     AdminQuotaWarning {
         channel_id: String,
         used: u32,
@@ -139,7 +167,10 @@ pub enum EngineEvent {
     },
 
     // ---- Encryption & security ----
-    EncryptionStateChanged { enabled: bool, locked: bool },
+    EncryptionStateChanged {
+        enabled: bool,
+        locked: bool,
+    },
     KeyBackupCreated,
     KeyBackupRestored,
     SecurityWarning {
@@ -152,7 +183,9 @@ pub enum EngineEvent {
         file_id: String,
         expires_at_unix: i64,
     },
-    StreamTokenRevoked { file_id: String },
+    StreamTokenRevoked {
+        file_id: String,
+    },
     CacheCleared {
         category: CacheCategory,
         freed_bytes: u64,
