@@ -1,0 +1,9 @@
+[package]
+name = "tl-codegen"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Parser skema .tl Telegram dan generator serializer/deserializer Rust."
+
+[dependencies]

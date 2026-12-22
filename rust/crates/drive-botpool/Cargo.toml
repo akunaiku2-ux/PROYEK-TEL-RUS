@@ -1,0 +1,7 @@
+[package]
+name = "drive-botpool"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Pool bot Telegram: token bucket, failover FloodWait, lifecycle admin channel cap 50."

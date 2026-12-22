@@ -1,0 +1,7 @@
+[package]
+name = "mtproto-client"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Transport tokio, NTP, proxy, multi-DC, RPC multiplexer, auth flow, FloodWait, updates."

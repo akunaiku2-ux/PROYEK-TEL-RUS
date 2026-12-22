@@ -1,0 +1,7 @@
+[package]
+name = "drive-transfer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Perencana chunk, resume bitmask 512 KiB, rollover channel, verifikasi."
