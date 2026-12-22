@@ -5,7 +5,7 @@ use eframe::egui::{self, Align, Align2, Color32, CornerRadius, FontId, Key, Layo
 use super::dialogs::{Confirm, Dialog};
 use super::widgets::{Kind, banner, button, choice, empty, header, heading, icon, icon_button, muted};
 use super::{App, LinkUse, Pick};
-use crate::model::{Command, Entry, FileKind, Query, func};
+use crate::model::{Command, Entry, FileKind, Query, func, move_folders};
 use crate::state::app_state::{FileFilter, SortKey, arrange};
 use crate::theme::icons;
 use crate::theme::palette::{icon_font, radius, semibold, space};
@@ -82,7 +82,7 @@ impl App {
             return;
         }
         self.file_actions(ui);
-        if let Some((ids, copy)) = self.carrying.clone() {
+        if let Some((ids, copy, folders)) = self.carrying.clone() {
             let text = self.tf("files_selected", &[&ids.len().to_string()]);
             let to = self.store.folder();
             banner(ui, &p, if copy { icons::COPY } else { icons::MOVE }, p.primary, &text, |ui| {
@@ -92,7 +92,7 @@ impl App {
                 let (key, command) = if copy {
                     ("file_copy_here", Command::Copy { ids: ids.clone(), to: to.clone() })
                 } else {
-                    ("file_move_here", Command::Move { ids: ids.clone(), to: to.clone() })
+                    ("file_move_here", Command::Move { ids: ids.clone(), to: to.clone(), folders })
                 };
                 if button(ui, &p, Kind::Primary, None, self.t(key), true).clicked() {
                     self.carrying = None;
@@ -212,12 +212,18 @@ impl App {
         if self.command_button(ui, Kind::Plain, Some(icons::DOWNLOAD), "file_download", func::DOWNLOAD_FILE, true) {
             self.pick(ui.ctx(), Pick::DownloadTo);
         }
-        if self.command_button(ui, Kind::Plain, Some(icons::MOVE), "file_move", func::MOVE_FILE, true) {
-            self.carrying = Some((self.selection.ids(), false));
+        let selected = self.selected();
+        let move_kind = move_folders(&selected);
+        let move_function = if move_kind == Some(true) { func::MOVE_FOLDER } else { func::MOVE_FILE };
+        if self.command_button(ui, Kind::Plain, Some(icons::MOVE), "file_move", move_function, move_kind.is_some()) {
+            self.carrying = Some((selected.iter().map(|entry| entry.id.clone()).collect(), false, move_kind == Some(true)));
             self.selection.clear();
         }
+        if move_kind.is_none() && !selected.is_empty() {
+            muted(ui, &self.palette, self.t("file_move_mixed_note"));
+        }
         if self.command_button(ui, Kind::Plain, Some(icons::COPY), "file_copy_to", func::COPY_FILE, true) {
-            self.carrying = Some((self.selection.ids(), true));
+            self.carrying = Some((self.selection.ids(), true, false));
             self.selection.clear();
         }
         if self.command_button(ui, Kind::Plain, Some(icons::TRASH_2), "file_to_trash", func::TRASH_FILE, true) {
@@ -232,13 +238,24 @@ impl App {
     fn file_menu(&mut self, ui: &mut Ui, entry: &Entry) {
         let ids = if self.selection.contains(&entry.id) { self.selection.ids() } else { vec![entry.id.clone()] };
         let single = ids.len() == 1;
+        let selected = self.selected();
+        let selected = if selected.is_empty() { vec![entry.clone()] } else { selected };
+        let move_kind = move_folders(&selected);
+        let move_function = if move_kind == Some(true) { func::MOVE_FOLDER } else { func::MOVE_FILE };
         let item = |app: &Self, ui: &mut Ui, glyph: char, key: &'static str, function: Option<&str>, ready: bool| {
             let provided = function.is_none_or(|f| app.engine.provides(f));
             let label = app.t(key);
             let response = ui.add_enabled(ready && provided, egui::Button::new((icon(glyph, 14.0, app.palette.text), label)));
             response.widget_info(|| WidgetInfo::labeled(Role::MenuItem, ready && provided, label));
             let clicked = response.clicked();
-            response.on_disabled_hover_text(app.t(if provided { "file_multi_note" } else { "engine_missing_short" }));
+            let hint = if !provided {
+                "engine_missing_short"
+            } else if key == "file_move" && !ready {
+                "file_move_mixed_note"
+            } else {
+                "file_multi_note"
+            };
+            response.on_disabled_hover_text(app.t(hint));
             if clicked {
                 ui.close();
             }
@@ -266,11 +283,11 @@ impl App {
         if item(self, ui, icons::PENCIL, "file_rename", Some(rename_function), single) {
             self.dialog = Some(Dialog::Rename { id: entry.id.clone(), folder: entry.is_folder(), name: entry.name.clone() });
         }
-        if item(self, ui, icons::MOVE, "file_move", Some(func::MOVE_FILE), true) {
-            self.carrying = Some((ids.clone(), false));
+        if item(self, ui, icons::MOVE, "file_move", Some(move_function), move_kind.is_some()) {
+            self.carrying = Some((ids.clone(), false, move_kind == Some(true)));
         }
         if item(self, ui, icons::COPY, "file_copy_to", Some(func::COPY_FILE), !entry.is_folder()) {
-            self.carrying = Some((ids.clone(), true));
+            self.carrying = Some((ids.clone(), true, false));
         }
         if !entry.is_folder() {
             let key = if entry.favorite { "file_unfavorite" } else { "file_favorite" };

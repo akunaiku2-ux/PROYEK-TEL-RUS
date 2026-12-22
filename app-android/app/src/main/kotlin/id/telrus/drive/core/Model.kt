@@ -109,6 +109,14 @@ data class Entry(
     val isText get() = mime.startsWith("text/") || name.endsWith(".md", ignoreCase = true) || name.endsWith(".txt", ignoreCase = true)
 }
 
+/** A move batch must contain only files or only folders because the engine has separate APIs. */
+fun moveFunctionFor(entries: List<Entry>): String? = when {
+    entries.isEmpty() -> null
+    entries.all(Entry::isFolder) -> Fn.MOVE_FOLDER
+    entries.none(Entry::isFolder) -> Fn.MOVE
+    else -> null
+}
+
 enum class TransferSource { Upload, Download, Link, Torrent }
 
 enum class TransferState {
@@ -229,6 +237,7 @@ object Fn {
     const val RENAME_FOLDER = "rename_folder"
     const val RENAME_FILE = "rename_file"
     const val MOVE = "move_file"
+    const val MOVE_FOLDER = "move_folder"
     const val COPY = "copy_file"
     const val TRASH = "trash_file"
     const val RESTORE = "restore_file"
@@ -277,7 +286,7 @@ object Fn {
     val all: List<String> = listOf(
         SET_API, START_PHONE, SUBMIT_CODE, RESEND_CODE, SUBMIT_PASSWORD, START_QR, POLL_QR, CANCEL_AUTH, SWITCH_ACCOUNT, LOGOUT,
         CREATE_CHANNEL, SET_PRIMARY, SET_ROLLOVER, SYNC_CHANNEL, SCAN_CHANNEL, ADD_BOT, REMOVE_BOT, CHECK_BOTS, SET_PRESET, SET_BOT_RATE, UPDATE_SETTINGS,
-        CREATE_FOLDER, RENAME_FOLDER, RENAME_FILE, MOVE, COPY, TRASH, RESTORE, DELETE, EMPTY_TRASH, FAVORITE, PIN, SAVE_NOTE, UPLOAD,
+        CREATE_FOLDER, RENAME_FOLDER, RENAME_FILE, MOVE, MOVE_FOLDER, COPY, TRASH, RESTORE, DELETE, EMPTY_TRASH, FAVORITE, PIN, SAVE_NOTE, UPLOAD,
         UPLOAD_FOLDER, DOWNLOAD, PAUSE, RESUME, CANCEL, RETRY, PAUSE_ALL, RESUME_ALL, LIMIT_SPEED, PROBE_LINK, DOWNLOAD_LINK, INSPECT_TORRENT,
         INSPECT_MAGNET, DOWNLOAD_TORRENT, STREAM_URL, TEXT_PREVIEW, ENABLE_ENCRYPTION, UNLOCK, LOCK, BACKUP_KEY, RESTORE_KEY,
         CHANGE_PASSPHRASE, SAVE_RULE, DELETE_RULE, BACKUP_NOW, SET_QUOTA, CLEAR_CACHE, CLEAR_ALL_CACHE, SAVE_PROXY, DELETE_PROXY,
@@ -313,7 +322,7 @@ sealed class Command(val function: String) {
     data class SetBotRate(val bot: Long, val intervalMs: Int, val burst: Int) : Command(Fn.SET_BOT_RATE)
     data class CreateFolder(val parent: String?, val name: String) : Command(Fn.CREATE_FOLDER)
     data class Rename(val id: String, val folder: Boolean, val name: String) : Command(if (folder) Fn.RENAME_FOLDER else Fn.RENAME_FILE)
-    data class Move(val ids: List<String>, val to: String?) : Command(Fn.MOVE)
+    data class Move(val ids: List<String>, val to: String?, val folders: Boolean = false) : Command(if (folders) Fn.MOVE_FOLDER else Fn.MOVE)
     data class Copy(val ids: List<String>, val to: String?) : Command(Fn.COPY)
     data class Trash(val ids: List<String>) : Command(Fn.TRASH)
     data class Restore(val ids: List<String>) : Command(Fn.RESTORE)

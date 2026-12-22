@@ -67,6 +67,7 @@ import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Query
 import id.telrus.drive.core.SortKey
 import id.telrus.drive.core.arrange
+import id.telrus.drive.core.moveFunctionFor
 import id.telrus.drive.ui.ActionButton
 import id.telrus.drive.ui.Browse
 import id.telrus.drive.ui.Confirm
@@ -100,7 +101,7 @@ private sealed interface Open {
     data class Rename(val entry: Entry) : Open
     data class Info(val entry: Entry) : Open
     data class More(val entries: List<Entry>) : Open
-    data class Target(val ids: List<String>, val copy: Boolean) : Open
+    data class Target(val ids: List<String>, val copy: Boolean, val folders: Boolean = false) : Open
 }
 
 @DrawableRes
@@ -319,8 +320,12 @@ private fun SelectionBar(chosen: List<Entry>, shown: List<Entry>, modifier: Modi
         GlyphButton(R.drawable.ic_close, R.string.action_clear_selection) { vm.change { it.copy(selection = emptySet()) } }
         Text(chosen.size.toString(), Modifier.align(Alignment.CenterVertically).padding(horizontal = Space.xs), style = MaterialTheme.typography.titleMedium.numbers())
         GlyphButton(R.drawable.ic_select_all, R.string.action_select_all) { vm.change { it.copy(selection = shown.map(Entry::id).toSet()) } }
-        EngineGlyph(Fn.MOVE, R.drawable.ic_drive_file_move, R.string.file_move) { open(Open.Target(chosen.map(Entry::id), copy = false)) }
+        val moveFunction = moveFunctionFor(chosen)
+        EngineGlyph(moveFunction ?: Fn.MOVE, R.drawable.ic_drive_file_move, R.string.file_move, enabled = moveFunction != null) {
+            open(Open.Target(chosen.map(Entry::id), copy = false, folders = moveFunction == Fn.MOVE_FOLDER))
+        }
         EngineGlyph(Fn.TRASH, R.drawable.ic_delete, R.string.file_to_trash) { open(Open.Trash(chosen)) }
+        if (moveFunction == null) Text(stringResource(R.string.file_move_mixed_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         GlyphButton(R.drawable.ic_more_vert, R.string.action_more) { open(Open.More(chosen)) }
     }
 }
@@ -390,7 +395,7 @@ private fun FileSheets(open: Open?, go: (String) -> Unit, set: (Open?) -> Unit) 
         ) { vm.store.execute(Command.Rename(open.entry.id, open.entry.isFolder, it)) }
         is Open.Info -> InfoSheet(open.entry, close)
         is Open.More -> MoreSheet(open.entries, close, { set(Open.Rename(it)) }, { set(Open.Info(it)) }, { set(Open.Target(it, copy = true)) })
-        is Open.Target -> TargetSheet(open.ids, open.copy, close)
+        is Open.Target -> TargetSheet(open.ids, open.copy, open.folders, close)
     }
 }
 
