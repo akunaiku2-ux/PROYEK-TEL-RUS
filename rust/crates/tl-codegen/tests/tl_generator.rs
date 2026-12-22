@@ -5,8 +5,8 @@ use tl_codegen::generator::{engine_roots, generate};
 use tl_codegen::parser::{extend, parse};
 use tl_codegen::semantic::validate;
 
-const API_TL: &str = include_str!("../../../schemas/api.tl");
-const MTPROTO_TL: &str = include_str!("../../../schemas/mtproto.tl");
+const API_TL: &str = include_str!("../../../../schemas/api.tl");
+const MTPROTO_TL: &str = include_str!("../../../../schemas/mtproto.tl");
 
 fn combined() -> Schema {
     let api = parse("schemas/api.tl", API_TL).expect("api.tl harus parse");

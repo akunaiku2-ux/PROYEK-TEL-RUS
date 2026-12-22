@@ -5,8 +5,8 @@ use tl_codegen::ast::{Decl, DefKind, TypeExpr};
 use tl_codegen::parser::{extend, parse};
 use tl_codegen::semantic::validate;
 
-const API_TL: &str = include_str!("../../../schemas/api.tl");
-const MTPROTO_TL: &str = include_str!("../../../schemas/mtproto.tl");
+const API_TL: &str = include_str!("../../../../schemas/api.tl");
+const MTPROTO_TL: &str = include_str!("../../../../schemas/mtproto.tl");
 
 fn combined() -> tl_codegen::ast::Schema {
     let api = parse("schemas/api.tl", API_TL).expect("api.tl harus parse");
@@ -146,8 +146,8 @@ fn generic_box_and_pure_types() {
         .unwrap();
     assert_eq!(init.box_params, ["X"]);
     assert!(init.params.iter().any(|param| matches!(
-        param.ty,
-        TypeExpr::Pure(inner) if matches!(*inner, TypeExpr::Named { ref name, .. } if name == "X")
+        &param.ty,
+        TypeExpr::Pure(inner) if matches!(&**inner, TypeExpr::Named { name, .. } if name == "X")
     )));
     validate(&schema).expect("skema dengan !X harus valid");
 }
