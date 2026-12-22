@@ -429,8 +429,8 @@ fn tmp_aes_keys(new_nonce: &[u8], server_nonce: &[u8]) -> ([u8; 32], [u8; 32]) {
     let h_sn = sha1_two(server_nonce, new_nonce);
     let h_nn = sha1_two(new_nonce, new_nonce);
     let mut key = [0u8; 32];
-    key[..16].copy_from_slice(&h_ns[..16]);
-    key[16..].copy_from_slice(&h_sn[..12]);
+    key[..20].copy_from_slice(&h_ns);
+    key[20..].copy_from_slice(&h_sn[..12]);
     let mut iv = [0u8; 32];
     iv[..8].copy_from_slice(&h_sn[12..20]);
     iv[8..28].copy_from_slice(&h_nn[..20]);
