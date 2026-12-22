@@ -40,6 +40,7 @@ pub struct SelfCheckReport {
 }
 
 /// Engine — di-share sebagai `Arc`; semua method mengambil `&self` (kontrak §0).
+#[derive(Debug)]
 pub struct DriveEngine {
     config: DriveConfig,
     shutdown: AtomicBool,

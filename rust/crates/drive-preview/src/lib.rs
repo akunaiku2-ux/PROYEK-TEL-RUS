@@ -13,13 +13,10 @@ pub const MAX_PREVIEW_UNCOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
 /// Panjang maksimum teks hasil `read_file_text_preview` (byte, kontrak §8).
 pub const MAX_TEXT_PREVIEW_BYTES: u32 = 1024 * 1024;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn preview_budgets_are_bounded() {
-        assert!(MAX_PREVIEW_UNCOMPRESSED_BYTES >= MAX_PREVIEW_SOURCE_BYTES);
-        assert_eq!(MAX_TEXT_PREVIEW_BYTES, 1024 * 1024);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(MAX_PREVIEW_UNCOMPRESSED_BYTES >= MAX_PREVIEW_SOURCE_BYTES);
+    assert!(MAX_TEXT_PREVIEW_BYTES == 1024 * 1024);
+};

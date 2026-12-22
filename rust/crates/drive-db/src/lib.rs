@@ -11,18 +11,11 @@ pub const SCHEMA_VERSION: u32 = 1;
 /// Panjang kunci database master (256 bit) — dipasok platform (ADR 0003).
 pub const DB_MASTER_KEY_BYTES: usize = 32;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn schema_starts_at_version_one() {
-        assert_eq!(SCHEMA_VERSION, 1);
-        assert!(SCHEMA_VERSION > 0);
-    }
-
-    #[test]
-    fn master_key_length_is_32_bytes() {
-        assert_eq!(DB_MASTER_KEY_BYTES, 32);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(SCHEMA_VERSION == 1);
+    assert!(SCHEMA_VERSION > 0);
+    assert!(DB_MASTER_KEY_BYTES == 32);
+};

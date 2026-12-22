@@ -20,14 +20,14 @@ pub use events::{AuthState, CacheCategory, EngineEvent, SecurityWarningKind, Tra
 /// Versi crate = versi kontrak (`core-contract-v0.1.0`).
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Versi kontrak dikunci saat kompilasi (lihat catatan const assertion di crate scaffold).
+const _: () = {
+    assert!(CORE_VERSION == "0.1.0");
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn version_matches_contract() {
-        assert_eq!(CORE_VERSION, "0.1.0");
-    }
 
     #[test]
     fn public_types_are_reexported() {

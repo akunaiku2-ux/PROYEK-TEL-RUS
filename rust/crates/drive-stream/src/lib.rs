@@ -16,19 +16,12 @@ pub const MIN_TTL_SECS: u32 = 10;
 /// TTL maksimum stream URL (detik, kontrak `create_stream_url`).
 pub const MAX_TTL_SECS: u32 = 86400;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn binds_loopback_only() {
-        assert_eq!(BIND_HOST, "127.0.0.1");
-    }
-
-    #[test]
-    fn token_and_ttl_match_contract() {
-        assert_eq!(TOKEN_HEX_LEN, 32);
-        assert!(MIN_TTL_SECS < MAX_TTL_SECS);
-        assert_eq!(MAX_TTL_SECS, 86400);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(BIND_HOST == "127.0.0.1");
+    assert!(TOKEN_HEX_LEN == 32);
+    assert!(MIN_TTL_SECS < MAX_TTL_SECS);
+    assert!(MAX_TTL_SECS == 86400);
+};

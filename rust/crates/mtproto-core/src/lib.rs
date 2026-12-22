@@ -22,20 +22,13 @@ pub const MSG_KEY_BYTES: usize = 16;
 /// Panjang salt sesi (`server_salt`).
 pub const SERVER_SALT_BYTES: usize = 8;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn record_layer_sizes_are_protocol_correct() {
-        assert_eq!(AES_BLOCK_BYTES, 16);
-        assert_eq!(AUTH_KEY_BYTES, 256);
-        assert_eq!(MSG_KEY_BYTES, 16);
-        assert_eq!(SERVER_SALT_BYTES, 8);
-    }
-
-    #[test]
-    fn gzip_bomb_guard_is_32_mib() {
-        assert_eq!(GZIP_MAX_DECOMPRESSED_BYTES, 32 * 1024 * 1024);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(AES_BLOCK_BYTES == 16);
+    assert!(AUTH_KEY_BYTES == 256);
+    assert!(MSG_KEY_BYTES == 16);
+    assert!(SERVER_SALT_BYTES == 8);
+    assert!(GZIP_MAX_DECOMPRESSED_BYTES == 32 * 1024 * 1024);
+};

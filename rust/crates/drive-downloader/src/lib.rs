@@ -14,18 +14,11 @@ pub const MAX_METAINFO_BYTES: u64 = 16 * 1024 * 1024;
 /// Batas koneksi global downloader (bounded resources §19.2).
 pub const MAX_GLOBAL_CONNECTIONS: usize = 64;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn connection_defaults_are_bounded() {
-        assert!(DEFAULT_MAX_CONNECTIONS > 0);
-        assert!(DEFAULT_MAX_CONNECTIONS <= MAX_GLOBAL_CONNECTIONS);
-    }
-
-    #[test]
-    fn metainfo_cap_is_16_mib() {
-        assert_eq!(MAX_METAINFO_BYTES, 16 * 1024 * 1024);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(DEFAULT_MAX_CONNECTIONS > 0);
+    assert!(DEFAULT_MAX_CONNECTIONS <= MAX_GLOBAL_CONNECTIONS);
+    assert!(MAX_METAINFO_BYTES == 16 * 1024 * 1024);
+};

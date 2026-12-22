@@ -20,19 +20,12 @@ pub const TDKB_SALT_BYTES: usize = 16;
 /// Panjang kunci turunan TDKB (bit).
 pub const TDKB_KEY_BITS: u32 = 256;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn tdkb_parameters_match_specification() {
-        assert_eq!(TDKB_PBKDF2_ITERATIONS, 600_000);
-        assert_eq!(TDKB_SALT_BYTES, 16);
-        assert_eq!(TDKB_KEY_BITS, 256);
-    }
-
-    #[test]
-    fn tde1_key_is_256_bit() {
-        assert_eq!(TDE1_KEY_BYTES, 32);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(TDKB_PBKDF2_ITERATIONS == 600_000);
+    assert!(TDKB_SALT_BYTES == 16);
+    assert!(TDKB_KEY_BITS == 256);
+    assert!(TDE1_KEY_BYTES == 32);
+};

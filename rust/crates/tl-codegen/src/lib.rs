@@ -24,19 +24,12 @@ pub const MAX_VECTOR_LEN: usize = 1 << 20;
 /// Batas total alokasi untuk satu objek hasil parse (byte).
 pub const MAX_TOTAL_BYTES: usize = 32 * 1024 * 1024;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn layer_matches_committed_schema() {
-        assert_eq!(TL_LAYER, 225);
-    }
-
-    #[test]
-    fn dos_limits_are_centralized_and_sane() {
-        assert_eq!(MAX_DEPTH, 64);
-        assert!(MAX_BYTES <= MAX_TOTAL_BYTES);
-        assert!(MAX_VECTOR_LEN <= MAX_TOTAL_BYTES);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(TL_LAYER == 225);
+    assert!(MAX_DEPTH == 64);
+    assert!(MAX_BYTES <= MAX_TOTAL_BYTES);
+    assert!(MAX_VECTOR_LEN <= MAX_TOTAL_BYTES);
+};

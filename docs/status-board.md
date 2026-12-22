@@ -1,0 +1,45 @@
+> Issue induk koordinasi lintas agent (Master Prompt §3.4).
+> **JANGAN** menaruh secret, token, nomor telepon, kredensial, atau data sensitif apa pun di issue ini.
+
+## Identitas proyek
+- **Repository:** https://github.com/akunaiku2-ux/PROYEK-TEL-RUS
+- **Brand (usulan — ADR 0001):** TelRus Drive
+- **applicationId (usulan — ADR 0001):** `id.telrus.drive`
+- **Library FFI:** `drive_ffi`
+- **Tanggal pembaruan terakhir:** 2026-12-22
+
+## Milestone, tag, toolchain
+- **Status milestone aktif:** M0 (kontrak & scaffold) — siap menuju merge PR M0
+- **Tag kontrak aktif:** `core-contract-v0.1.0` (dibuat dari commit CI-green setelah PR M0 merge)
+- **Rust toolchain dipin:** **1.100.1** (`rust/rust-toolchain.toml`, ADR 0001), edition 2024, resolver 3
+
+## Status CI
+| Workflow | Status | Commit / catatan |
+|---|---|---|
+| CI Rust (fmt, clippy -D warnings, test, cargo audit) | 🟡 berjalan | `9c0714b` |
+| CI FFI Check (`android-arm64-16kb` + `windows-core-check`) | 🟡 berjalan | `9c0714b` |
+| Temp Gen Lock (51022491721) | ✅ sukses | `rust/Cargo.lock` blob `7bb29cf1…`; `cargo deny check` **LULUS** |
+| Temp Fmt Diff (51023795834) | ✅ sukses | diff fmt diterapkan ke branch |
+
+> Catatan proses: log mentah GitHub Actions tidak dapat diunduh dari sandbox AGENT-CORE; setiap workflow kini mempublikasikan `*-failure-log` sebagai check-run bila gagal.
+
+## Crate
+- **Tersedia (scaffold M0 — 13):** `tl-codegen`, `mtproto-core`, `mtproto-client`, `drive-crypto`, `drive-db`, `drive-botpool`, `drive-sync`, `drive-transfer`, `drive-stream`, `drive-downloader`, `drive-preview`, `drive-core`, `drive-ffi`
+- **Sudah terimplementasi (sebagian, M0):** `drive-core` (lifecycle, bus event kapasitas 256, `self_check` jujur v0.1), `drive-ffi` (`core_version` + UniFFI scaffolding) — implementasi penuh per crate menyusul M1–M3 dengan target **nol stub** pada v1.0.0.
+
+## Blocker aktif
+- Tidak ada.
+
+## Issue handoff terbuka
+- Belum ada (dibuka pada M4: `handoff:core-to-ui` / `handoff:ui-to-core`).
+
+## Perubahan kontrak yang sedang diusulkan
+- Tidak ada — kontrak v0.1.0 (`docs/contracts/*`) dibekukan bersama PR M0.
+
+## Keputusan yang menunggu persetujuan
+- Tidak ada — ADR 0001–0005 sudah ditetapkan oleh AGENT-CORE.
+
+## PR & release/tag relevan
+- PR #1 — Step 0 (merged, `0ef2299`)
+- PR M0 `[AGENT-CORE]` — (ditautkan setelah dibuka)
+- Tag: `core-contract-v0.1.0` — pending

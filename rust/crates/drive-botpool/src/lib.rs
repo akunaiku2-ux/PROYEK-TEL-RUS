@@ -14,18 +14,11 @@ pub const ADMIN_QUOTA_WARN_AT: u32 = 49;
 /// Batas ukuran file maksimum yang diizinkan per bot (2000 MiB, §19 Master Prompt).
 pub const MAX_BOT_FILE_BYTES: u64 = 2000 * 1024 * 1024;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn admin_cap_matches_telegram_limit() {
-        assert_eq!(MAX_CHANNEL_ADMINS, 50);
-        assert!(ADMIN_QUOTA_WARN_AT < MAX_CHANNEL_ADMINS);
-    }
-
-    #[test]
-    fn bot_file_cap_is_2000_mib() {
-        assert_eq!(MAX_BOT_FILE_BYTES, 2000 * 1024 * 1024);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(MAX_CHANNEL_ADMINS == 50);
+    assert!(ADMIN_QUOTA_WARN_AT < MAX_CHANNEL_ADMINS);
+    assert!(MAX_BOT_FILE_BYTES == 2000 * 1024 * 1024);
+};

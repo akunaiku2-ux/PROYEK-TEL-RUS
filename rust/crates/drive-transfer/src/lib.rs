@@ -23,20 +23,13 @@ pub const MAX_PARTS_REGULAR: u64 = 4000;
 /// Jumlah part maksimum akun premium.
 pub const MAX_PARTS_PREMIUM: u64 = 8000;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn resume_block_is_512_kib() {
-        assert_eq!(RESUME_BLOCK_BYTES, 512 * 1024);
-    }
-
-    #[test]
-    fn planner_limits_are_consistent() {
-        assert!(BOT_MAX_FILE_BYTES < PREMIUM_MAX_FILE_BYTES);
-        assert_eq!(TELEGRAM_PART_BYTES, RESUME_BLOCK_BYTES);
-        assert!(MAX_PARTS_REGULAR < MAX_PARTS_PREMIUM);
-        assert!(MAX_PARTS_REGULAR * TELEGRAM_PART_BYTES <= BOT_MAX_FILE_BYTES * 2);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(RESUME_BLOCK_BYTES == 512 * 1024);
+    assert!(BOT_MAX_FILE_BYTES < PREMIUM_MAX_FILE_BYTES);
+    assert!(TELEGRAM_PART_BYTES == RESUME_BLOCK_BYTES);
+    assert!(MAX_PARTS_REGULAR < MAX_PARTS_PREMIUM);
+    assert!(MAX_PARTS_REGULAR * TELEGRAM_PART_BYTES <= BOT_MAX_FILE_BYTES * 2);
+};

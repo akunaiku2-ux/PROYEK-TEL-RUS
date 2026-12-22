@@ -14,14 +14,11 @@ pub const RECONNECT_BASE_BACKOFF_MS: u64 = 500;
 /// Selisih jam maksimum yang dianggap wajar terhadap server NTP (detik).
 pub const NTP_MAX_OFFSET_SECS: i64 = 30;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn transport_defaults_are_bounded() {
-        assert!(DEFAULT_CONNECT_TIMEOUT_SECS > 0 && DEFAULT_CONNECT_TIMEOUT_SECS <= 120);
-        assert!(RECONNECT_BASE_BACKOFF_MS >= 100);
-        assert!(NTP_MAX_OFFSET_SECS > 0);
-    }
-}
+// Invarian konstanta dikunci saat KOMPILASI (const assertion):
+// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
+// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+const _: () = {
+    assert!(DEFAULT_CONNECT_TIMEOUT_SECS > 0 && DEFAULT_CONNECT_TIMEOUT_SECS <= 120);
+    assert!(RECONNECT_BASE_BACKOFF_MS >= 100);
+    assert!(NTP_MAX_OFFSET_SECS > 0);
+};
