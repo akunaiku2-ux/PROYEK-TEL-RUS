@@ -254,7 +254,7 @@ impl App {
             Screen::Proxy => &[Query::Proxies],
             Screen::Diagnostics => {
                 self.engine.self_check();
-                &[]
+                &[Query::EngineLog]
             }
             Screen::Welcome | Screen::Setup | Screen::SignIn | Screen::Settings | Screen::Preview => &[],
         };

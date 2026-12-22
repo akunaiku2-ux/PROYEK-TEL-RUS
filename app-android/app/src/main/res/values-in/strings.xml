@@ -215,6 +215,10 @@
     <string name="transfer_retry">Ulangi</string>
     <string name="transfer_pause_all">Jeda semua</string>
     <string name="transfer_resume_all">Lanjutkan semua</string>
+    <string name="transfer_limit">Batas unduhan</string>
+    <string name="transfer_limit_none">Tanpa batas</string>
+    <string name="transfer_limit_note">Berlaku untuk semua unduhan. Engine tidak melaporkan batas saat ini, jadi hanya batas yang diatur sejak aplikasi dibuka yang ditandai.</string>
+    <string name="transfer_limit_set">Batas unduhan diubah</string>
     <string name="transfer_total_speed">Kecepatan total: %1$s</string>
     <string name="transfer_progress">%1$s dari %2$s</string>
     <string name="transfer_eta">Sisa %1$s</string>
@@ -504,6 +508,8 @@
     <string name="diag_logs">Log aplikasi</string>
     <string name="diag_logs_empty">Log masih kosong</string>
     <string name="diag_logs_note">Nomor telepon, token, dan hash dihapus sebelum log ditampilkan atau disalin.</string>
+    <string name="diag_engine_log">Log engine</string>
+    <string name="diag_engine_log_missing">Log engine tidak dapat dibaca.</string>
     <string name="diag_copy">Salin laporan</string>
     <string name="diag_copied">Tersalin</string>
     <string name="diag_self_check">Jalankan pemeriksaan mandiri</string>

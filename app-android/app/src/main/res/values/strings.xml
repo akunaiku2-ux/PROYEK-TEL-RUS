@@ -216,6 +216,10 @@
     <string name="transfer_retry">Retry</string>
     <string name="transfer_pause_all">Pause all</string>
     <string name="transfer_resume_all">Resume all</string>
+    <string name="transfer_limit">Download limit</string>
+    <string name="transfer_limit_none">No limit</string>
+    <string name="transfer_limit_note">Applies to all downloads. The engine does not report the current limit, so only a limit set since the app opened is marked.</string>
+    <string name="transfer_limit_set">Download limit changed</string>
     <string name="transfer_total_speed">Total speed: %1$s</string>
     <string name="transfer_progress">%1$s of %2$s</string>
     <string name="transfer_eta">%1$s left</string>
@@ -505,6 +509,8 @@
     <string name="diag_logs">App log</string>
     <string name="diag_logs_empty">The log is empty</string>
     <string name="diag_logs_note">Phone numbers, tokens and hashes are removed before anything is shown or copied.</string>
+    <string name="diag_engine_log">Engine log</string>
+    <string name="diag_engine_log_missing">The engine log could not be read.</string>
     <string name="diag_copy">Copy report</string>
     <string name="diag_copied">Copied</string>
     <string name="diag_self_check">Run self-check</string>

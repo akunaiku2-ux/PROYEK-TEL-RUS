@@ -199,6 +199,7 @@ sealed class Query<out T>(val function: String) {
     data object StorageUse : Query<Storage>("get_storage_breakdown")
     data object Proxies : Query<List<ProxyServer>>("list_proxies")
     data object Settings : Query<EngineSettings>("get_settings")
+    data object EngineLog : Query<List<LogLine>>("get_redacted_logs")
 }
 
 /** Names of the contract methods behind commands. */
@@ -245,6 +246,7 @@ object Fn {
     const val RETRY = "retry_transfer"
     const val PAUSE_ALL = "pause_all_transfers"
     const val RESUME_ALL = "resume_all_transfers"
+    const val LIMIT_SPEED = "update_download_speed_limits"
     const val PROBE_LINK = "probe_http_url"
     const val DOWNLOAD_LINK = "enqueue_http_download"
     const val INSPECT_TORRENT = "inspect_torrent_file"
@@ -276,13 +278,13 @@ object Fn {
         SET_API, START_PHONE, SUBMIT_CODE, RESEND_CODE, SUBMIT_PASSWORD, START_QR, POLL_QR, CANCEL_AUTH, SWITCH_ACCOUNT, LOGOUT,
         CREATE_CHANNEL, SET_PRIMARY, SET_ROLLOVER, SYNC_CHANNEL, SCAN_CHANNEL, ADD_BOT, REMOVE_BOT, CHECK_BOTS, SET_PRESET, SET_BOT_RATE, UPDATE_SETTINGS,
         CREATE_FOLDER, RENAME_FOLDER, RENAME_FILE, MOVE, COPY, TRASH, RESTORE, DELETE, EMPTY_TRASH, FAVORITE, PIN, SAVE_NOTE, UPLOAD,
-        UPLOAD_FOLDER, DOWNLOAD, PAUSE, RESUME, CANCEL, RETRY, PAUSE_ALL, RESUME_ALL, PROBE_LINK, DOWNLOAD_LINK, INSPECT_TORRENT,
+        UPLOAD_FOLDER, DOWNLOAD, PAUSE, RESUME, CANCEL, RETRY, PAUSE_ALL, RESUME_ALL, LIMIT_SPEED, PROBE_LINK, DOWNLOAD_LINK, INSPECT_TORRENT,
         INSPECT_MAGNET, DOWNLOAD_TORRENT, STREAM_URL, TEXT_PREVIEW, ENABLE_ENCRYPTION, UNLOCK, LOCK, BACKUP_KEY, RESTORE_KEY,
         CHANGE_PASSPHRASE, SAVE_RULE, DELETE_RULE, BACKUP_NOW, SET_QUOTA, CLEAR_CACHE, CLEAR_ALL_CACHE, SAVE_PROXY, DELETE_PROXY,
         USE_PROXY, TEST_PROXY, EXPORT_CONFIG, IMPORT_CONFIG,
     ) + listOf(
         Query.Accounts, Query.Channels, Query.Bots, Query.Quota(""), Query.Folder(null), Query.Search(""), Query.Trash,
-        Query.Offline, Query.Transfers, Query.EncryptionStatus, Query.BackupRules, Query.StorageUse, Query.Proxies, Query.Settings,
+        Query.Offline, Query.Transfers, Query.EncryptionStatus, Query.BackupRules, Query.StorageUse, Query.Proxies, Query.Settings, Query.EngineLog,
     ).map { it.function }
 }
 
@@ -330,6 +332,9 @@ sealed class Command(val function: String) {
     data class Cancel(val id: String) : Command(Fn.CANCEL)
     data class Retry(val id: String) : Command(Fn.RETRY)
     data object PauseAll : Command(Fn.PAUSE_ALL)
+
+    /** Bytes per second for all downloads together. Zero removes the limit. */
+    data class LimitSpeed(val bytesPerSecond: Long) : Command(Fn.LIMIT_SPEED)
     data object ResumeAll : Command(Fn.RESUME_ALL)
     data class ProbeLink(val url: String) : Command(Fn.PROBE_LINK)
     data class DownloadLink(

@@ -141,6 +141,7 @@ impl Gateway for PreviewGateway {
                 categories: vec![(CacheCategory::Downloads, 640_000_000), (CacheCategory::Previews, 81_000_000), (CacheCategory::Thumbnails, 12_000_000), (CacheCategory::Logs, 0)],
             }),
             Query::Settings => Data::Settings(*self.settings.lock().unwrap_or_else(PoisonError::into_inner)),
+            Query::EngineLog => Data::EngineLog(vec![(self.now - 60, "sample engine line".into()), (self.now - 30, "sample transfer t1 running".into())]),
             Query::Proxies => Data::Proxies(vec![Proxy { id: "p1".into(), kind: ProxyKind::Socks5, host: "proxy.example".into(), port: 1080, active: true }]),
         })
     }

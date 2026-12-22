@@ -50,9 +50,14 @@ impl App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(total));
                 }
             });
-            if !roomy && let Some(total) = total {
-                ui.label(total);
-            }
+            ui.horizontal(|ui| {
+                if self.command_button(ui, Kind::Plain, None, "transfer_limit", func::LIMIT_SPEED, true) {
+                    self.dialog = Some(Dialog::SpeedLimit(self.store.speed_limit));
+                }
+                if !roomy && let Some(total) = total {
+                    ui.label(total);
+                }
+            });
             ui.add_space(space::S);
             let shown: Vec<&Transfer> = items.iter().filter(|t| self.transfer_filter.matches(t)).collect();
             if shown.is_empty() {

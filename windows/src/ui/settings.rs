@@ -7,7 +7,7 @@ use super::widgets::{Kind, badge, button, card, choice, empty, header, heading, 
 use super::{App, Pick};
 use crate::model::{Command, Query, func};
 use crate::platform::dpapi::{self, Protection};
-use crate::state::app_state::Tone;
+use crate::state::app_state::{Slot, Tone};
 use crate::theme::icons;
 use crate::theme::palette::{Accent, ThemeChoice, semibold, space};
 
@@ -190,6 +190,7 @@ impl App {
             lines.extend(check.components.iter().map(|part| format!("{}: {}", part.name, part.status)));
         }
         lines.extend(self.store.log.iter().map(|(at, line)| format!("{at} {line}")));
+        lines.extend(self.store.engine_log.data.iter().flatten().map(|(at, line)| format!("engine {at} {line}")));
         lines.join("\n")
     }
 
@@ -252,6 +253,18 @@ impl App {
             }
             for (at, line) in self.store.log.iter().rev().take(100) {
                 ui.label(RichText::new(format!("{}  {line}", self.clock(*at))).monospace().size(12.5));
+            }
+            ui.add_space(space::S);
+            heading(ui, &p, self.t("diag_engine_log"));
+            match &self.store.engine_log {
+                Slot { data: Some(lines), .. } if lines.is_empty() => muted(ui, &p, self.t("diag_logs_empty")),
+                Slot { data: Some(lines), .. } => {
+                    for (at, line) in lines.iter().rev().take(100) {
+                        ui.label(RichText::new(format!("{}  {line}", self.clock(*at))).monospace().size(12.5));
+                    }
+                }
+                Slot { error: Some(_), .. } => muted(ui, &p, self.t("diag_engine_log_missing")),
+                _ => muted(ui, &p, self.t("state_loading")),
             }
         });
     }

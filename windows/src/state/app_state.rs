@@ -140,6 +140,9 @@ pub struct Store {
     pub storage: Slot<Storage>,
     pub proxies: Slot<Vec<Proxy>>,
     pub settings: Slot<EngineSettings>,
+    pub engine_log: Slot<Vec<(i64, String)>>,
+    /// Limit accepted by the engine since the program started. The engine cannot be asked for it.
+    pub speed_limit: Option<u64>,
     pub self_check: Slot<SelfCheckReport>,
 
     /// Open folder and its ancestors, root excluded.
@@ -211,6 +214,7 @@ impl Store {
             Query::Storage => self.storage.loading = true,
             Query::Proxies => self.proxies.loading = true,
             Query::Settings => self.settings.loading = true,
+            Query::EngineLog => self.engine_log.loading = true,
         }
     }
 
@@ -285,6 +289,7 @@ impl Store {
             Query::Storage => put!(self.storage, Storage),
             Query::Proxies => put!(self.proxies, Proxies),
             Query::Settings => put!(self.settings, Settings),
+            Query::EngineLog => put!(self.engine_log, EngineLog),
         }
     }
 
@@ -408,6 +413,11 @@ impl Store {
             }
             Command::SetPreset(_) => vec![Effect::Query(Query::Settings), Effect::Query(Query::Bots)],
             Command::SetAutoSync(_) => ask(Query::Settings),
+            Command::LimitSpeed(limit) => {
+                self.speed_limit = Some(limit);
+                self.toast(Tone::Success, "transfer_limit_set", None, now);
+                Vec::new()
+            }
             Command::SetBotRate { .. } => ask(Query::Bots),
             Command::Restore(ids) => {
                 self.toast(Tone::Success, "trash_restored", Some(Arg::Text(ids.len().to_string())), now);

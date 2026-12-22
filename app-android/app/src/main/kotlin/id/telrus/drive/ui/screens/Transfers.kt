@@ -53,6 +53,7 @@ import id.telrus.drive.core.TransferState
 import id.telrus.drive.core.Validate
 import id.telrus.drive.ui.ActionButton
 import id.telrus.drive.ui.Actions
+import id.telrus.drive.ui.Choice
 import id.telrus.drive.ui.Confirm
 import id.telrus.drive.ui.EngineButton
 import id.telrus.drive.ui.EngineGlyph
@@ -83,6 +84,8 @@ import id.telrus.drive.ui.warning
 @Composable
 fun TransfersScreen() {
     val vm = LocalVm.current
+    var limiting by remember { mutableStateOf(false) }
+    if (limiting) LimitSheet { limiting = false }
     val magnet by vm.magnet.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var cancelling by remember { mutableStateOf<Transfer?>(null) }
@@ -95,7 +98,7 @@ fun TransfersScreen() {
             val shown = all.filter(filter::matches)
             val speed = all.filter { it.state == TransferState.Running }.sumOf { it.speed }
             Page {
-                if (all.any { it.state.canPause || it.state.canResume }) {
+                if (all.isNotEmpty()) {
                     item(key = "all") {
                         Actions {
                             EngineButton(Fn.PAUSE_ALL, R.string.transfer_pause_all, icon = R.drawable.ic_pause, enabled = all.any { it.state.canPause }) {
@@ -104,6 +107,7 @@ fun TransfersScreen() {
                             EngineButton(Fn.RESUME_ALL, R.string.transfer_resume_all, icon = R.drawable.ic_play_arrow, enabled = all.any { it.state.canResume }) {
                                 vm.store.execute(Command.ResumeAll)
                             }
+                            EngineButton(Fn.LIMIT_SPEED, R.string.transfer_limit, onClick = { limiting = true })
                         }
                     }
                 }
@@ -373,6 +377,25 @@ fun ScanSheet(channel: String, onDismiss: () -> Unit) {
             EngineButton(Fn.SCAN_CHANNEL, R.string.channels_scan_import, kind = Kind.Primary, enabled = (state.scan.data?.found ?: 0) > 0) {
                 vm.store.execute(Command.ScanChannel(channel, dryRun = false))
             }
+        }
+    }
+}
+
+private const val MIB = 1L shl 20
+private val limits = listOf(0L, MIB, 2 * MIB, 5 * MIB, 10 * MIB, 20 * MIB)
+
+@Composable
+private fun LimitSheet(onDismiss: () -> Unit) {
+    val vm = LocalVm.current
+    val state by vm.state.collectAsStateWithLifecycle()
+    val format = rememberFormat()
+    var chosen by remember { mutableStateOf(state.speedLimit) }
+    Sheet(stringResource(R.string.transfer_limit), onDismiss) {
+        Muted(stringResource(R.string.transfer_limit_note))
+        Choice<Long?>(limits.map { it to if (it == 0L) stringResource(R.string.transfer_limit_none) else format.speed(it) }, chosen) { chosen = it }
+        EngineButton(Fn.LIMIT_SPEED, R.string.action_save, Modifier.fillMaxWidth(), Kind.Primary, enabled = chosen != null) {
+            chosen?.let { vm.store.execute(Command.LimitSpeed(it)) }
+            onDismiss()
         }
     }
 }

@@ -35,6 +35,8 @@ data class AppState(
     val scan: Slot<ScanReport> = Slot(),
     val latency: Map<String, Latency> = emptyMap(),
     val botsChecked: Long? = null,
+    /** Limit accepted by the engine since the app opened. The engine cannot be asked for it. */
+    val speedLimit: Long? = null,
     val selfCheck: SelfCheck? = null,
     val online: Boolean = true,
     /** Codes and function names only, so nothing private can appear here. */
@@ -157,6 +159,7 @@ object Reducer {
         is Command.AddBot -> Step(state, loads(Query.Bots, Query.Quota(command.channel)))
         is Command.RemoveBot -> Step(state, loads(Query.Bots, Query.Quota(command.channel)))
         Command.CheckBots -> Step(state.copy(botsChecked = now), loads(Query.Bots))
+        is Command.LimitSpeed -> Step(state.copy(speedLimit = command.bytesPerSecond), listOf(Effect.Notify(R.string.transfer_limit_set)))
         is Command.SetPreset -> Step(state, loads(Query.Settings, Query.Bots))
         is Command.SetAutoSync -> Step(state, loads(Query.Settings))
         is Command.SetBotRate -> Step(state, loads(Query.Bots))

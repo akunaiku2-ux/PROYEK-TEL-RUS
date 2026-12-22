@@ -223,3 +223,25 @@ fn engine_settings_are_shown_and_changed_through_the_engine() {
     b.settle();
     assert_eq!(b.app().store.settings.data.map(|s| s.preset), Some(RatePreset::Fast));
 }
+
+#[test]
+fn download_limit_is_marked_after_the_engine_accepted_it() {
+    let mut b = bench(WIDE, false, |app| app.go(Screen::Transfers));
+    b.harness.get_by_label("Download limit").click();
+    b.settle();
+    b.save("DialogLimit");
+    b.harness.get_by_label("2.0 MB/s").click();
+    b.settle();
+    assert_eq!(b.app().store.speed_limit, None);
+    b.harness.get_by_label("Save").click();
+    b.settle();
+    assert_eq!(b.app().store.speed_limit, Some(2 << 20));
+    assert!(b.app().dialog.is_none());
+}
+
+#[test]
+fn engine_log_is_shown_apart_from_the_app_log() {
+    let mut b = bench(WIDE, false, |app| app.go(Screen::Diagnostics));
+    assert!(b.app().store.engine_log.data.as_ref().is_some_and(|lines| lines.len() == 2));
+    assert!(b.app().store.log.iter().all(|(_, line)| !line.contains("sample engine line")));
+}

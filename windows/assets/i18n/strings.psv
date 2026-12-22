@@ -229,6 +229,10 @@ transfer_cancel | Cancel transfer | Batalkan transfer
 transfer_retry | Retry | Ulangi
 transfer_pause_all | Pause all | Jeda semua
 transfer_resume_all | Resume all | Lanjutkan semua
+transfer_limit | Download limit | Batas unduhan
+transfer_limit_none | No limit | Tanpa batas
+transfer_limit_note | Applies to all downloads. The engine does not report the current limit, so only a limit set since the app opened is marked. | Berlaku untuk semua unduhan. Engine tidak melaporkan batas saat ini, jadi hanya batas yang diatur sejak aplikasi dibuka yang ditandai.
+transfer_limit_set | Download limit changed | Batas unduhan diubah
 transfer_total_speed | Total speed: {0} | Kecepatan total: {0}
 transfer_progress | {0} of {1} | {0} dari {1}
 transfer_eta | {0} left | Sisa {0}
@@ -542,6 +546,8 @@ diag_functions_value | {0} of {1} | {0} dari {1}
 diag_logs | App log | Log aplikasi
 diag_logs_empty | The log is empty | Log masih kosong
 diag_logs_note | Phone numbers, tokens and hashes are removed before anything is shown or copied. | Nomor telepon, token, dan hash dihapus sebelum log ditampilkan atau disalin.
+diag_engine_log | Engine log | Log engine
+diag_engine_log_missing | The engine log could not be read. | Log engine tidak dapat dibaca.
 diag_copy | Copy report | Salin laporan
 diag_copied | Copied | Tersalin
 diag_self_check | Run self-check | Jalankan pemeriksaan mandiri

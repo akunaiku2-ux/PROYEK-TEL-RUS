@@ -18,6 +18,7 @@ import id.telrus.drive.core.Entry
 import id.telrus.drive.core.ErrorCode
 import id.telrus.drive.core.FileKind
 import id.telrus.drive.core.HttpProbe
+import id.telrus.drive.core.LogLine
 import id.telrus.drive.core.ProxyKind
 import id.telrus.drive.core.ProxyServer
 import id.telrus.drive.core.Query
@@ -93,6 +94,7 @@ class PreviewGateway(private val now: Long) : CoreEngineGateway {
             ),
         )
         Query.Settings -> settings
+        Query.EngineLog -> listOf(LogLine(now - 60, "sample engine line"), LogLine(now - 30, "sample transfer t1 running"))
         Query.Proxies -> listOf(ProxyServer("p1", ProxyKind.Socks5, "proxy.example", 1080, true))
     } as T
 

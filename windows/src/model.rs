@@ -371,6 +371,7 @@ pub enum Query {
     Storage,
     Proxies,
     Settings,
+    EngineLog,
 }
 
 impl Query {
@@ -390,6 +391,7 @@ impl Query {
             Self::Storage => "get_storage_breakdown",
             Self::Proxies => "list_proxies",
             Self::Settings => "get_settings",
+            Self::EngineLog => "get_redacted_logs",
         }
     }
 }
@@ -407,6 +409,8 @@ pub enum Data {
     Storage(Storage),
     Proxies(Vec<Proxy>),
     Settings(EngineSettings),
+    /// Time and text, already redacted by the engine.
+    EngineLog(Vec<(i64, String)>),
 }
 
 /// Everything the interface asks the engine to do.
@@ -451,6 +455,8 @@ pub enum Command {
     Cancel(String),
     Retry(String),
     PauseAll,
+    /// Bytes per second for all downloads together. Zero removes the limit.
+    LimitSpeed(u64),
     ResumeAll,
     ProbeLink(String),
     DownloadLink { url: String, folder: PathBuf, sha256: Option<String>, segments: u8, upload: bool },
@@ -524,6 +530,7 @@ impl Command {
             Self::Cancel(_) => func::CANCEL,
             Self::Retry(_) => func::RETRY,
             Self::PauseAll => func::PAUSE_ALL,
+            Self::LimitSpeed(_) => func::LIMIT_SPEED,
             Self::ResumeAll => func::RESUME_ALL,
             Self::ProbeLink(_) => func::PROBE_LINK,
             Self::DownloadLink { .. } => func::DOWNLOAD_LINK,
@@ -606,6 +613,7 @@ functions! {
     CANCEL = "cancel_transfer",
     RETRY = "retry_transfer",
     PAUSE_ALL = "pause_all_transfers",
+    LIMIT_SPEED = "update_download_speed_limits",
     RESUME_ALL = "resume_all_transfers",
     PROBE_LINK = "probe_http_url",
     DOWNLOAD_LINK = "enqueue_http_download",

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.navigation.NavHostController
@@ -359,5 +360,41 @@ class FlowTest {
         rule.onNodeWithText(label).assertIsOff()
         assertEquals(false, store.state.value[Query.Settings].data?.autoSync)
         Unit
+    }
+
+    @Test
+    fun `download limit is marked only after the engine accepted it`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.Transfers, runBlocking { PreviewGateway(NOW).query(Query.Transfers) })
+        val session = open(Route.TRANSFERS, gateway)
+        val name = session.text(R.string.transfer_limit)
+        val save = session.text(R.string.action_save)
+        val twoMib = "2.0 MB/s"
+
+        fun choose() {
+            rule.onAllNodesWithText(name).onFirst().performScrollTo().performClick()
+            rule.onNodeWithText(save).assertIsNotEnabled()
+            rule.onNodeWithText(twoMib).performClick()
+            session.shot("sheet-limit")
+            rule.onNodeWithText(save).performClick()
+            rule.waitForIdle()
+        }
+        gateway.run = { failure(ErrorCode.InvalidArgument) }
+        choose()
+        assertEquals(null, session.store.state.value.speedLimit)
+        gateway.run = { id.telrus.drive.core.Reply.Done }
+        choose()
+        assertEquals(2L shl 20, session.store.state.value.speedLimit)
+        assertEquals(Command.LimitSpeed(2L shl 20), gateway.executed.last())
+    }
+
+    @Test
+    fun `engine log is shown apart from the app log`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.EngineLog, listOf(id.telrus.drive.core.LogLine(NOW, "engine wrote this")))
+        val session = open(Route.DIAGNOSTICS, gateway)
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("engine wrote this", substring = true))
+        rule.onNodeWithText("engine wrote this", substring = true).assertIsDisplayed()
+        assertTrue(session.store.state.value.log.none { "engine wrote this" in it.text })
     }
 }

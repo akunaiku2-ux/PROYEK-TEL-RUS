@@ -65,7 +65,7 @@ Handoff berlabel `handoff:ui-to-core`:
 
 - Belum diuji pada perangkat Android fisik, PC Windows pengguna, TalkBack, atau Narrator.
 - Windows belum menampilkan banner offline tersendiri.
-- Pada ukuran huruf besar, beberapa judul Indonesia di bilah atas Android dipotong dengan elipsis.
+- Pada ukuran huruf besar, judul panjang di bilah atas Android mengecil dahulu, lalu dipotong dengan elipsis bila tetap tidak muat.
 - Engine tidak menyediakan daftar proses unduhan (`list_download_tasks`) lewat UI terpisah; UI mengharapkan satu daftar gabungan dari gateway.
 
 ---
@@ -252,7 +252,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-Folder dimuat per halaman pertama (200 entri); halaman berikutnya menunggu pemetaan `PageRequest`.
+Kontrak membagi folder menjadi halaman berisi maksimal 200 entri. Saat engine dihubungkan, gateway harus mengambil semua halaman.
 
 ## [14.4] Selection Mode dan File Detail
 
@@ -335,6 +335,7 @@ Tab kedua, notifikasi, atau tautan magnet dari aplikasi lain.
 ### Aksi
 - Jeda, lanjut, batal, ulangi; jeda dan lanjut semua
 - Periksa tautan, baca isi torrent, pilih file
+- Atur batas unduhan
 
 ### State
 - Loading: Data lama tetap tampil.
@@ -351,7 +352,7 @@ Tab kedua, notifikasi, atau tautan magnet dari aplikasi lain.
 Hanya http/https publik tanpa kredensial di URL. Magnet wajib memiliki `btih` atau `btmh`. Segmen baru ditawarkan setelah probe menyatakan Range didukung.
 
 ### Engine Contract
-- API: `list_transfers`, `pause_transfer`, `resume_transfer`, `cancel_transfer`, `retry_transfer`, `pause_all_transfers`, `resume_all_transfers`, `probe_http_url`, `enqueue_http_download`, `inspect_torrent_file`, `inspect_magnet_uri`, `enqueue_torrent_download`
+- API: `list_transfers`, `pause_transfer`, `resume_transfer`, `cancel_transfer`, `retry_transfer`, `pause_all_transfers`, `resume_all_transfers`, `probe_http_url`, `enqueue_http_download`, `inspect_torrent_file`, `inspect_magnet_uri`, `enqueue_torrent_download`, `update_download_speed_limits`
 - Event: `Transfer*`, `DownloadTask*`
 - Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
 - Status kontrak: Tercantum di v0.1.0, belum diimplementasikan engine.
@@ -374,7 +375,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-Header kustom, batas kecepatan, dan kebijakan seeding belum ada di UI. Status menunggu jaringan, menunggu bot, verifikasi dan seeding tidak ada di kontrak.
+Batas unduhan berlaku untuk semua unduhan; batas per unduhan, header kustom, dan kebijakan seeding belum ada di UI. Status menunggu jaringan, menunggu bot, verifikasi dan seeding tidak ada di kontrak.
 
 ## [14.6] Backup Hub
 
@@ -1041,7 +1042,7 @@ Menu Lainnya atau sidebar.
 ### Komponen
 - Tema, aksen, bahasa, gerakan
 - Kunci aplikasi dan blokir tangkapan layar (Android)
-- Versi, status engine, log
+- Versi, status engine, log aplikasi dan log engine
 
 ### Aksi
 - Ekspor dan impor pengaturan terenkripsi
@@ -1061,7 +1062,7 @@ Menu Lainnya atau sidebar.
 Ekspor memerlukan passphrase minimal 12 karakter.
 
 ### Engine Contract
-- API: `self_check`, `export_encrypted_config`, `import_encrypted_config`
+- API: `self_check`, `get_redacted_logs`, `export_encrypted_config`, `import_encrypted_config`
 - Event: —
 - Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
 - Status kontrak: `self_check` tersedia di Rust (Windows); lainnya belum diimplementasikan.
@@ -1084,4 +1085,4 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-Ukuran bagian, nama bagian acak dan batas kecepatan belum ditampilkan: kontrak tidak punya cara membacanya. Log engine belum dipakai.
+Ukuran bagian dan nama bagian acak tidak ada di kontrak, jadi tidak ditampilkan.

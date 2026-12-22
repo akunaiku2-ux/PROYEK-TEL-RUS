@@ -35,6 +35,7 @@ import id.telrus.drive.R
 import id.telrus.drive.core.Command
 import id.telrus.drive.core.Effect
 import id.telrus.drive.core.Fn
+import id.telrus.drive.core.LogLine
 import id.telrus.drive.core.Markdown
 import id.telrus.drive.core.ProxyKind
 import id.telrus.drive.core.ProxyServer
@@ -376,7 +377,11 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val format = rememberFormat()
     val check = state.selfCheck
-    LaunchedEffect(Unit) { vm.store.selfCheck() }
+    val engineLog = state[Query.EngineLog]
+    LaunchedEffect(Unit) {
+        vm.store.load(Query.EngineLog)
+        vm.store.selfCheck()
+    }
     val native = when {
         "arm64-v8a" !in Build.SUPPORTED_ABIS -> R.string.diag_native_missing
         check?.engineVersion != null -> R.string.diag_native_ok
@@ -391,12 +396,14 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
         R.string.diag_native to stringResource(native),
         R.string.diag_functions to stringResource(R.string.diag_functions_value, Fn.all.count(vm.store::provides).toString(), Fn.all.size.toString()),
     ).map { (name, value) -> Triple(name, stringResource(name), value) }
-    val log = state.log.asReversed().take(100).map { "${format.clock(it.at)}  ${it.text}" }
+    fun lines(log: List<LogLine>) = log.sortedByDescending { it.at }.take(100).map { "${format.clock(it.at)}  ${it.text}" }
+    val log = lines(state.log.asReversed())
+    val engineLines = engineLog.data?.let(::lines)
     Screen(
         stringResource(R.string.diag_title), onBack,
         actions = {
             GlyphButton(R.drawable.ic_content_copy, R.string.diag_copy) {
-                context.copyText((facts.map { "${it.second}: ${it.third}" } + "" + log).joinToString("\n"), sensitive = false)
+                context.copyText((facts.map { "${it.second}: ${it.third}" } + "" + log + "" + engineLines.orEmpty()).joinToString("\n"), sensitive = false)
                 vm.store.notify(Effect.Notify(R.string.diag_copied))
             }
         },
@@ -418,6 +425,15 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 Muted(stringResource(if (log.isEmpty()) R.string.diag_logs_empty else R.string.diag_logs_note))
             }
             items(log) { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+            item {
+                SectionTitle(R.string.diag_engine_log)
+                when {
+                    engineLines?.isEmpty() == true -> Muted(stringResource(R.string.diag_logs_empty))
+                    engineLines == null && engineLog.error != null -> Muted(stringResource(R.string.diag_engine_log_missing))
+                    engineLines == null -> Muted(stringResource(R.string.state_loading))
+                }
+            }
+            items(engineLines.orEmpty()) { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
