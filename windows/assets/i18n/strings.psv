@@ -1,0 +1,597 @@
+# key | English | Bahasa Indonesia
+# Shared copy for Android and Windows. {0}, {1} are positional text arguments.
+app_name | TelRus Drive | TelRus Drive
+app_tagline | Your files, kept in your own private Telegram channel. | File Anda, tersimpan di channel Telegram pribadi milik Anda.
+# navigation
+nav_files | Files | File
+nav_transfers | Transfers | Transfer
+nav_backup | Backup | Backup
+nav_more | More | Lainnya
+nav_accounts | Accounts | Akun
+nav_bots | Bots | Bot
+nav_channels | Channels | Channel
+nav_encryption | Encryption | Enkripsi
+nav_trash | Trash | Sampah
+nav_offline | Offline files | File offline
+nav_storage | Storage and cache | Penyimpanan dan cache
+nav_permissions | Permissions | Izin aplikasi
+nav_proxy | Proxy | Proxy
+nav_settings | Settings | Pengaturan
+nav_diagnostics | Diagnostics | Diagnostik
+nav_setup | API setup | Pengaturan API
+nav_signin | Sign in | Masuk
+nav_preview | Preview | Pratinjau
+nav_group_drive | Drive | Drive
+nav_group_manage | Manage | Kelola
+nav_group_app | App | Aplikasi
+# generic actions
+action_back | Back | Kembali
+action_close | Close | Tutup
+action_cancel | Cancel | Batal
+action_save | Save | Simpan
+action_retry | Try again | Coba lagi
+action_refresh | Refresh | Muat ulang
+action_delete | Delete | Hapus
+action_edit | Edit | Ubah
+action_add | Add | Tambah
+action_continue | Continue | Lanjut
+action_open | Open | Buka
+action_copy | Copy | Salin
+action_choose_file | Choose file | Pilih file
+action_choose_folder | Choose folder | Pilih folder
+action_more | More actions | Aksi lainnya
+action_clear_field | Clear | Kosongkan
+action_show_secret | Show value | Tampilkan nilai
+action_hide_secret | Hide value | Sembunyikan nilai
+action_select_all | Select all | Pilih semua
+action_clear_selection | Clear selection | Batalkan pilihan
+action_details | Details | Detail
+action_open_settings | Open system settings | Buka pengaturan sistem
+# generic states
+state_loading | Loading | Memuat
+state_offline | You are offline. Showing what was last loaded. | Anda sedang offline. Menampilkan data yang terakhir dimuat.
+state_locked_title | This drive is locked | Drive ini terkunci
+state_locked_body | Unlock it with your passphrase to see file names and contents. | Buka dengan passphrase untuk melihat nama dan isi file.
+state_unlock_action | Unlock drive | Buka kunci drive
+state_cooldown | Telegram asked us to wait. You can try again in {0}. | Telegram meminta jeda. Anda bisa mencoba lagi dalam {0}.
+state_unknown | Status unknown, checking with the engine | Status belum diketahui, sedang diperiksa ke engine
+state_not_measured | Not available | Tidak tersedia
+state_calculating | Calculating | Menghitung
+engine_missing_title | Not available in this version | Belum tersedia pada versi ini
+engine_missing_body | The storage engine in this build does not provide this yet. Nothing was changed. | Engine penyimpanan pada build ini belum menyediakan fungsi ini. Tidak ada data yang berubah.
+engine_missing_short | Not available in this engine version | Belum tersedia pada versi engine ini
+engine_missing_detail | Needs engine function: {0} | Membutuhkan fungsi engine: {0}
+engine_failed_title | The storage engine did not start | Engine penyimpanan gagal dijalankan
+preview_banner | Preview build with sample data. Nothing here is real. | Build pratinjau dengan data contoh. Semua isi di sini bukan data asli.
+# errors: title and what to do
+error_invalid_argument | Something in the form is not valid. Check the values and try again. | Ada isian yang tidak valid. Periksa nilainya lalu coba lagi.
+error_auth_required | Your session has ended. Sign in again to continue. | Sesi Anda sudah berakhir. Masuk lagi untuk melanjutkan.
+error_auth_code | That code is wrong or has expired. Check the newest message or request another code. | Kode salah atau sudah kedaluwarsa. Periksa pesan terbaru atau minta kode baru.
+error_auth_password | That password is not correct. | Kata sandi tidak benar.
+error_auth_qr | The QR code has expired. Create a new one. | Kode QR sudah kedaluwarsa. Buat kode baru.
+error_not_authorized | This account does not have permission to do that. | Akun ini tidak memiliki izin untuk melakukannya.
+error_network | Could not reach Telegram. Check your connection and try again. | Tidak dapat terhubung ke Telegram. Periksa koneksi lalu coba lagi.
+error_proxy | The proxy did not respond. Check its address or turn it off. | Proxy tidak merespons. Periksa alamatnya atau matikan proxy.
+error_dc_migrate | Telegram is moving this request to another data centre. Try again shortly. | Telegram memindahkan permintaan ini ke pusat data lain. Coba lagi sebentar lagi.
+error_rpc | Telegram rejected the request. | Telegram menolak permintaan ini.
+error_flood_wait | Too many requests. Telegram asked us to wait. | Terlalu banyak permintaan. Telegram meminta jeda.
+error_database | The local index could not be read. Your files on Telegram are not affected. | Indeks lokal tidak dapat dibaca. File Anda di Telegram tidak terpengaruh.
+error_not_found | This item no longer exists. | Item ini sudah tidak ada.
+error_integrity | The file did not pass its integrity check, so it was not opened. | File tidak lolos pemeriksaan integritas, jadi tidak dibuka.
+error_key_unavailable | The encryption key is not available on this device. Unlock the drive or restore a key backup. | Kunci enkripsi tidak tersedia di perangkat ini. Buka kunci drive atau pulihkan backup kunci.
+error_io | The file could not be read or written. Check free space and folder access. | File tidak dapat dibaca atau ditulis. Periksa ruang kosong dan akses folder.
+error_path_blocked | That location is outside the allowed folders. | Lokasi itu berada di luar folder yang diizinkan.
+error_cancelled | Cancelled. | Dibatalkan.
+error_shutdown | The storage engine is shutting down. | Engine penyimpanan sedang dimatikan.
+error_conflict | An item with that name already exists, or this is already in progress. | Nama itu sudah dipakai, atau proses ini sedang berjalan.
+error_not_implemented | Not available in this engine version. | Belum tersedia pada versi engine ini.
+error_unsupported | This is not supported here. | Fungsi ini tidak didukung di sini.
+error_internal | Something went wrong inside the app. The code is in Diagnostics. | Terjadi kesalahan di dalam aplikasi. Kodenya ada di Diagnostik.
+error_code_label | Code: {0} | Kode: {0}
+# validation
+invalid_required | Fill this in. | Isian ini wajib diisi.
+invalid_api_id | API ID is a positive number. | API ID berupa angka positif.
+invalid_api_hash | API hash is 32 characters, using 0-9 and a-f. | API hash terdiri dari 32 karakter 0-9 dan a-f.
+invalid_phone | Use the international format, for example +62 followed by your number. | Gunakan format internasional, misalnya +62 diikuti nomor Anda.
+invalid_code | The code contains 5 or 6 digits. | Kode terdiri dari 5 atau 6 angka.
+invalid_name | Names can be 1 to 255 characters and cannot contain / or .. | Nama berisi 1 sampai 255 karakter dan tidak boleh memuat / atau ..
+invalid_title | Titles can be 1 to 128 characters. | Judul berisi 1 sampai 128 karakter.
+invalid_url_scheme | Only http and https links work here. | Hanya tautan http dan https yang didukung.
+invalid_url_host | This link has no valid host name. | Tautan ini tidak memiliki nama host yang valid.
+invalid_url_credentials | Remove the user name and password from the link. | Hapus nama pengguna dan kata sandi dari tautan.
+invalid_url_loopback | Links to this device are not accepted. | Tautan ke perangkat ini sendiri tidak diterima.
+invalid_magnet | This is not a valid magnet link. | Ini bukan tautan magnet yang valid.
+invalid_sha256 | A SHA-256 checksum has 64 characters, using 0-9 and a-f. | Checksum SHA-256 terdiri dari 64 karakter 0-9 dan a-f.
+invalid_host | Enter a host name or IP address without spaces. | Masukkan nama host atau alamat IP tanpa spasi.
+invalid_port | Port is a number from 1 to 65535. | Port berupa angka 1 sampai 65535.
+invalid_passphrase_length | Use at least 12 characters. | Gunakan minimal 12 karakter.
+invalid_passphrase_match | The two passphrases are different. | Kedua passphrase tidak sama.
+invalid_glob | This pattern is not valid. | Pola ini tidak valid.
+invalid_bot_token | A bot token looks like digits, a colon, then a long code. | Token bot berisi angka, titik dua, lalu kode panjang.
+invalid_note_size | Notes can be up to 64 KiB. | Catatan maksimal 64 KiB.
+# onboarding
+onboarding_title | Keep files in your own Telegram | Simpan file di Telegram Anda sendiri
+onboarding_body | TelRus Drive stores files in a private channel that belongs to your account. There is no TelRus server in between. | TelRus Drive menyimpan file di channel pribadi milik akun Anda. Tidak ada server TelRus di antaranya.
+onboarding_point_own | You use your own Telegram API ID and hash. | Anda memakai API ID dan hash Telegram milik sendiri.
+onboarding_point_local | Your session stays on this device. | Sesi Anda tetap di perangkat ini.
+onboarding_point_limits | Telegram decides limits and speed, and they can change. | Batas dan kecepatan ditentukan Telegram dan dapat berubah.
+onboarding_start | Set up API access | Atur akses API
+onboarding_later | Look around first | Lihat-lihat dulu
+setup_title | Your Telegram API access | Akses API Telegram Anda
+setup_body | Create an app at my.telegram.org, then copy its API ID and API hash here. This is not a bot token. | Buat aplikasi di my.telegram.org, lalu salin API ID dan API hash ke sini. Ini bukan token bot.
+setup_open_site | Open my.telegram.org | Buka my.telegram.org
+setup_api_id | API ID | API ID
+setup_api_hash | API hash | API hash
+setup_format_ok | The format looks right. Telegram checks the values when you sign in. | Formatnya benar. Telegram memeriksa nilainya saat Anda masuk.
+setup_saved | API access saved | Akses API tersimpan
+setup_security | The hash is stored encrypted and is never shown again or written to logs. | Hash disimpan terenkripsi, tidak pernah ditampilkan lagi, dan tidak ditulis ke log.
+# auth
+auth_title | Sign in to Telegram | Masuk ke Telegram
+auth_phone | Phone number | Nomor telepon
+auth_phone_help | Include the country code, for example +62. | Sertakan kode negara, misalnya +62.
+auth_send_code | Send code | Kirim kode
+auth_use_qr | Sign in with a QR code | Masuk dengan kode QR
+auth_use_phone | Use a phone number | Gunakan nomor telepon
+auth_code | Login code | Kode masuk
+auth_code_sent | Telegram sent a code to {0}. | Telegram mengirim kode ke {0}.
+auth_check_code | Check code | Periksa kode
+auth_resend | Send the code again | Kirim ulang kode
+auth_resend_in | You can request another code in {0} | Anda bisa meminta kode lagi dalam {0}
+auth_password | Two-step verification password | Kata sandi verifikasi dua langkah
+auth_password_help | Your account has a second password. It is used once and never stored. | Akun Anda memiliki kata sandi kedua. Kata sandi dipakai sekali dan tidak disimpan.
+auth_submit_password | Sign in | Masuk
+auth_qr_help | In Telegram on your phone, open Settings, Devices, then Link desktop device, and scan this code. | Di Telegram pada ponsel, buka Pengaturan, Perangkat, lalu Hubungkan perangkat desktop, dan pindai kode ini.
+auth_qr_open | Open in Telegram | Buka di Telegram
+auth_qr_waiting | Waiting for you to approve | Menunggu persetujuan Anda
+auth_qr_expired | This QR code has expired | Kode QR ini sudah kedaluwarsa
+auth_qr_new | Create a new code | Buat kode baru
+auth_cancel | Cancel sign-in | Batalkan proses masuk
+auth_done | You are signed in | Anda sudah masuk
+auth_choose_channel | Next, choose where files are stored. | Berikutnya, pilih tempat menyimpan file.
+auth_open_channels | Choose a channel | Pilih channel
+# files
+files_root | My files | File saya
+files_search | Search files | Cari file
+files_search_empty | No files match "{0}" | Tidak ada file yang cocok dengan "{0}"
+files_search_empty_body | Try fewer words or clear the filters. | Coba kata yang lebih sedikit atau hapus filter.
+files_empty_title | Nothing in this folder yet | Folder ini masih kosong
+files_empty_body | Upload a file or create a folder to get started. | Unggah file atau buat folder untuk memulai.
+files_view_grid | Show as grid | Tampilkan sebagai kisi
+files_view_list | Show as list | Tampilkan sebagai daftar
+files_sort | Sort | Urutkan
+sort_name | Name | Nama
+sort_date | Date changed | Tanggal diubah
+sort_size | Size | Ukuran
+sort_type | Type | Jenis
+sort_descending | Descending | Menurun
+filter_all | All | Semua
+filter_images | Images | Gambar
+filter_videos | Videos | Video
+filter_audio | Audio | Audio
+filter_documents | Documents | Dokumen
+filter_archives | Archives | Arsip
+filter_favorites | Favorites | Favorit
+files_new | Add to drive | Tambah ke drive
+files_upload | Upload files | Unggah file
+files_upload_folder | Upload folder | Unggah folder
+files_new_folder | New folder | Folder baru
+files_new_note | New note | Catatan baru
+files_add_http | Download from a link | Unduh dari tautan
+files_add_torrent | Add a torrent | Tambah torrent
+files_scan_channel | Scan channel | Pindai channel
+files_folder_name | Folder name | Nama folder
+files_note_name | Note name | Nama catatan
+files_create | Create | Buat
+files_selected | {0} selected | {0} dipilih
+files_active_channel | Storing in {0} | Menyimpan di {0}
+files_no_channel | No channel selected | Belum ada channel dipilih
+files_folder | Folder | Folder
+files_items_shown | {0} items | {0} item
+file_move | Move | Pindahkan
+file_copy_to | Copy to folder | Salin ke folder
+file_rename | Rename | Ganti nama
+file_new_name | New name | Nama baru
+file_favorite | Add to favorites | Tambahkan ke favorit
+file_unfavorite | Remove from favorites | Hapus dari favorit
+file_pin | Keep offline | Simpan offline
+file_unpin | Remove offline copy | Hapus salinan offline
+file_share | Share | Bagikan
+file_download | Download | Unduh
+file_external | Open in another player | Buka di pemutar lain
+file_copy_link | Copy temporary link | Salin tautan sementara
+file_link_note | The link works only on this device and stops working at {0}. | Tautan hanya berfungsi di perangkat ini dan berhenti berlaku pukul {0}.
+file_info | Info | Info
+file_to_trash | Move to trash | Pindahkan ke sampah
+file_to_trash_confirm | Move {0} to trash? | Pindahkan {0} ke sampah?
+file_to_trash_body | The messages stay on Telegram until you delete the items permanently. | Pesan tetap ada di Telegram sampai item dihapus permanen.
+file_multi_note | Rename, open and link actions need exactly one file. | Ganti nama, buka, dan tautan membutuhkan tepat satu file.
+file_choose_destination | Choose a destination | Pilih tujuan
+file_move_here | Move here | Pindahkan ke sini
+file_copy_here | Copy here | Salin ke sini
+info_name | Name | Nama
+info_size | Size | Ukuran
+info_type | Type | Jenis
+info_modified | Changed | Diubah
+info_parts | Parts | Bagian
+info_channel | Channel | Channel
+info_path | Location | Lokasi
+info_encrypted | Encryption | Enkripsi
+info_encrypted_yes | Encrypted | Terenkripsi
+info_encrypted_no | Not encrypted | Tidak terenkripsi
+info_checksum | SHA-256 | SHA-256
+info_checksum_pending | Not calculated yet | Belum dihitung
+# transfers
+transfers_title | Transfers | Transfer
+transfer_tab_all | All | Semua
+transfer_tab_uploads | Uploads | Unggahan
+transfer_tab_downloads | Downloads | Unduhan
+transfer_tab_http | Links | Tautan
+transfer_tab_torrents | Torrents | Torrent
+transfers_empty | No transfers here | Tidak ada transfer di sini
+transfers_empty_body | Uploads and downloads appear here while they run. | Unggahan dan unduhan muncul di sini saat berjalan.
+transfer_pause | Pause | Jeda
+transfer_resume | Resume | Lanjutkan
+transfer_cancel | Cancel transfer | Batalkan transfer
+transfer_retry | Retry | Ulangi
+transfer_pause_all | Pause all | Jeda semua
+transfer_resume_all | Resume all | Lanjutkan semua
+transfer_total_speed | Total speed: {0} | Kecepatan total: {0}
+transfer_progress | {0} of {1} | {0} dari {1}
+transfer_eta | {0} left | Sisa {0}
+transfer_cancel_confirm | Cancel "{0}"? | Batalkan "{0}"?
+transfer_cancel_body | The part that was already transferred is discarded. | Bagian yang sudah ditransfer akan dibuang.
+status_queued | Queued | Dalam antrean
+status_running | Running | Berjalan
+status_paused | Paused | Dijeda
+status_completed | Completed | Selesai
+status_failed | Failed | Gagal
+status_cancelled | Cancelled | Dibatalkan
+status_unknown | Checking status | Memeriksa status
+# downloader
+http_title | Download from a link | Unduh dari tautan
+http_url | Link | Tautan
+http_probe | Check link | Periksa tautan
+http_probe_size | Size: {0} | Ukuran: {0}
+http_probe_size_unknown | The server did not report a size. | Server tidak memberi tahu ukuran file.
+http_range_yes | The server supports resuming and parallel segments. | Server mendukung lanjutan unduhan dan segmen paralel.
+http_range_no | The server does not support resuming. The file downloads in one piece. | Server tidak mendukung lanjutan unduhan. File diunduh sekaligus.
+http_segments | Parallel segments: {0} | Segmen paralel: {0}
+http_checksum | Expected SHA-256 (optional) | SHA-256 yang diharapkan (opsional)
+http_destination | Save to | Simpan ke
+http_auto_upload | Upload to the drive when finished | Unggah ke drive setelah selesai
+http_delete_local | Delete the local copy after upload | Hapus salinan lokal setelah diunggah
+http_start | Start download | Mulai unduh
+torrent_title | Add a torrent | Tambah torrent
+torrent_magnet | Magnet link | Tautan magnet
+torrent_inspect | Read contents | Baca isi
+torrent_choose_file | Choose .torrent file | Pilih file .torrent
+torrent_total | Total size: {0} | Ukuran total: {0}
+torrent_selected | Selected: {0} | Dipilih: {0}
+torrent_no_metadata | File list is not available yet. It appears once peers respond. | Daftar file belum tersedia. Daftar muncul setelah peer merespons.
+torrent_data_warning | Torrents can use a lot of data and battery. | Torrent dapat menghabiskan banyak data dan baterai.
+torrent_seeding_note | This build does not stop sharing automatically. | Build ini tidak menghentikan proses berbagi secara otomatis.
+torrent_no_files | Select at least one file. | Pilih setidaknya satu file.
+# backup
+backup_title | Backup | Backup
+backup_empty | No folders are backed up | Belum ada folder yang dibackup
+backup_empty_body | Add a folder and it uploads on a schedule. Your originals are never deleted. | Tambahkan folder agar diunggah terjadwal. File asli tidak pernah dihapus.
+backup_add | Add folder | Tambah folder
+backup_edit | Edit backup folder | Ubah folder backup
+backup_delete_body | The schedule is removed. Files already on Telegram and on this device stay. | Jadwal dihapus. File di Telegram dan di perangkat ini tetap ada.
+backup_now | Back up now | Backup sekarang
+backup_last_success | Last finished: {0} | Terakhir selesai: {0}
+backup_never | Never finished | Belum pernah selesai
+backup_source | Folder on this device | Folder di perangkat ini
+backup_target | Destination path | Lokasi tujuan
+backup_interval | Every {0} hours | Setiap {0} jam
+backup_wifi_only | Only on Wi-Fi | Hanya lewat Wi-Fi
+backup_charging_only | Only while charging | Hanya saat mengisi daya
+backup_min_battery | Minimum battery: {0} | Baterai minimum: {0}
+backup_exclusions | Skip files matching | Lewati file yang cocok
+backup_exclusion_hint | One pattern per line, for example *.tmp | Satu pola per baris, misalnya *.tmp
+backup_schedule_note | The system decides the exact time, so a backup can start later than scheduled. | Sistem menentukan waktu tepatnya, jadi backup bisa dimulai lebih lambat dari jadwal.
+backup_started | Backup started | Backup dimulai
+backup_enabled | Scheduled | Terjadwal
+backup_watch_note | Changes are picked up after a file stops being written. A rescan catches anything missed. | Perubahan diproses setelah file selesai ditulis. Pemindaian ulang menangkap yang terlewat.
+# preview
+preview_failed | This file cannot be shown | File ini tidak dapat ditampilkan
+preview_unsupported | There is no preview for this type of file. | Belum ada pratinjau untuk jenis file ini.
+preview_page | Page {0} of {1} | Halaman {0} dari {1}
+preview_next | Next | Berikutnya
+preview_previous | Previous | Sebelumnya
+preview_play | Play | Putar
+preview_pause | Pause | Jeda
+preview_seek_back | Back 10 seconds | Mundur 10 detik
+preview_seek_forward | Forward 10 seconds | Maju 10 detik
+preview_rotate | Rotate | Putar gambar
+preview_zoom_in | Zoom in | Perbesar
+preview_zoom_out | Zoom out | Perkecil
+preview_subtitles | Subtitles and audio | Subtitel dan audio
+preview_track_off | Off | Nonaktif
+preview_edit_note | Edit note | Ubah catatan
+preview_note_saved | Note saved | Catatan tersimpan
+preview_note_size | {0} of 64 KiB | {0} dari 64 KiB
+preview_external_note | The other app gets access through a temporary link that expires at {0}. | Aplikasi lain mendapat akses lewat tautan sementara yang berakhir pukul {0}.
+preview_no_player | No app on this device can play this file. | Tidak ada aplikasi di perangkat ini yang dapat memutar file ini.
+preview_open_local | Open a file from this device | Buka file dari perangkat ini
+# accounts
+accounts_title | Accounts | Akun
+accounts_empty | No account is signed in | Belum ada akun yang masuk
+accounts_empty_body | Sign in to see your files. | Masuk untuk melihat file Anda.
+accounts_add | Add account | Tambah akun
+accounts_active | Active | Aktif
+accounts_switch | Use this account | Gunakan akun ini
+accounts_switch_note | Running transfers of the current account are paused while the other one loads. | Transfer akun saat ini dijeda selama akun lain dimuat.
+accounts_logout | Sign out | Keluar
+accounts_logout_confirm | Sign out of {0}? | Keluar dari {0}?
+accounts_logout_body | This removes the session and its keys from this device. Files on Telegram and other accounts stay. | Sesi dan kuncinya dihapus dari perangkat ini. File di Telegram dan akun lain tetap ada.
+# bots
+bots_title | Bots | Bot
+bots_empty | No bots in this channel | Belum ada bot di channel ini
+bots_empty_body | Bots share the upload work. Create one with @BotFather, then add its token here. | Bot membantu membagi beban unggahan. Buat bot lewat @BotFather, lalu tambahkan tokennya di sini.
+bots_add | Add bot | Tambah bot
+bots_token | Bot token | Token bot
+bots_token_note | The bot becomes a channel admin. The token is stored encrypted and never shown again. | Bot akan menjadi admin channel. Token disimpan terenkripsi dan tidak ditampilkan lagi.
+bots_remove_confirm | Remove {0}? | Hapus {0}?
+bots_remove_body | The bot loses its admin role in this channel. Files stay where they are. | Bot kehilangan peran admin di channel ini. File tetap di tempatnya.
+bots_check | Check bots | Periksa bot
+bots_checked_at | Last check: {0} | Pemeriksaan terakhir: {0}
+bots_never_checked | Not checked yet | Belum diperiksa
+bots_quota | Channel admins: {0} of {1} | Admin channel: {0} dari {1}
+bots_quota_warning | Telegram allows {0} admins. Remove an unused bot before adding more. | Telegram mengizinkan {0} admin. Hapus bot yang tidak dipakai sebelum menambah.
+bots_quota_full | The admin limit is reached. | Batas admin sudah tercapai.
+bot_state_healthy | Healthy | Sehat
+bot_state_cold | Resting | Istirahat
+bot_state_cooldown | Waiting {0} | Menunggu {0}
+bot_state_revoked | Token revoked | Token dicabut
+bot_state_removing | Being removed | Sedang dihapus
+bots_pace | Request pace | Laju permintaan
+bots_preset_gentle | Gentle | Santai
+bots_preset_balanced | Balanced | Seimbang
+bots_preset_fast | Fast | Cepat
+bots_preset_gentle_note | Fewer requests. Least likely to be asked to wait. | Permintaan lebih sedikit. Paling kecil kemungkinan diminta menunggu.
+bots_preset_balanced_note | A middle ground for daily use. | Titik tengah untuk pemakaian harian.
+bots_preset_fast_note | More requests. Telegram may ask for waits more often, so it is not always quicker. | Permintaan lebih banyak. Telegram bisa lebih sering meminta jeda, jadi belum tentu lebih cepat.
+bots_advanced | Advanced pace | Laju lanjutan
+bots_interval | Interval: {0} ms | Interval: {0} md
+bots_burst | Burst: {0} | Burst: {0}
+# channels
+channels_title | Channels | Channel
+channels_empty | No storage channel yet | Belum ada channel penyimpanan
+channels_empty_body | Create a private channel. Files are stored there as messages. | Buat channel pribadi. File disimpan di sana sebagai pesan.
+channels_create | Create channel | Buat channel
+channels_name | Channel name | Nama channel
+channels_about | Description (optional) | Deskripsi (opsional)
+channels_primary | Primary | Utama
+channels_make_primary | Make primary | Jadikan utama
+channels_make_primary_confirm | Store new files in {0}? | Simpan file baru di {0}?
+channels_make_primary_body | New uploads go to this channel. Existing files stay where they are. | Unggahan baru masuk ke channel ini. File lama tetap di tempatnya.
+channels_rollover | Switch channel automatically | Ganti channel otomatis
+channels_rollover_at | When {0} full | Saat terisi {0}
+channels_rollover_note | Only new files move to the next channel. | Hanya file baru yang masuk ke channel berikutnya.
+channels_sync | Sync now | Sinkronkan sekarang
+channels_scan | Scan and import | Pindai dan impor
+channels_scan_body | Looks for files that are in the channel but not in the index. Check first to see what would be added. | Mencari file yang ada di channel tetapi belum ada di indeks. Periksa dulu untuk melihat yang akan ditambahkan.
+channels_scan_check | Check only | Periksa saja
+channels_scan_import | Import | Impor
+channels_scan_result | Found {0}, imported {1}, skipped {2}, failed {3} | Ditemukan {0}, diimpor {1}, dilewati {2}, gagal {3}
+channels_last_scan | Last sync: {0} | Sinkronisasi terakhir: {0}
+channels_never_synced | Not synced yet | Belum disinkronkan
+# encryption
+crypto_title | Encryption | Enkripsi
+crypto_off | Encryption is off | Enkripsi nonaktif
+crypto_off_body | New files are stored on Telegram without extra encryption from this app. | File baru disimpan di Telegram tanpa enkripsi tambahan dari aplikasi ini.
+crypto_unlocked | Encrypted and unlocked | Terenkripsi dan terbuka
+crypto_locked | Encrypted and locked | Terenkripsi dan terkunci
+crypto_on_body | File contents are encrypted on this device before upload. | Isi file dienkripsi di perangkat ini sebelum diunggah.
+crypto_enable | Turn on encryption | Aktifkan enkripsi
+crypto_passphrase | Passphrase | Passphrase
+crypto_passphrase_repeat | Repeat passphrase | Ulangi passphrase
+crypto_current_passphrase | Current passphrase | Passphrase saat ini
+crypto_new_passphrase | New passphrase | Passphrase baru
+crypto_loss_warning | If you lose the passphrase and the key backup, nobody can recover these files. | Jika passphrase dan backup kunci hilang, tidak ada yang dapat memulihkan file ini.
+crypto_loss_ack | I have stored the passphrase somewhere safe | Saya sudah menyimpan passphrase di tempat aman
+crypto_strength_weak | Easy to guess | Mudah ditebak
+crypto_strength_fair | Could be stronger | Masih bisa diperkuat
+crypto_strength_good | Hard to guess | Sulit ditebak
+crypto_strength_note | This is an estimate, not a guarantee. | Ini perkiraan, bukan jaminan.
+crypto_lock | Lock now | Kunci sekarang
+crypto_unlock | Unlock | Buka kunci
+crypto_backup | Save key backup | Simpan backup kunci
+crypto_backup_exists | A key backup was created | Backup kunci sudah dibuat
+crypto_backup_missing | No key backup yet. Create one now. | Belum ada backup kunci. Buat sekarang.
+crypto_restore | Restore key backup | Pulihkan backup kunci
+crypto_change | Change passphrase | Ganti passphrase
+crypto_scope_note | This protects file contents on Telegram. The local index is protected separately by this device. | Ini melindungi isi file di Telegram. Indeks lokal dilindungi terpisah oleh perangkat ini.
+crypto_done | Done | Selesai
+# trash
+trash_title | Trash | Sampah
+trash_empty | Trash is empty | Sampah kosong
+trash_empty_body | Files you remove stay here until you delete them permanently. | File yang Anda hapus tetap di sini sampai dihapus permanen.
+trash_restore | Restore | Pulihkan
+trash_restored | Restored: {0} | Dipulihkan: {0}
+trash_delete | Delete permanently | Hapus permanen
+trash_delete_confirm | Delete {0} permanently? | Hapus {0} secara permanen?
+trash_delete_body | The Telegram messages are deleted too. This cannot be undone. | Pesan di Telegram ikut dihapus. Tindakan ini tidak dapat dibatalkan.
+trash_empty_action | Empty trash | Kosongkan sampah
+trash_no_expiry | Items are not deleted automatically. | Item tidak dihapus secara otomatis.
+# offline
+offline_title | Offline files | File offline
+offline_empty | No files are kept offline | Belum ada file yang disimpan offline
+offline_empty_body | Choose Keep offline on a file to open it without a connection. | Pilih Simpan offline pada file agar bisa dibuka tanpa koneksi.
+offline_total | Space used: {0} | Ruang terpakai: {0}
+offline_unpin_confirm | Remove the offline copy of {0}? | Hapus salinan offline {0}?
+offline_unpin_body | The file stays on Telegram. The copy on this device is removed. | File tetap ada di Telegram. Salinan di perangkat ini dihapus.
+# cleaner
+storage_title | Storage and cache | Penyimpanan dan cache
+storage_measured_at | Measured at {0} | Diukur pukul {0}
+storage_downloads | Downloaded parts | Bagian unduhan
+storage_previews | Previews | Pratinjau
+storage_thumbnails | Thumbnails | Thumbnail
+storage_logs | Logs | Log
+storage_pinned | Offline files | File offline
+storage_database | File index | Indeks file
+storage_free | Free on this device: {0} | Ruang kosong di perangkat: {0}
+storage_can_rebuild | Can be downloaded again | Dapat diunduh ulang
+storage_protected | Never cleared here | Tidak pernah dibersihkan di sini
+storage_quota | Cache limit: {0} | Batas cache: {0}
+storage_quota_note | The least recently used items are removed first. | Item yang paling lama tidak dipakai dihapus lebih dulu.
+storage_clear | Clear | Bersihkan
+storage_clear_all | Clear all cache | Bersihkan semua cache
+storage_clear_confirm | Clear {0}? | Bersihkan {0}?
+storage_clear_body | Sessions, keys, the file index and offline files are not touched. | Sesi, kunci, indeks file, dan file offline tidak disentuh.
+storage_freed | Freed {0} | {0} dibebaskan
+# permissions
+perm_title | Permissions | Izin aplikasi
+perm_intro | The app works without most of these. Each card says what you lose. | Aplikasi tetap berjalan tanpa sebagian besar izin ini. Tiap kartu menjelaskan akibatnya.
+perm_granted | Allowed | Diizinkan
+perm_denied | Not allowed | Tidak diizinkan
+perm_not_needed | Not needed on this Android version | Tidak diperlukan pada versi Android ini
+perm_allow | Allow | Izinkan
+perm_media | Photos and media | Foto dan media
+perm_media_why | Lets backup find new photos and videos. Without it, choose files one by one. | Agar backup menemukan foto dan video baru. Tanpa izin ini, pilih file satu per satu.
+perm_files | Folder access | Akses folder
+perm_files_why | You grant single folders through the system picker. The app does not ask for access to all files. | Anda memberi akses per folder lewat pemilih sistem. Aplikasi tidak meminta akses ke semua file.
+perm_notifications | Notifications | Notifikasi
+perm_notifications_why | Shows transfer progress and lets you pause it. Without it, open the app to see progress. | Menampilkan kemajuan transfer dan tombol jeda. Tanpa izin ini, buka aplikasi untuk melihatnya.
+perm_battery | Battery optimization | Pengoptimalan baterai
+perm_battery_why | The system may stop long transfers to save power. They continue when you open the app again. | Sistem dapat menghentikan transfer panjang untuk menghemat daya. Transfer berlanjut saat aplikasi dibuka lagi.
+perm_battery_exempt | Unrestricted | Tidak dibatasi
+perm_battery_limited | Limited by the system | Dibatasi oleh sistem
+perm_biometric | Screen lock and biometrics | Kunci layar dan biometrik
+perm_biometric_why | Needed for app lock. Set up a screen lock first if this device has none. | Diperlukan untuk kunci aplikasi. Atur kunci layar dulu jika belum ada.
+perm_biometric_ready | Ready | Siap
+perm_biometric_none | Not set up | Belum diatur
+# proxy
+proxy_title | Proxy | Proxy
+proxy_empty | No proxies | Belum ada proxy
+proxy_empty_body | Add one if your network blocks Telegram. | Tambahkan proxy jika jaringan Anda memblokir Telegram.
+proxy_add | Add proxy | Tambah proxy
+proxy_edit | Edit proxy | Ubah proxy
+proxy_kind | Type | Jenis
+proxy_host | Host | Host
+proxy_port | Port | Port
+proxy_user | User name (optional) | Nama pengguna (opsional)
+proxy_password | Password (optional) | Kata sandi (opsional)
+proxy_secret | MTProto secret | Secret MTProto
+proxy_use | Use this proxy | Gunakan proxy ini
+proxy_off | Connect without a proxy | Hubungkan tanpa proxy
+proxy_in_use | In use | Sedang dipakai
+proxy_test | Test | Uji
+proxy_result | {0} ms at {1} | {0} md pada {1}
+proxy_result_note | This measures one connection. It does not predict transfer speed. | Ini mengukur satu koneksi, bukan perkiraan kecepatan transfer.
+proxy_delete_body | Its address and login are removed from this device. | Alamat dan data masuknya dihapus dari perangkat ini.
+proxy_delete_confirm | Delete {0}? | Hapus {0}?
+# settings
+settings_title | Settings | Pengaturan
+settings_appearance | Appearance | Tampilan
+settings_theme | Theme | Tema
+theme_system | System | Ikuti sistem
+theme_light | Light | Terang
+theme_dark | Dark | Gelap
+theme_amoled | Black | Hitam
+settings_dynamic | Use wallpaper colors | Gunakan warna wallpaper
+settings_dynamic_note | Needs Android 12 or newer. | Membutuhkan Android 12 atau lebih baru.
+settings_palette | Accent color | Warna aksen
+palette_petrol | Petrol | Petrol
+palette_rust | Rust | Karat
+palette_moss | Moss | Lumut
+settings_language | Language | Bahasa
+language_system | System | Ikuti sistem
+language_en | English | English
+language_id | Bahasa Indonesia | Bahasa Indonesia
+settings_reduce_motion | Reduce motion | Kurangi gerakan
+settings_text_scale | Interface scale: {0} | Skala antarmuka: {0}
+settings_security | Security | Keamanan
+settings_app_lock | App lock | Kunci aplikasi
+settings_app_lock_note | Asks for your fingerprint, face or screen lock when you open the app. It hides the screen and does not encrypt files. | Meminta sidik jari, wajah, atau kunci layar saat aplikasi dibuka. Fitur ini menyembunyikan layar, bukan mengenkripsi file.
+settings_secure_screen | Block screenshots | Blokir tangkapan layar
+settings_secure_screen_note | Also hides the app in the recent apps list. | Juga menyembunyikan isi aplikasi di daftar aplikasi terbaru.
+settings_transfers | Transfers | Transfer
+settings_chunk | Upload part size | Ukuran bagian unggahan
+settings_random_names | Random part names | Nama bagian acak
+settings_auto_sync | Sync the index automatically | Sinkronkan indeks otomatis
+settings_down_limit | Download speed limit | Batas kecepatan unduh
+settings_no_limit | No limit | Tanpa batas
+settings_config | Settings file | File pengaturan
+settings_export | Export encrypted settings | Ekspor pengaturan terenkripsi
+settings_import | Import settings | Impor pengaturan
+settings_import_confirm | Replace the current settings with this file? | Ganti pengaturan saat ini dengan file ini?
+settings_about | About | Tentang
+settings_licenses | Open-source notices | Pemberitahuan sumber terbuka
+settings_player | External player | Pemutar eksternal
+settings_player_none | No player chosen | Belum ada pemutar dipilih
+settings_data_folder | Data folder | Folder data
+settings_mode_portable | Portable: everything is stored next to the program | Portabel: semua disimpan di samping program
+settings_mode_installed | Stored in your Windows profile | Disimpan di profil Windows Anda
+settings_protection | Key protection | Perlindungan kunci
+protection_dpapi | Windows account (DPAPI). It opens only for this Windows user on this PC. | Akun Windows (DPAPI). Hanya terbuka untuk pengguna Windows ini di PC ini.
+protection_passphrase | Portable passphrase. DPAPI keys do not move between PCs, so the engine asks for this passphrase. | Passphrase portabel. Kunci DPAPI tidak ikut pindah antar-PC, jadi engine meminta passphrase ini.
+protection_none | No key is stored yet | Belum ada kunci yang disimpan
+settings_tray_close | Keep running in the tray when closed | Tetap berjalan di tray saat ditutup
+settings_saved | Saved | Tersimpan
+# diagnostics
+diag_title | Diagnostics | Diagnostik
+diag_app_version | App version | Versi aplikasi
+diag_engine_version | Engine version | Versi engine
+diag_contract | Contract version | Versi kontrak
+diag_platform | Platform | Platform
+diag_abi | ABI | ABI
+diag_native | Native library | Library native
+diag_native_ok | Loaded | Termuat
+diag_native_fail | Not loaded | Tidak termuat
+diag_functions | Engine functions available | Fungsi engine tersedia
+diag_functions_value | {0} of {1} | {0} dari {1}
+diag_logs | App log | Log aplikasi
+diag_logs_empty | The log is empty | Log masih kosong
+diag_logs_note | Phone numbers, tokens and hashes are removed before anything is shown or copied. | Nomor telepon, token, dan hash dihapus sebelum log ditampilkan atau disalin.
+diag_copy | Copy report | Salin laporan
+diag_copied | Copied | Tersalin
+diag_self_check | Run self-check | Jalankan pemeriksaan mandiri
+diag_check_ok | OK | OK
+diag_check_not_wired | Not connected yet | Belum terhubung
+diag_check_failed | Failed | Gagal
+diag_data_writable | Data folder can be written | Folder data dapat ditulis
+diag_cache_writable | Cache folder can be written | Folder cache dapat ditulis
+diag_database | Database | Database
+# lock
+lock_title | App is locked | Aplikasi terkunci
+lock_action | Unlock | Buka kunci
+lock_prompt | Confirm it is you | Konfirmasi identitas Anda
+lock_failed | Could not confirm. Try again. | Belum dapat dikonfirmasi. Coba lagi.
+lock_lockout | Too many attempts. Wait a moment or use your screen lock. | Terlalu banyak percobaan. Tunggu sebentar atau gunakan kunci layar.
+lock_unavailable | This device has no screen lock. Set one up first. | Perangkat ini tidak memiliki kunci layar. Atur kunci layar terlebih dahulu.
+# notifications
+notif_channel | Transfers | Transfer
+notif_channel_note | Progress of uploads and downloads | Kemajuan unggahan dan unduhan
+notif_running | Transferring files: {0} | Mentransfer file: {0}
+# desktop
+desk_drop | Drop to add to {0} | Lepas untuk menambahkan ke {0}
+desk_drop_rejected | These items cannot be added: {0} | Item ini tidak dapat ditambahkan: {0}
+desk_tray_open | Open TelRus Drive | Buka TelRus Drive
+desk_tray_exit | Exit | Keluar
+desk_close_title | Transfers are still running | Transfer masih berjalan
+desk_close_body | If you exit now, they stop. You can resume them next time. | Jika keluar sekarang, transfer berhenti. Anda bisa melanjutkannya nanti.
+desk_exit | Exit | Keluar
+desk_status_ready | Ready | Siap
+desk_status_offline | Offline | Offline
+desk_status_active | Active transfers: {0} | Transfer aktif: {0}
+desk_status_engine | Engine {0} | Engine {0}
+desk_shortcuts | Keyboard shortcuts | Pintasan papan ketik
+desk_details | Details panel | Panel detail
+desk_no_selection | Select a file to see its details. | Pilih file untuk melihat detailnya.
+desk_forwarded | Opened from another window | Dibuka dari jendela lain
+short_search | Search | Cari
+short_upload | Upload | Unggah
+short_new_folder | New folder | Folder baru
+short_select_all | Select all | Pilih semua
+short_delete | Move to trash | Pindahkan ke sampah
+short_rename | Rename | Ganti nama
+short_refresh | Refresh | Muat ulang
+short_close | Close panel or clear selection | Tutup panel atau batalkan pilihan
+short_help | Show shortcuts | Tampilkan pintasan
+# time units
+time_seconds | {0} s | {0} dtk
+time_minutes | {0} min | {0} mnt
+time_minutes_seconds | {0} min {1} s | {0} mnt {1} dtk
+time_hours_minutes | {0} h {1} min | {0} jam {1} mnt
