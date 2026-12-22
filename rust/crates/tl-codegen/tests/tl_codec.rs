@@ -31,14 +31,14 @@ fn bytes_padding_golden_vectors() {
 fn bytes_length_prefix_rules() {
     // len < 254 → prefix 1 byte.
     let mut w = Writer::new();
-    w.write_bytes(&vec![7u8; 253]).unwrap();
+    w.write_bytes(&[7u8; 253]).unwrap();
     let raw = w.into_vec();
     assert_eq!(raw[0], 253);
     assert_eq!(raw.len(), 1 + 253 + 2); // pad 2
 
     // len 254 → prefix 254 + u24 LE.
     let mut w = Writer::new();
-    w.write_bytes(&vec![7u8; 254]).unwrap();
+    w.write_bytes(&[7u8; 254]).unwrap();
     let raw = w.into_vec();
     assert_eq!(&raw[..4], &[254, 254, 0, 0]);
     assert_eq!(raw.len(), 4 + 254 + 2); // pad 2
@@ -222,14 +222,13 @@ fn oversized_input_is_rejected() {
 #[test]
 fn writer_respects_total_limit() {
     let mut w = Writer::new();
-    w.write_bytes(&vec![0u8; 100]).unwrap();
+    w.write_bytes(&[0u8; 100]).unwrap();
     assert!(!w.is_empty());
     assert_eq!(w.len(), 104); // 1 + 100 + pad 3
 
-    // Menulis melampaui total byte ditolak.
+    // Menulis melampaui total byte ditolak (heap — jangan array tumpukan).
     let mut w = Writer::new();
-    let err = w
-        .write_bytes(&vec![0u8; MAX_TOTAL_BYTES])
-        .expect_err("harus ditolak");
+    let data = vec![0u8; MAX_TOTAL_BYTES];
+    let err = w.write_bytes(&data).expect_err("harus ditolak");
     assert!(matches!(err, CodecError::LengthLimit { .. }));
 }
