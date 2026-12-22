@@ -1,0 +1,50 @@
+# CI utama workspace Rust (Master Prompt §18.1) — milik AGENT-CORE.
+# Gate merge: workflow ini harus hijau pada commit terbaru sebelum PR digabung.
+name: CI Rust
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # rustup membaca rust/rust-toolchain.toml (pin + komponen rustfmt & clippy).
+      - name: Install pinned toolchain from rust/rust-toolchain.toml
+        working-directory: rust
+        run: |
+          cargo --version
+          rustup component list --installed
+
+      - name: Cache cargo (Swatinem/rust-cache)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: rustfmt --check
+        run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
+
+      - name: clippy -D warnings
+        run: cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
+
+      - name: cargo test (workspace)
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+
+      # Cargo.lock dibuat langkah clippy/test di rust/Cargo.lock (dikomit utk reproducibility).
+      - name: cargo audit (rustsec)
+        run: |
+          cargo install cargo-audit --version 0.23.0
+          cargo audit --file rust/Cargo.lock

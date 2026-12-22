@@ -1,0 +1,108 @@
+# Cross-compile & verifikasi FFI (Master Prompt §18.2) — milik AGENT-CORE.
+# Memastikan drive-ffi/drive-core selalu lolos Android arm64 16 KB DAN Windows x64,
+# sehingga AGENT-UI tidak pernah menerima crate yang gagal build lintas platform.
+name: CI FFI Check
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-ffi-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-arm64-16kb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned toolchain + Android target
+        working-directory: rust
+        run: |
+          cargo --version
+          rustup target add aarch64-linux-android
+
+      - name: Cache cargo (Swatinem/rust-cache)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2
+
+      # §18.2.1: RUSTFLAGS 16 KB + cargo ndk (arm64-v8a).
+      - name: Cross-compile drive-ffi -> aarch64-linux-android (release)
+        env:
+          RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME}"
+          cargo ndk -t arm64-v8a build --manifest-path rust/Cargo.toml -p drive-ffi --release
+
+      # §18.2.2: SELURUH segmen LOAD wajib Align >= 0x4000 — bukan hanya percaya flag linker.
+      - name: Assert every LOAD segment has Align >= 16 KB
+        run: |
+          SO="rust/target/aarch64-linux-android/release/libdrive_ffi.so"
+          READELF="${ANDROID_NDK_LATEST_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          test -f "$SO"
+          "$READELF" -l "$SO" | tee /tmp/libdrive_ffi-readelf.txt
+          python3 - <<'PY'
+          import re, sys
+          text = open("/tmp/libdrive_ffi-readelf.txt", encoding="utf-8", errors="replace").read()
+          loads = [l for l in text.splitlines() if l.strip().startswith("LOAD")]
+          if not loads:
+              print("TIDAK ADA segmen LOAD ditemukan!", file=sys.stderr)
+              sys.exit(1)
+          bad = []
+          for line in loads:
+              toks = line.split()
+              align = int(toks[-1], 16)
+              print(f"LOAD align=0x{align:x}")
+              if align < 0x4000:
+                  bad.append(line)
+          if bad:
+              print("SEGMEN LOAD TIDAK 16 KB:", file=sys.stderr)
+              for line in bad:
+                  print(line, file=sys.stderr)
+              sys.exit(1)
+          print(f"OK: {len(loads)} segmen LOAD semuanya >= 0x4000")
+          PY
+
+      # §18.2.3: uniffi-bindgen harus berhasil menghasilkan file .kt dari library.
+      - name: Generate Kotlin bindings via uniffi-bindgen (library mode)
+        run: |
+          cargo install uniffi --version 0.33.0 --features cli
+          SO="rust/target/aarch64-linux-android/release/libdrive_ffi.so"
+          uniffi-bindgen generate --library "$SO" --language kotlin --out-dir /tmp/kotlin-bindings
+          echo "=== Hasil generate ==="
+          find /tmp/kotlin-bindings -type f | sort
+          test -n "$(find /tmp/kotlin-bindings -name '*.kt' -print -quit)"
+
+  windows-x64-check:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned toolchain + MSVC target
+        working-directory: rust
+        shell: bash
+        run: |
+          cargo --version
+          rustup target add x86_64-pc-windows-msvc
+
+      - name: Cache cargo (Swatinem/rust-cache)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      # §18.2.4: cross-check drive-core pada x86_64-pc-windows-msvc.
+      - name: cargo check drive-core for x86_64-pc-windows-msvc
+        run: cargo check --manifest-path rust/Cargo.toml --target x86_64-pc-windows-msvc -p drive-core
