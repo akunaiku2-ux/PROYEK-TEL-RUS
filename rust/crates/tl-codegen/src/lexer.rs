@@ -84,15 +84,8 @@ pub fn tokenize(file: &str, source: &str) -> Result<Vec<Token>, LexError> {
             col += 1;
             continue;
         }
-        if (b == b'-' && bytes.get(i + 1) == Some(&b'-'))
-            || (b == b'/' && bytes.get(i + 1) == Some(&b'/'))
-        {
-            while i < bytes.len() && bytes[i] != b'\n' {
-                i += 1;
-                col += 1;
-            }
-            continue;
-        }
+        // Penanda `---bagian---` dicek SEBELUM komentar `--`, karena keduanya
+        // dibuka oleh tanda hubung yang sama.
         if let Some((name, len)) = section_at(bytes, i) {
             let span = Span { line, column: col };
             tokens.push(Token {
@@ -102,6 +95,15 @@ pub fn tokenize(file: &str, source: &str) -> Result<Vec<Token>, LexError> {
             });
             i += len;
             col += len;
+            continue;
+        }
+        if (b == b'-' && bytes.get(i + 1) == Some(&b'-'))
+            || (b == b'/' && bytes.get(i + 1) == Some(&b'/'))
+        {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                i += 1;
+                col += 1;
+            }
             continue;
         }
         if b.is_ascii_alphabetic() || b == b'_' {
