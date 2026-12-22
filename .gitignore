@@ -1,0 +1,56 @@
+# --- Rust / cargo ---
+target/
+**/*.rs.bk
+*.pdb
+
+# --- Secrets & environment (CORE-HC-05: tanpa secret di git) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+!rust/schemas/**/*.key.example
+secrets/
+*.session
+*.session-journal
+
+# --- Reference clones (riset; JANGAN pernah commit) ---
+/tmp/refs/
+refs/
+teledrive-mahmud/
+teldrive-tgdrive/
+
+# --- Logs & artefak lokal ---
+*.log
+logs/
+out/
+/tmp/
+
+# --- IDE / editor ---
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# --- Android / Gradle (milik AGENT-UI; ikut diabaikan sejak awal) ---
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# --- Windows (milik AGENT-UI) ---
+windows/**/target/
+windows/**/bin/
+windows/**/obj/
+*.exe
+*.dll
+!windows/**/*.dll
+
+# --- Python alat bantu (jangan ter-commit) ---
+__pycache__/
+*.pyc
