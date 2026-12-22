@@ -381,7 +381,7 @@ impl Handshake {
         hasher.update([hash_index]);
         hasher.update(&aux_full[..8]);
         let expected = hasher.finalize();
-        if expected[..].ct_eq(&hash[..]).unwrap_u8() != 1 {
+        if expected[4..20].ct_eq(&hash[..]).unwrap_u8() != 1 {
             return Err(CoreError::NewNonceHashMismatch { index: hash_index });
         }
         if ctor == DH_GEN_RETRY {
