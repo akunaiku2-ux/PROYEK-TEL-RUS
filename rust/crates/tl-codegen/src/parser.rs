@@ -102,17 +102,17 @@ pub fn extend(into: &mut Schema, from: Schema) {
     into.definitions.extend(from.definitions);
 }
 
-struct Parser {
+struct Parser<'a> {
     file: String,
     tokens: Vec<Token>,
     pos: usize,
     section: DefKind,
-    lines: Vec<&str>,
+    lines: Vec<&'a str>,
     definitions: Vec<Definition>,
     names: std::collections::HashSet<(DefKind, String)>,
 }
 
-impl Parser {
+impl<'a> Parser<'a> {
     fn peek(&self) -> &Token {
         &self.tokens[self.pos.min(self.tokens.len() - 1)]
     }

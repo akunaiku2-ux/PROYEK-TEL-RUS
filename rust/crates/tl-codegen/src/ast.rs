@@ -72,7 +72,7 @@ pub struct Param {
 }
 
 /// Jenis definisi mengikuti bagian skema.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum DefKind {
     /// Constructor (sebelum `---functions---`).
     Constructor,
