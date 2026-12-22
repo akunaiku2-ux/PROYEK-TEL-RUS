@@ -6,6 +6,7 @@ import id.telrus.drive.core.EngineEvent
 import id.telrus.drive.core.EngineException
 import id.telrus.drive.core.EngineStore
 import id.telrus.drive.core.ErrorCode
+import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Query
 import id.telrus.drive.core.Reply
 import id.telrus.drive.core.SelfCheck
@@ -22,6 +23,7 @@ fun failure(code: ErrorCode, retryAfter: Long? = null): Nothing = throw EngineEx
 class FakeGateway(
     private val answers: MutableMap<Query<*>, Any> = mutableMapOf(),
     var run: (Command) -> Reply = { Reply.Done },
+    private val unavailableFunctions: Set<String> = emptySet(),
 ) : CoreEngineGateway {
     val executed = mutableListOf<Command>()
     val queried = mutableListOf<Query<*>>()
@@ -31,7 +33,7 @@ class FakeGateway(
         if (value == null) answers -= query else answers[query] = value
     }
 
-    override fun provides(function: String) = true
+    override fun provides(function: String) = function !in unavailableFunctions
 
     @Suppress("UNCHECKED_CAST")
     override suspend fun <T> query(query: Query<T>): T {
