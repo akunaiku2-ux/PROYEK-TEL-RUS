@@ -16,6 +16,7 @@
 
 pub mod binary;
 pub mod dh;
+pub mod gzip;
 pub mod handshake;
 pub mod ige;
 pub mod kdf;
@@ -23,6 +24,7 @@ pub mod msg_id;
 pub mod pq;
 pub mod record;
 pub mod rsa;
+pub mod srp;
 
 use thiserror::Error;
 

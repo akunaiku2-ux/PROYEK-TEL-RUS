@@ -326,8 +326,10 @@ name = "mtproto-core"
 version = "0.1.0"
 dependencies = [
  "aes",
+ "flate2",
  "num-bigint",
  "num-traits",
+ "pbkdf2",
  "serde",
  "serde_json",
  "sha1",
