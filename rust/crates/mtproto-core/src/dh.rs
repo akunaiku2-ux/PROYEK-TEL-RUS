@@ -35,20 +35,20 @@ pub fn validate_dh(prime: &BigUint, g: u32) -> Result<(), CoreError> {
         return Err(CoreError::DhInvalidResidue("g di luar 2..=7"));
     }
     let residue_ok = match g {
-        2 => *prime % 8u32 == 7u32,
-        3 => *prime % 3u32 == 2u32,
+        2 => prime.clone() % 8u32 == BigUint::from(7u32),
+        3 => prime.clone() % 3u32 == BigUint::from(2u32),
         4 => true,
         5 => {
-            let r = *prime % 5u32;
-            r == 1u32 || r == 4u32
+            let r = prime.clone() % 5u32;
+            r == BigUint::from(1u32) || r == BigUint::from(4u32)
         }
         6 => {
-            let r = *prime % 24u32;
-            r == 19u32 || r == 23u32
+            let r = prime.clone() % 24u32;
+            r == BigUint::from(19u32) || r == BigUint::from(23u32)
         }
         7 => {
-            let r = *prime % 7u32;
-            r == 3u32 || r == 5u32 || r == 6u32
+            let r = prime.clone() % 7u32;
+            r == BigUint::from(3u32) || r == BigUint::from(5u32) || r == BigUint::from(6u32)
         }
         _ => false,
     };
@@ -64,7 +64,8 @@ pub fn validate_dh(prime: &BigUint, g: u32) -> Result<(), CoreError> {
 /// (meng subsumsi cek `1 < value < prime − 1`).
 pub fn check_public_bounds(value: &BigUint, prime: &BigUint) -> Result<(), CoreError> {
     let limit = BigUint::one() << SAFE_EXPONENT_BITS;
-    if *value < limit || *value > *prime - limit {
+    let upper = prime.clone() - &limit;
+    if *value < limit || *value > upper {
         return Err(CoreError::DhGOutOfRange);
     }
     Ok(())
