@@ -168,10 +168,12 @@ fun SignInScreen(onBack: () -> Unit, onSetup: () -> Unit, onChannels: () -> Unit
 private fun PhoneStep(ready: Boolean, onSetup: () -> Unit, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var phone by remember { mutableStateOf("") }
     val number = Validate.phoneNumber(phone)
-    Input(phone, { phone = it.take(24) }, R.string.auth_phone, problem = Validate.phone(phone), help = R.string.auth_phone_help, keyboard = KeyboardType.Phone)
-    EngineButton(Fn.START_PHONE, R.string.auth_send_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = number != null && ready) {
-        if (number != null) run(Command.StartPhone(Secret(number)))
-    }
+    val submit = { if (number != null && ready) run(Command.StartPhone(Secret(number))) }
+    Input(
+        phone, { phone = it.take(24) }, R.string.auth_phone, problem = Validate.phone(phone), help = R.string.auth_phone_help, keyboard = KeyboardType.Phone,
+        onDone = submit,
+    )
+    EngineButton(Fn.START_PHONE, R.string.auth_send_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = number != null && ready, onClick = submit)
     EngineButton(Fn.START_QR, R.string.auth_use_qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_qr_code_2, enabled = ready) { run(Command.StartQr) }
     ActionButton(R.string.onboarding_start, kind = Kind.Quiet, onClick = onSetup)
 }
@@ -180,11 +182,10 @@ private fun PhoneStep(ready: Boolean, onSetup: () -> Unit, run: (Command) -> Uni
 private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var code by remember { mutableStateOf("") }
     val problem = Validate.code(code)
+    val submit = { if (problem == null && ready) run(Command.SubmitCode(Secret(code))) }
     Muted(stringResource(R.string.auth_code_sent, step.phoneMasked))
-    Input(code, { code = it.filter(Char::isDigit).take(6) }, R.string.auth_code, problem = problem, keyboard = KeyboardType.NumberPassword)
-    EngineButton(Fn.SUBMIT_CODE, R.string.auth_check_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null && ready) {
-        run(Command.SubmitCode(Secret(code)))
-    }
+    Input(code, { code = it.filter(Char::isDigit).take(6) }, R.string.auth_code, problem = problem, keyboard = KeyboardType.NumberPassword, onDone = submit)
+    EngineButton(Fn.SUBMIT_CODE, R.string.auth_check_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null && ready, onClick = submit)
     if (resendIn > 0) {
         Text(
             stringResource(R.string.auth_resend_in, rememberFormat().duration(resendIn)), color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -198,11 +199,9 @@ private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, run: (
 @Composable
 private fun PasswordStep(ready: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var password by remember { mutableStateOf("") }
-    Input(password, { password = it }, R.string.auth_password, help = R.string.auth_password_help, secret = true)
-    EngineButton(Fn.SUBMIT_PASSWORD, R.string.auth_submit_password, Modifier.fillMaxWidth(), Kind.Primary, enabled = password.isNotEmpty() && ready) {
-        run(Command.SubmitPassword(Secret(password)))
-        password = ""
-    }
+    val submit = { if (password.isNotEmpty() && ready) { run(Command.SubmitPassword(Secret(password))); password = "" } }
+    Input(password, { password = it }, R.string.auth_password, help = R.string.auth_password_help, secret = true, onDone = submit)
+    EngineButton(Fn.SUBMIT_PASSWORD, R.string.auth_submit_password, Modifier.fillMaxWidth(), Kind.Primary, enabled = password.isNotEmpty() && ready, onClick = submit)
 }
 
 @Composable

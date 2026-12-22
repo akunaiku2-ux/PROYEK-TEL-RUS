@@ -166,7 +166,7 @@ Setelah API Setup, atau Tambah akun.
 - FloodWait/Cooldown: Tombol terkunci sampai waktu dari engine.
 
 ### Validasi
-Nomor E.164. Kirim ulang hanya setelah batas engine.
+Nomor E.164. Kirim ulang hanya setelah batas engine. Aksi IME `Done` mengirim langkah aktif hanya saat input valid dan engine siap; perilakunya sama dengan tombol utama.
 
 ### Engine Contract
 - API: `start_phone_login`, `submit_login_code`, `resend_login_code`, `submit_2fa_password`, `start_qr_login`, `poll_qr_login`, `cancel_auth`
@@ -182,7 +182,8 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 
 ### Test
 - Unit dan state: Transisi login, hitung mundur OTP, 2FA salah, QR kedaluwarsa (keduanya).
-- UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
+- UI Android: `ScreensTest` memverifikasi aksi IME `Done` mengirim telepon, kode, dan kata sandi melalui alur autentikasi.
+- UI umum: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
 - Failure path: mode tanpa engine digambar dan diperiksa.
 
 ### Acceptance Criteria

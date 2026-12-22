@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -200,6 +201,30 @@ class FlowTest {
         click(text(R.string.auth_submit_password))
         rule.onNodeWithText(text(R.string.auth_done)).assertIsDisplayed()
         Unit
+    }
+
+    @Test
+    fun `auth IME done submits phone code and password steps`() {
+        val gateway = FakeGateway(run = {
+            when (it) {
+                is Command.StartPhone -> Reply.CodeSent("+62 *** 0001", 60)
+                is Command.SubmitCode -> Reply.PasswordNeeded
+                is Command.SubmitPassword -> Reply.SignedIn
+                else -> Reply.Done
+            }
+        })
+        val session = open(Route.SIGN_IN, gateway)
+
+        rule.onNodeWithText(session.text(R.string.auth_phone)).performClick().performTextInput("+628120000001").performImeAction()
+        rule.onNodeWithText(session.text(R.string.auth_code_sent, "+62 *** 0001")).assertIsDisplayed()
+        rule.onNodeWithText(session.text(R.string.auth_code)).performClick().performTextInput("12345").performImeAction()
+        rule.onNodeWithText(session.text(R.string.auth_password)).performClick().performTextInput("secret").performImeAction()
+        rule.onNodeWithText(session.text(R.string.auth_done)).assertIsDisplayed()
+
+        assertEquals(3, gateway.executed.size)
+        assertEquals("+628120000001", (gateway.executed[0] as Command.StartPhone).phone.value)
+        assertEquals("12345", (gateway.executed[1] as Command.SubmitCode).code.value)
+        assertEquals("secret", (gateway.executed[2] as Command.SubmitPassword).password.value)
     }
 
     @Test
