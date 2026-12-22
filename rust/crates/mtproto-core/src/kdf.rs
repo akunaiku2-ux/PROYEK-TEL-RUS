@@ -30,8 +30,7 @@ impl Direction {
 }
 
 /// Pasangan kunci AES hasil derivasi (di-zeroize saat di-drop).
-#[derive(Debug, Clone, PartialEq, Eq, Zeroize)]
-#[zeroize(drop)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AesKeys {
     /// Kunci AES-256 (32 byte).
     pub aes_key: [u8; crate::AES_KEY_BYTES],
@@ -39,9 +38,15 @@ pub struct AesKeys {
     pub aes_iv: [u8; crate::AES_KEY_BYTES],
 }
 
+impl Drop for AesKeys {
+    fn drop(&mut self) {
+        self.aes_key.zeroize();
+        self.aes_iv.zeroize();
+    }
+}
+
 /// Hasil derivasi lengkap: `msg_key` + kunci AES (di-zeroize saat di-drop).
-#[derive(Debug, Clone, PartialEq, Eq, Zeroize)]
-#[zeroize(drop)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MessageKeys {
     /// `msg_key` 128 bit.
     pub msg_key: [u8; MSG_KEY_BYTES],
@@ -49,6 +54,14 @@ pub struct MessageKeys {
     pub aes_key: [u8; crate::AES_KEY_BYTES],
     /// IV AES-256-IGE (32 byte).
     pub aes_iv: [u8; crate::AES_KEY_BYTES],
+}
+
+impl Drop for MessageKeys {
+    fn drop(&mut self) {
+        self.msg_key.zeroize();
+        self.aes_key.zeroize();
+        self.aes_iv.zeroize();
+    }
 }
 
 /// `auth_key_id` = `substr(SHA1(auth_key), 8, 64)` sebagai int64 little-endian.

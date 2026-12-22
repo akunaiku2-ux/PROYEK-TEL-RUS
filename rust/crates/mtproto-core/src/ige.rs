@@ -35,7 +35,9 @@ fn xor16(a: &[u8; AES_BLOCK_BYTES], b: &[u8; AES_BLOCK_BYTES]) -> [u8; AES_BLOCK
 /// `data` harus kelipatan 16 byte; key 32 byte; iv 32 byte.
 pub fn encrypt(key: &[u8], iv: &[u8], data: &mut [u8]) -> Result<(), CoreError> {
     check_args(key, iv, data)?;
-    let cipher = Aes256::new(Array::from_slice(key));
+    let mut key_bytes = [0u8; AES_KEY_BYTES];
+    key_bytes.copy_from_slice(key);
+    let cipher = Aes256::new(&Array::from(key_bytes));
     let mut prev_c = [0u8; AES_BLOCK_BYTES];
     let mut prev_p = [0u8; AES_BLOCK_BYTES];
     prev_c.copy_from_slice(&iv[0..AES_BLOCK_BYTES]);
@@ -60,7 +62,9 @@ pub fn encrypt(key: &[u8], iv: &[u8], data: &mut [u8]) -> Result<(), CoreError> 
 /// dengan `P_0 = iv2`, `C_0 = iv1` (kebalikan dari [`encrypt`]).
 pub fn decrypt(key: &[u8], iv: &[u8], data: &mut [u8]) -> Result<(), CoreError> {
     check_args(key, iv, data)?;
-    let cipher = Aes256::new(Array::from_slice(key));
+    let mut key_bytes = [0u8; AES_KEY_BYTES];
+    key_bytes.copy_from_slice(key);
+    let cipher = Aes256::new(&Array::from(key_bytes));
     let mut prev_c = [0u8; AES_BLOCK_BYTES];
     let mut prev_p = [0u8; AES_BLOCK_BYTES];
     prev_c.copy_from_slice(&iv[0..AES_BLOCK_BYTES]);

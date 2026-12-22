@@ -8,13 +8,13 @@ description = "MTProto 2.0 100% sans-IO: framing, obfuscation, handshake DH, RSA
 
 [dependencies]
 aes = "=0.9.4"
-flate2 = "=1.1.11"
-num-bigint = "=0.5.1"
 num-traits = "=0.2.19"
-serde = { version = "=1.0.230", features = ["derive"] }
-serde_json = "=1.0.157"
 sha1 = "=0.11.0"
 sha2 = "=0.11.3"
 subtle = "=2.6.1"
 thiserror = "=2.0.21"
 zeroize = "=1.9.2"
+
+[dev-dependencies]
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
