@@ -15,10 +15,14 @@
 #![forbid(unsafe_code)]
 
 pub mod binary;
+pub mod dh;
+pub mod handshake;
 pub mod ige;
 pub mod kdf;
 pub mod msg_id;
+pub mod pq;
 pub mod record;
+pub mod rsa;
 
 use thiserror::Error;
 
@@ -134,6 +138,24 @@ pub enum CoreError {
         /// Indeks hash yang gagal (1, 2, atau 3).
         index: u8,
     },
+    /// Constructor TL tak terduga pada pesan handshake.
+    #[error("unexpected constructor {0:#010x}")]
+    UnexpectedConstructor(u32),
+    /// Metode handshake dipanggil sebelum prasyaratnya terpenuhi.
+    #[error("handshake phase: {0}")]
+    HandshakePhase(&'static str),
+    /// SHA-1 `answer` pada `server_DH_params_ok` tidak cocok.
+    #[error("handshake: answer SHA-1 mismatch")]
+    AnswerHashMismatch,
+    /// Server meminta pengulangan DH (`dh_gen_retry`).
+    #[error("handshake: server meminta DH retry")]
+    DhGenRetry,
+    /// DH gagal di sisi server (`dh_gen_fail`).
+    #[error("handshake: DH generation gagal")]
+    DhGenFail,
+    /// Langkah RSA_PAD gagal (hash, ukuran, atau entropi habis).
+    #[error("RSA_PAD: {0}")]
+    RsaPad(&'static str),
     /// Protokol SRP gagal pada langkah tertentu.
     #[error("SRP: {0}")]
     Srp(&'static str),

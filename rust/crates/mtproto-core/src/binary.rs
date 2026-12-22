@@ -140,6 +140,11 @@ impl ByteWriter {
         self.buf.extend_from_slice(&value.to_le_bytes());
     }
 
+    /// Tulis `i32` little-endian.
+    pub fn write_i32(&mut self, value: i32) {
+        self.write_u32(value as u32);
+    }
+
     /// Tulis `i64` little-endian.
     pub fn write_i64(&mut self, value: i64) {
         self.write_u64(value as u64);
