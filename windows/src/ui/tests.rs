@@ -250,13 +250,16 @@ fn engine_log_is_shown_apart_from_the_app_log() {
 
 #[test]
 fn offline_is_announced_and_files_stay_visible() {
-    let mut b = bench([760.0, 480.0], false, |_| {});
-    assert!(!b.sees("You are offline"));
-    b.app().store.apply(Msg::Network(false), 0);
-    b.settle();
-    assert!(b.sees("You are offline"));
-    assert!(b.sees("sample-photo.jpg"));
-    b.save("offline-Files");
+    // The smallest window also carries the preview banner, so only the top of the list fits.
+    for (size, visible) in [([760.0, 480.0], "Sample folder"), (WIDE, "sample-photo.jpg")] {
+        let mut b = bench(size, false, |_| {});
+        assert!(!b.sees("You are offline"));
+        b.app().store.apply(Msg::Network(false), 0);
+        b.settle();
+        assert!(b.sees("You are offline"));
+        assert!(b.sees(visible), "{visible} at {size:?}");
+        b.save(&format!("offline-Files-{}", size[0]));
+    }
 }
 
 #[test]
