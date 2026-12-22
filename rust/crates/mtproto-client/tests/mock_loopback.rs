@@ -144,9 +144,7 @@ fn handshake_loopback_establishes_auth_key() {
         .expect("ajukan rpc");
     drain(&mut engine, &mut stream).expect("kirim paket");
     receive(&mut engine, &mut stream, &mut events).expect("terima respons");
-    let got = events
-        .iter()
-        .any(|e| matches!(e, Event::RpcResult { .. }));
+    let got = events.iter().any(|e| matches!(e, Event::RpcResult { .. }));
     assert!(got, "boolTrue diterima: {events:?}");
     let server_auth_key_id = finish(handle);
     assert_eq!(
