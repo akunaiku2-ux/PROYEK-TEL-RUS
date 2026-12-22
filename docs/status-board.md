@@ -16,12 +16,13 @@
 ## Status CI
 | Workflow | Status | Commit / catatan |
 |---|---|---|
-| CI Rust (fmt, clippy -D warnings, test, cargo audit) | 🟡 berjalan | `9c0714b` |
-| CI FFI Check (`android-arm64-16kb` + `windows-core-check`) | 🟡 berjalan | `9c0714b` |
-| Temp Gen Lock (51022491721) | ✅ sukses | `rust/Cargo.lock` blob `7bb29cf1…`; `cargo deny check` **LULUS** |
-| Temp Fmt Diff (51023795834) | ✅ sukses | diff fmt diterapkan ke branch |
+| CI Rust (fmt, clippy -D warnings, test, cargo audit) | ✅ **hijau** | `aa28aaf` (51030810107) |
+| CI FFI Check — `android-arm64-16kb` (16 KB + bindgen .kt) | ✅ **hijau** | `aa28aaf` (51030810259) |
+| CI FFI Check — `windows-core-check` (x86_64-pc-windows-msvc) | ✅ **hijau** | `aa28aaf` |
+| Temp Gen Lock (51022491721) | ✅ sukses | `rust/Cargo.lock` blob `7bb29cf1…`; `cargo deny check` **LULUS** — workflow sudah dihapus |
+| Temp Fmt Diff (51023795834) | ✅ sukses | diff fmt diterapkan — workflow sudah dihapus |
 
-> Catatan proses: log mentah GitHub Actions tidak dapat diunduh dari sandbox AGENT-CORE; setiap workflow kini mempublikasikan `*-failure-log` sebagai check-run bila gagal.
+> Catatan proses: log mentah GitHub Actions tidak dapat diunduh dari sandbox AGENT-CORE; setiap workflow mempublikasikan `*-failure-log` sebagai check-run bila gagal. Workflow temporer (probe, gen-lock, fmt-diff) dihapus sebelum merge M0.
 
 ## Crate
 - **Tersedia (scaffold M0 — 13):** `tl-codegen`, `mtproto-core`, `mtproto-client`, `drive-crypto`, `drive-db`, `drive-botpool`, `drive-sync`, `drive-transfer`, `drive-stream`, `drive-downloader`, `drive-preview`, `drive-core`, `drive-ffi`
@@ -41,5 +42,5 @@
 
 ## PR & release/tag relevan
 - PR #1 — Step 0 (merged, `0ef2299`)
-- PR M0 `[AGENT-CORE]` — (ditautkan setelah dibuka)
-- Tag: `core-contract-v0.1.0` — pending
+- PR M0 `[AGENT-CORE]` — dibuka dari branch sesi `arena/72999a7f-proyek-tel-rus` (nomor ditautkan di issue #3)
+- Tag: `core-contract-v0.1.0` — dibuat setelah PR M0 merge pada commit CI-green
