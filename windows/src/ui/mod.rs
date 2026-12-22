@@ -23,7 +23,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use eframe::egui::{self, Key, ViewportCommand};
 
-use crate::engine::{Engine, Gateway, Msg, live};
+use crate::engine::{Engine, Gateway, Msg};
 use crate::model::{BackupRule, Command, Query, func};
 use crate::platform::{external_player, single_instance, system, tray, watcher};
 use crate::portable::DataPaths;
@@ -652,6 +652,8 @@ fn gateway(_paths: &DataPaths) -> Result<Arc<dyn Gateway>, String> {
 
 #[cfg(not(all(feature = "preview", debug_assertions)))]
 fn gateway(paths: &DataPaths) -> Result<Arc<dyn Gateway>, String> {
+    use crate::engine::live;
+
     let gateway = live::LiveGateway::open(live::config(paths, system::device_name())).map_err(|e| format!("engine: {:?}", e.code))?;
     Ok(Arc::new(gateway))
 }

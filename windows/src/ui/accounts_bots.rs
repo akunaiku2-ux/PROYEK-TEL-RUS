@@ -151,7 +151,7 @@ impl App {
                     }
                     // The pace dialog shows it too, so it goes first when space is short.
                     if roomy {
-                    ui.label(RichText::new(self.tf("bots_interval", &[&bot.interval_ms.to_string()])).size(13.0).color(p.text_muted));
+                        ui.label(RichText::new(self.tf("bots_interval", &[&bot.interval_ms.to_string()])).size(13.0).color(p.text_muted));
                     }
                 });
             });
