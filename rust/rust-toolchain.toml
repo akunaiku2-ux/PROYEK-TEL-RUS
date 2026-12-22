@@ -1,0 +1,4 @@
+# Pin toolchain — lihat ADR 0001. Jangan diubah tanpa ADR baru.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

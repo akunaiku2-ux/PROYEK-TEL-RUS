@@ -1,0 +1,15 @@
+[package]
+name = "drive-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Facade API publik tunggal (dipakai drive-ffi DAN windows/ secara langsung)."
+
+[dependencies]
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["sync"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.0", features = ["rt", "macros"] }

@@ -1,0 +1,231 @@
+//! Lifecycle engine: `initialize`, `shutdown`, `subscribe_events`, `self_check`.
+//! Sumber kebenaran: `docs/contracts/core-api-spec.md` §0 dan §13.
+
+use std::path::Path;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use std::sync::{Arc, Mutex};
+
+use tokio::sync::broadcast;
+
+use crate::config::DriveConfig;
+
+use crate::error::DriveError;
+
+use crate::events::EngineEvent;
+
+/// Kapasitas kanal event (kontrak §0).
+const EVENT_CHANNEL_CAPACITY: usize = 256;
+
+/// Komponen yang diperiksa `self_check` (kontrak §13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ComponentStatus {
+    pub name: String,
+    /// `ok` | `error` | `not_wired` (status jujur, lihat §26.3 Master Prompt).
+    pub status: String,
+    pub detail: String,
+}
+
+/// Hasil smoke test `self_check` (kontrak §13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SelfCheckReport {
+    pub ok: bool,
+    pub engine_version: String,
+    pub schema_version: u32,
+    pub data_dir_writable: bool,
+    pub cache_dir_writable: bool,
+    pub db_open: bool,
+    pub components: Vec<ComponentStatus>,
+}
+
+/// Engine — di-share sebagai `Arc`; semua method mengambil `&self` (kontrak §0).
+#[derive(Debug)]
+pub struct DriveEngine {
+    config: DriveConfig,
+    shutdown: AtomicBool,
+    /// `None` setelah `shutdown()` (kanal ditutup dengan drop sender).
+    events: Mutex<Option<broadcast::Sender<EngineEvent>>>,
+}
+
+impl DriveEngine {
+    /// Membangun engine: validasi konfigurasi, buat direktori, siapkan bus event.
+    pub async fn initialize(config: DriveConfig) -> Result<Arc<DriveEngine>, DriveError> {
+        config.validate()?;
+        create_dir(&config.data_dir, "create data_dir")?;
+        create_dir(&config.cache_dir, "create cache_dir")?;
+        let (events, _rx) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
+        Ok(Arc::new(DriveEngine {
+            config,
+            shutdown: AtomicBool::new(false),
+            events: Mutex::new(Some(events)),
+        }))
+    }
+
+    /// Berlangganan bus event (kontrak §13): tidak pernah error; setelah `shutdown`
+    /// mengembalikan receiver yang sudah tertutup.
+    pub fn subscribe_events(&self) -> broadcast::Receiver<EngineEvent> {
+        let guard = self.events.lock().unwrap_or_else(|p| p.into_inner());
+        match guard.as_ref() {
+            Some(sender) => sender.subscribe(),
+            None => {
+                let (tx, rx) = broadcast::channel(1);
+                drop(tx);
+                rx
+            }
+        }
+    }
+
+    /// Mematikan engine: idempotent; memancarkan `EngineShutdown` lalu menutup kanal.
+    pub async fn shutdown(&self) {
+        if self.shutdown.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let sender = self.events.lock().unwrap_or_else(|p| p.into_inner()).take();
+        if let Some(tx) = sender {
+            let _ = tx.send(EngineEvent::EngineShutdown);
+        }
+    }
+
+    /// Smoke test offline (kontrak §13) — tanpa sentuhan jaringan.
+    pub async fn self_check(&self) -> Result<SelfCheckReport, DriveError> {
+        self.ensure_running()?;
+        let data_dir_writable = dir_writable(&self.config.data_dir);
+        let cache_dir_writable = dir_writable(&self.config.cache_dir);
+        let components = vec![
+            ComponentStatus {
+                name: "data_dir".to_string(),
+                status: status_str(data_dir_writable),
+                detail: self.config.data_dir.display().to_string(),
+            },
+            ComponentStatus {
+                name: "cache_dir".to_string(),
+                status: status_str(cache_dir_writable),
+                detail: self.config.cache_dir.display().to_string(),
+            },
+            ComponentStatus {
+                name: "database".to_string(),
+                status: "not_wired".to_string(),
+                detail: "SQLCipher diwiring pada milestone M2".to_string(),
+            },
+            ComponentStatus {
+                name: "mtproto".to_string(),
+                status: "not_wired".to_string(),
+                detail: "mtproto-client diwiring pada milestone M1".to_string(),
+            },
+        ];
+        let ok = data_dir_writable && cache_dir_writable;
+        Ok(SelfCheckReport {
+            ok,
+            engine_version: env!("CARGO_PKG_VERSION").to_string(),
+            schema_version: 0,
+            data_dir_writable,
+            cache_dir_writable,
+            db_open: false,
+            components,
+        })
+    }
+
+    fn ensure_running(&self) -> Result<(), DriveError> {
+        if self.shutdown.load(Ordering::SeqCst) {
+            return Err(DriveError::Shutdown);
+        }
+        Ok(())
+    }
+}
+
+fn create_dir(dir: &Path, operation: &str) -> Result<(), DriveError> {
+    std::fs::create_dir_all(dir).map_err(|e| DriveError::Io {
+        operation: operation.to_string(),
+        message: e.to_string(),
+    })
+}
+
+fn dir_writable(dir: &Path) -> bool {
+    let probe = dir.join(".selfcheck-probe");
+    match std::fs::File::create(&probe) {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+fn status_str(ok: bool) -> String {
+    if ok {
+        "ok".to_string()
+    } else {
+        "error".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use crate::config::MasterKeyProvider;
+
+    use tokio::sync::broadcast::error::TryRecvError;
+
+    fn test_config(root: &Path) -> DriveConfig {
+        DriveConfig {
+            data_dir: root.join("data"),
+            cache_dir: root.join("cache"),
+            device_name: "CI Runner".to_string(),
+            app_version: "0.1.0".to_string(),
+            is_portable: true,
+            master_key_provider: MasterKeyProvider::Internal,
+        }
+    }
+
+    #[tokio::test]
+    async fn initialize_creates_directories() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let engine = DriveEngine::initialize(test_config(tmp.path()))
+            .await
+            .expect("initialize");
+        assert!(tmp.path().join("data").is_dir());
+        assert!(tmp.path().join("cache").is_dir());
+        let report = engine.self_check().await.expect("self_check");
+        assert!(report.data_dir_writable);
+        assert!(report.cache_dir_writable);
+        assert_eq!(report.engine_version, env!("CARGO_PKG_VERSION"));
+        engine.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn initialize_rejects_invalid_config() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let mut cfg = test_config(tmp.path());
+        cfg.device_name = String::new();
+        let err = DriveEngine::initialize(cfg).await.expect_err("must reject");
+        assert!(matches!(err, DriveError::InvalidArgument { .. }));
+    }
+
+    #[tokio::test]
+    async fn shutdown_is_idempotent_and_closes_bus() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let engine = DriveEngine::initialize(test_config(tmp.path()))
+            .await
+            .expect("initialize");
+        let mut rx = engine.subscribe_events();
+        engine.shutdown().await;
+        engine.shutdown().await;
+        match rx.try_recv() {
+            Ok(EngineEvent::EngineShutdown) => {}
+            other => panic!("expected EngineShutdown, got {other:?}"),
+        }
+        assert_eq!(
+            rx.try_recv().expect_err("channel must close"),
+            TryRecvError::Closed
+        );
+        let err = engine.self_check().await.expect_err("after shutdown");
+        assert_eq!(err, DriveError::Shutdown);
+        let mut closed = engine.subscribe_events();
+        assert_eq!(
+            closed.try_recv().expect_err("closed receiver"),
+            TryRecvError::Closed
+        );
+    }
+}

@@ -1,0 +1,7 @@
+[package]
+name = "drive-crypto"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+publish = false
+description = "Kripto file: TDE1 streaming AEAD, TDKB PBKDF2-600k, hashing, zeroize."

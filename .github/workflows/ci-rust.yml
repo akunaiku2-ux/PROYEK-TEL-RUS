@@ -1,0 +1,94 @@
+# CI utama workspace Rust (Master Prompt §18.1) — milik AGENT-CORE.
+# Gate merge: workflow ini harus hijau pada commit terbaru sebelum PR digabung.
+# Catatan: SEMUA langkah cargo berjalan dari `rust/` agar rustup membaca
+# rust/rust-toolchain.toml (pin 1.100.1 + rustfmt + clippy).
+name: CI Rust
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: ci-rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pinned toolchain from rust/rust-toolchain.toml
+        working-directory: rust
+        run: |
+          cargo --version
+          rustup component list --installed
+
+      - name: Cache cargo (Swatinem/rust-cache)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: rustfmt --check
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo fmt --all -- --check 2>&1 | tee /tmp/ci-fmt.log
+
+      - name: clippy -D warnings
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee /tmp/ci-clippy.log
+
+      - name: cargo test (workspace)
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo test --workspace 2>&1 | tee /tmp/ci-test.log
+
+      # Cargo.lock sudah dikomit (dihasilkan workflow gen-lock, dijalankan ulang
+      # oleh clippy/test bila perlu) — audit membacanya langsung.
+      - name: cargo audit (rustsec)
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo install cargo-audit --version 0.23.0
+          cargo audit --file Cargo.lock 2>&1 | tee /tmp/ci-audit.log
+
+      # Log kegagalan dipublikasikan sebagai check-run (log mentah Actions
+      # tidak dapat diunduh dari sandbox AGENT-CORE).
+      - name: Publish failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os, subprocess
+          parts = []
+          for f in sorted(glob.glob("/tmp/ci-*.log")):
+              data = open(f, encoding="utf-8", errors="replace").read()
+              parts.append(f"### `{os.path.basename(f)}`\n```\n{data[-28000:]}\n```")
+          if not parts:
+              parts = ["(tidak ada log langkah yang tertangkap — lihat langkah pertama yang gagal)"]
+          summary = "## CI Rust — failure log\n" + "\n".join(parts)
+          body = {
+              "name": "ci-rust-failure-log",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "failure",
+              "output": {"title": "CI Rust failure log", "summary": summary[:64000]},
+          }
+          p = subprocess.run(
+              ["gh", "api", "--method", "POST",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+              input=json.dumps(body).encode(), capture_output=True)
+          print(p.stderr.decode()[:400])
+          PY

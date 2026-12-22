@@ -1,0 +1,19 @@
+# Workspace root virtual — ATURAN: tanpa [workspace.dependencies] (CORE-HC-06 / ADR 0005).
+# Setiap crate mendeklarasikan versi dependensinya secara EKSPLISIT.
+[workspace]
+resolver = "3"
+members = [
+    "crates/tl-codegen",
+    "crates/mtproto-core",
+    "crates/mtproto-client",
+    "crates/drive-crypto",
+    "crates/drive-db",
+    "crates/drive-botpool",
+    "crates/drive-transfer",
+    "crates/drive-sync",
+    "crates/drive-stream",
+    "crates/drive-downloader",
+    "crates/drive-preview",
+    "crates/drive-core",
+    "crates/drive-ffi",
+]
