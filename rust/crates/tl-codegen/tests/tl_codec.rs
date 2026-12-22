@@ -46,7 +46,10 @@ fn bytes_length_prefix_rules() {
     // Prefix 255 tidak valid (TL hanya 0..=253 dan 254).
     let mut r = Reader::new(&[255, 0, 0, 0]).unwrap();
     let err = r.read_bytes().expect_err("255 harus ditolak");
-    assert!(matches!(err, CodecError::InvalidLengthPrefix { value: 255 }));
+    assert!(matches!(
+        err,
+        CodecError::InvalidLengthPrefix { value: 255 }
+    ));
 }
 
 #[test]
@@ -125,9 +128,7 @@ fn vector_items_roundtrip() {
     }
     let raw = w.into_vec();
     let mut r = Reader::new(&raw).unwrap();
-    let items = r
-        .read_vector(|reader| reader.read_u32())
-        .unwrap();
+    let items = r.read_vector(|reader| reader.read_u32()).unwrap();
     assert_eq!(items, vec![10, 20, 30]);
     r.finish().unwrap();
 }
@@ -172,12 +173,7 @@ fn trailing_bytes_policy() {
     let mut r = Reader::new(&[1, 0, 0, 0, 9]).unwrap();
     assert_eq!(r.read_u32().unwrap(), 1);
     let err = r.finish().expect_err("harus ditolak");
-    assert!(matches!(
-        err,
-        CodecError::TrailingBytes {
-            trailing: 1
-        }
-    ));
+    assert!(matches!(err, CodecError::TrailingBytes { trailing: 1 }));
 
     let mut r = Reader::new(&[1, 0, 0, 0]).unwrap();
     r.read_u32().unwrap();

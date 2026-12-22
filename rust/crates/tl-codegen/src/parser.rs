@@ -165,9 +165,8 @@ impl Parser {
         match self.peek().kind.clone() {
             TokenKind::HexId(hex) => {
                 self.bump();
-                let value = u32::from_str_radix(&hex, 16).map_err(|_| {
-                    self.err(&start, "id constructor bukan heksadesimal u32 valid")
-                })?;
+                let value = u32::from_str_radix(&hex, 16)
+                    .map_err(|_| self.err(&start, "id constructor bukan heksadesimal u32 valid"))?;
                 id = Some(value);
             }
             TokenKind::Symbol('?') => {

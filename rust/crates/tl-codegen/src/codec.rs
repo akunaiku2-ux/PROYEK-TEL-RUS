@@ -259,7 +259,11 @@ impl Writer {
     }
 
     fn guard(&self, extra: usize) -> Result<(), CodecError> {
-        let next = self.buf.len().checked_add(extra).ok_or(CodecError::Overflow)?;
+        let next = self
+            .buf
+            .len()
+            .checked_add(extra)
+            .ok_or(CodecError::Overflow)?;
         if next > MAX_TOTAL_BYTES {
             return Err(CodecError::LengthLimit {
                 len: next,

@@ -85,10 +85,12 @@ fn subset_is_bounded_and_skips_unrelated_definitions() {
 fn alias_and_wildcard_roots_resolve() {
     let schema = combined();
     // `p_q_inner_data` dipetakan ke `p_q_inner_data_dc` (ADR 0002).
-    assert!(schema
-        .definitions
-        .iter()
-        .any(|def| def.name == "p_q_inner_data_dc"));
+    assert!(
+        schema
+            .definitions
+            .iter()
+            .any(|def| def.name == "p_q_inner_data_dc")
+    );
     let code = generate(&schema, &["p_q_inner_data"]);
     assert!(
         code.contains("pub struct PQInnerDataDc {"),

@@ -23,10 +23,7 @@ pub fn normalize(line: &str) -> String {
     }
     if let Some(pos) = s.find('#') {
         let rest = &s[pos + 1..];
-        let hex_len = rest
-            .bytes()
-            .take_while(|b| b.is_ascii_hexdigit())
-            .count();
+        let hex_len = rest.bytes().take_while(|b| b.is_ascii_hexdigit()).count();
         if hex_len > 0 {
             s.replace_range(pos..pos + 1 + hex_len, "");
         }

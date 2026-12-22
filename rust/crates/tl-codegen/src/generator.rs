@@ -114,19 +114,20 @@ pub fn subset<'a>(schema: &'a Schema, roots: &[&str]) -> Vec<&'a Definition> {
         queue.push(resolve_alias(root).to_string());
     }
     while let Some(name) = queue.pop() {
-        if type_reached.iter().any(|seen| seen == &name) {
+        if type_reached.contains(&name) {
             continue;
         }
         type_reached.push(name.clone());
         for (index, def) in schema.definitions.iter().enumerate() {
             let matches_name = def.name == name
-                || (name.ends_with('*')
-                    && def.name.starts_with(&name[..name.len() - 1]));
+                || (name.ends_with('*') && def.name.starts_with(&name[..name.len() - 1]));
             if matches_name {
                 def_reached[index] = true;
                 collect_types(&def.params, &mut queue);
                 collect_type(&def.result, &mut queue);
-            } else if type_matches(&def.result, &name) {
+            } else if def.kind == DefKind::Constructor && type_matches(&def.result, &name) {
+                // Function hanya tereksekusi lewat nama akar (tree-shaking);
+                // constructor tereksekusi juga lewat tipe hasilnya.
                 def_reached[index] = true;
                 collect_types(&def.params, &mut queue);
             }
@@ -148,7 +149,8 @@ pub fn generate(schema: &Schema, roots: &[&str]) -> String {
     out.push_str("// @generated oleh tl-codegen — JANGAN EDIT.\n");
     out.push_str(&format!(
         "// Reproduksi: skema {} + TL_LAYER = {}.\n",
-        schema.file, crate::TL_LAYER
+        schema.file,
+        crate::TL_LAYER
     ));
     let mut emitted: std::collections::HashSet<String> = std::collections::HashSet::new();
     for def in &chosen {

@@ -24,10 +24,7 @@ impl fmt::Display for SemanticError {
         write!(
             f,
             "{}:{}:{}: {}",
-            self.file,
-            self.line,
-            self.column,
-            self.reason
+            self.file, self.line, self.column, self.reason
         )
     }
 }
@@ -46,7 +43,11 @@ pub fn validate(schema: &Schema) -> Result<(), SemanticError> {
             match ids.get(&id) {
                 Some((kind, name)) if *kind == def.kind && *name == def.name => {}
                 Some(_) => {
-                    return Err(error(schema, def.span, format!("id konstruktor #{id:08x} ganda")));
+                    return Err(error(
+                        schema,
+                        def.span,
+                        format!("id konstruktor #{id:08x} ganda"),
+                    ));
                 }
                 None => {
                     ids.insert(id, (def.kind, def.name.as_str()));
@@ -72,7 +73,13 @@ pub fn validate(schema: &Schema) -> Result<(), SemanticError> {
                     format!("parameter `{}` ganda", param.name),
                 ));
             }
-            validate_type(schema, def.span, &param.ty, &box_names, &def.params[..index])?;
+            validate_type(
+                schema,
+                def.span,
+                &param.ty,
+                &box_names,
+                &def.params[..index],
+            )?;
         }
         validate_type(schema, def.span, &def.result, &box_names, &def.params)?;
     }
@@ -99,9 +106,9 @@ fn validate_type(
                     format!("indeks flag {flags}.{index} di luar 0..32"),
                 ));
             }
-            let found = preceding.iter().any(|param| {
-                param.name == *flags && matches!(param.ty, TypeExpr::Flag)
-            });
+            let found = preceding
+                .iter()
+                .any(|param| param.name == *flags && matches!(param.ty, TypeExpr::Flag));
             if !found {
                 return Err(error(
                     schema,

@@ -44,7 +44,9 @@ fn mtproto_tier_computes_absent_ids() {
         .collect();
     assert_eq!(
         absent,
-        ["int", "long", "double", "string", "int128", "int256", "message"]
+        [
+            "int", "long", "double", "string", "vector", "int128", "int256", "message"
+        ]
     );
     let message = schema
         .definitions
@@ -171,8 +173,7 @@ fn malformed_inputs_are_rejected() {
     assert!(parse("x.tl", "ping#zzzz ping_id:long = Pong;").is_err());
 
     // Id tidak cocok dengan CRC sumber.
-    let err = parse("x.tl", "ping#00000000 ping_id:long = Pong;")
-        .expect_err("harus ditolak");
+    let err = parse("x.tl", "ping#00000000 ping_id:long = Pong;").expect_err("harus ditolak");
     assert!(err.reason.contains("CRC32"), "{err}");
 
     // Nama ganda dalam satu berkas.
