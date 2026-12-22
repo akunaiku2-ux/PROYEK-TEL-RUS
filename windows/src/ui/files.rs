@@ -262,7 +262,8 @@ impl App {
             self.pick(ui.ctx(), Pick::DownloadTo);
         }
         ui.separator();
-        if item(self, ui, icons::PENCIL, "file_rename", Some(func::RENAME_FILE), single) {
+        let rename_function = if entry.is_folder() { func::RENAME_FOLDER } else { func::RENAME_FILE };
+        if item(self, ui, icons::PENCIL, "file_rename", Some(rename_function), single) {
             self.dialog = Some(Dialog::Rename { id: entry.id.clone(), folder: entry.is_folder(), name: entry.name.clone() });
         }
         if item(self, ui, icons::MOVE, "file_move", Some(func::MOVE_FILE), true) {

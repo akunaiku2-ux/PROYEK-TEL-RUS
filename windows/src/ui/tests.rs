@@ -242,6 +242,15 @@ fn download_limit_is_marked_after_the_engine_accepted_it() {
 }
 
 #[test]
+fn adding_an_account_is_inert_when_phone_auth_is_not_wired() {
+    let mut b = bench(WIDE, true, |app| app.go(Screen::Accounts));
+    assert!(b.sees("Add account"));
+    b.harness.get_by_label("Add account").click();
+    b.settle();
+    assert_eq!(b.app().screen, Screen::Accounts);
+}
+
+#[test]
 fn engine_log_is_shown_apart_from_the_app_log() {
     let mut b = bench(WIDE, false, |app| app.go(Screen::Diagnostics));
     assert!(b.app().store.engine_log.data.as_ref().is_some_and(|lines| lines.len() == 2));

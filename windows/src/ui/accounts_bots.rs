@@ -15,8 +15,14 @@ impl App {
     pub(super) fn accounts(&mut self, ui: &mut Ui) {
         let p = self.palette;
         let slot = std::mem::take(&mut self.store.accounts);
+        let can_add = self.engine.provides(func::START_PHONE);
         header(ui, &p, self.t("accounts_title"), |ui| {
-            if button(ui, &p, Kind::Primary, Some(icons::PLUS), self.t("accounts_add"), true).clicked() {
+            let response = button(ui, &p, Kind::Primary, Some(icons::PLUS), self.t("accounts_add"), can_add);
+            let clicked = response.clicked();
+            if !can_add {
+                response.on_disabled_hover_text(self.t("engine_missing_short"));
+            }
+            if clicked {
                 self.go(Screen::SignIn);
             }
         });

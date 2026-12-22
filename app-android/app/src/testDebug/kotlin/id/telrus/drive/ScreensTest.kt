@@ -178,6 +178,15 @@ class FlowTest {
     private fun click(text: String) = rule.onAllNodesWithText(text).onFirst().performClick()
 
     @Test
+    fun `adding an account is unavailable when phone auth is not wired`() {
+        val app = RuntimeEnvironment.getApplication()
+        open(Route.ACCOUNTS, UniFFIEngineGateway(app.filesDir, app.cacheDir) {})
+        rule.onNodeWithContentDescription(text(R.string.accounts_add)).assertIsNotEnabled()
+        val add = rule.onNodeWithContentDescription(text(R.string.accounts_add)).fetchSemanticsNode()
+        assertEquals(text(R.string.engine_missing_short), add.config[SemanticsProperties.StateDescription])
+    }
+
+    @Test
     fun `phone sign in shows each step`() = with(open(Route.SIGN_IN)) {
         rule.onNodeWithText(text(R.string.auth_send_code)).assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("+628120000001")
