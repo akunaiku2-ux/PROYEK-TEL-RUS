@@ -119,14 +119,15 @@ fn validate_type(
             validate_type(schema, span, inner, box_names, preceding)
         }
         TypeExpr::Pure(inner) => {
-            if let TypeExpr::Named { name, args, .. } = inner.as_ref() {
-                if args.is_empty() && !box_names.contains(name.as_str()) {
-                    return Err(error(
-                        schema,
-                        span,
-                        format!("`!{name}` bukan parameter tipe generik yang dideklarasikan"),
-                    ));
-                }
+            if let TypeExpr::Named { name, args, .. } = inner.as_ref()
+                && args.is_empty()
+                && !box_names.contains(name.as_str())
+            {
+                return Err(error(
+                    schema,
+                    span,
+                    format!("`!{name}` bukan parameter tipe generik yang dideklarasikan"),
+                ));
             }
             validate_type(schema, span, inner, box_names, preceding)
         }

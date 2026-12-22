@@ -138,12 +138,10 @@ fn lowercase_after_percent(s: &str) -> String {
     let mut chars = s.chars().peekable();
     while let Some(ch) = chars.next() {
         if ch == '%' {
-            if let Some(&next) = chars.peek() {
-                if next.is_ascii_alphabetic() {
-                    out.push(next.to_ascii_lowercase());
-                    chars.next();
-                    continue;
-                }
+            if let Some(&next) = chars.peek() && next.is_ascii_alphabetic() {
+                out.push(next.to_ascii_lowercase());
+                chars.next();
+                continue;
             }
             continue;
         }
