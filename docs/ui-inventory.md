@@ -305,6 +305,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 
 ### Test
 - Unit dan state: Seleksi dan konfirmasi sampah, perutean pindah file/folder ke fungsi kontrak masing-masing, penolakan seleksi campuran, tautan sementara tersalin dari menu Windows, aturan seleksi Explorer, validasi URL pemutar.
+- Alur UI: Android memverifikasi pemilihan folder membuka pemilih tujuan dan mengirim `Command.Move(..., folders = true)`, serta menolak seleksi campuran; Windows memverifikasi seleksi folder mengaktifkan alur pindah folder.
 - UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
 - Failure path: mode tanpa engine digambar dan diperiksa.
 

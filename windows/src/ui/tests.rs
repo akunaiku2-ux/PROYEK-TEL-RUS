@@ -152,6 +152,22 @@ fn search_without_results_can_be_cleared() {
 }
 
 #[test]
+fn moving_a_selected_folder_uses_the_folder_move_flow() {
+    let mut b = bench(WIDE, false, |_| {});
+    b.app().selection.click("d1", &["d1", "d2", "f1", "f2", "f3", "f4", "f5"], false, false);
+    b.settle();
+
+    b.harness.get_by_label("Move").click();
+    b.settle();
+    assert_eq!(b.app().carrying, Some((vec!["d1".into()], false, true)));
+    assert!(b.sees("Move here"));
+
+    b.harness.get_by_label("Move here").click();
+    b.settle();
+    assert!(b.app().carrying.is_none());
+}
+
+#[test]
 fn moving_to_trash_asks_first() {
     let mut b = bench(WIDE, false, |_| {});
     b.press(Shortcut::SelectAll);
