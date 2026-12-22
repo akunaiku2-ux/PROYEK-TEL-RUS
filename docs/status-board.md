@@ -6,19 +6,19 @@
 - **Brand (usulan — ADR 0001):** TelRus Drive
 - **applicationId (usulan — ADR 0001):** `id.telrus.drive`
 - **Library FFI:** `drive_ffi`
-- **Tanggal pembaruan terakhir:** 2026-12-22
+- **Tanggal pembaruan terakhir:** 2026-12-22 (M0 merged + tag kontrak dibuat)
 
 ## Milestone, tag, toolchain
-- **Status milestone aktif:** M0 (kontrak & scaffold) — siap menuju merge PR M0
-- **Tag kontrak aktif:** `core-contract-v0.1.0` (dibuat dari commit CI-green setelah PR M0 merge)
+- **Status milestone aktif:** M0 SELESAI (merged) — milestone berikutnya: **M1** (tl-codegen, mtproto-core, mtproto-client)
+- **Tag kontrak aktif:** **`core-contract-v0.1.0`** ✅ dibuat pada `af51502` (merge commit CI-green PR #4)
 - **Rust toolchain dipin:** **1.100.1** (`rust/rust-toolchain.toml`, ADR 0001), edition 2024, resolver 3
 
 ## Status CI
 | Workflow | Status | Commit / catatan |
 |---|---|---|
-| CI Rust (fmt, clippy -D warnings, test, cargo audit) | ✅ **hijau** | `aa28aaf` (51030810107) |
-| CI FFI Check — `android-arm64-16kb` (16 KB + bindgen .kt) | ✅ **hijau** | `aa28aaf` (51030810259) |
-| CI FFI Check — `windows-core-check` (x86_64-pc-windows-msvc) | ✅ **hijau** | `aa28aaf` |
+| CI Rust (fmt, clippy -D warnings, test, cargo audit) | ✅ **hijau** | `af51502` di main (run 51037490950) |
+| CI FFI Check — `android-arm64-16kb` (16 KB + bindgen .kt) | ✅ **hijau** | `af51502` di main (run 51037490904) |
+| CI FFI Check — `windows-core-check` (x86_64-pc-windows-msvc) | ✅ **hijau** | `af51502` di main |
 | Temp Gen Lock (51022491721) | ✅ sukses | `rust/Cargo.lock` blob `7bb29cf1…`; `cargo deny check` **LULUS** — workflow sudah dihapus |
 | Temp Fmt Diff (51023795834) | ✅ sukses | diff fmt diterapkan — workflow sudah dihapus |
 
