@@ -1,5 +1,7 @@
 //! Tray icon with Open, Pause all, Resume all and Exit.
 
+use std::sync::Arc;
+
 use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
@@ -37,11 +39,11 @@ impl Tray {
 
         let ids = [(open.id().clone(), Msg::TrayOpen), (pause.id().clone(), Msg::TrayPauseAll), (resume.id().clone(), Msg::TrayResumeAll), (exit.id().clone(), Msg::TrayExit)];
         let on_menu = send.clone();
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
+        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
             if let Some((_, msg)) = ids.iter().find(|(id, _)| *id == event.id) {
                 on_menu(msg.clone());
             }
-        }));
+        })));
         TrayIconEvent::set_event_handler(Some(move |event| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
                 send(Msg::TrayOpen);

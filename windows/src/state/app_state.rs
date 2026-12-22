@@ -49,9 +49,16 @@ impl<T> Slot<T> {
 pub enum AuthStep {
     #[default]
     Phone,
-    Code { phone_masked: String, resend_at: i64 },
+    Code {
+        phone_masked: String,
+        resend_at: i64,
+    },
     Password,
-    Qr { handle: String, url: String, expires_at: i64 },
+    Qr {
+        handle: String,
+        url: String,
+        expires_at: i64,
+    },
     Done,
 }
 
@@ -440,7 +447,9 @@ impl Store {
     fn event(&mut self, event: EngineEvent, now: i64) -> Vec<Effect> {
         use TransferState::{Cancelled, Completed, Failed, Paused, Running};
         match event {
-            EngineEvent::TransferProgress { transfer_id, transferred_bytes, total_bytes, bytes_per_sec } => self.progress(&transfer_id, transferred_bytes, Some(total_bytes), bytes_per_sec),
+            EngineEvent::TransferProgress { transfer_id, transferred_bytes, total_bytes, bytes_per_sec } => {
+                self.progress(&transfer_id, transferred_bytes, Some(total_bytes), bytes_per_sec)
+            }
             EngineEvent::DownloadTaskProgress { task_id, downloaded_bytes, total_bytes, bytes_per_sec } => self.progress(&task_id, downloaded_bytes, total_bytes, bytes_per_sec),
             EngineEvent::TransferPaused { transfer_id } => self.transition(&transfer_id, Paused, None),
             EngineEvent::TransferResumed { transfer_id } => self.transition(&transfer_id, Running, None),

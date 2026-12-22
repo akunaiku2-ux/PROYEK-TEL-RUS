@@ -150,8 +150,12 @@ impl Dialog {
 
     pub fn proxy(proxy: Option<&Proxy>) -> Self {
         let form = match proxy {
-            Some(p) => ProxyForm { id: p.id.clone(), kind: p.kind, host: p.host.clone(), port: p.port.to_string(), user: String::new(), password: Secret::default(), active: p.active },
-            None => ProxyForm { id: String::new(), kind: ProxyKind::Socks5, host: String::new(), port: String::new(), user: String::new(), password: Secret::default(), active: false },
+            Some(p) => {
+                ProxyForm { id: p.id.clone(), kind: p.kind, host: p.host.clone(), port: p.port.to_string(), user: String::new(), password: Secret::default(), active: p.active }
+            }
+            None => {
+                ProxyForm { id: String::new(), kind: ProxyKind::Socks5, host: String::new(), port: String::new(), user: String::new(), password: Secret::default(), active: false }
+            }
         };
         Self::Proxy(form)
     }
@@ -210,7 +214,7 @@ impl App {
         let p = self.palette;
         let screen = ctx.content_rect();
         let frame = Frame::new().fill(p.surface).stroke(Stroke::new(1.0, p.outline)).corner_radius(CornerRadius::same(radius::DIALOG)).inner_margin(Margin::same(20));
-        let shown = Modal::new(Id::new("dialog")).frame(frame).show(ctx, |ui| {
+        let shown = Modal::new(Id::unique("dialog")).frame(frame).show(ctx, |ui| {
             ui.set_width((screen.width() - 80.0).min(480.0));
             egui::ScrollArea::vertical().max_height((screen.height() - 90.0).max(200.0)).show(ui, |ui| self.dialog_body(ui, &mut dialog)).inner
         });
@@ -355,7 +359,8 @@ impl App {
                 let error = self.problem(&validate::bot_token(&token.0));
                 input(self, ui, &mut token.0, Field { label: self.t("bots_token"), help: self.t("bots_token_note"), error, secret: true, ..Field::default() }, &mut entered);
                 let channel = self.primary_channel();
-                let answer = self.footer(ui, Footer { action: "bots_add", kind: Kind::Primary, ready: error.is_none() && channel.is_some(), function: Some(func::ADD_BOT), entered });
+                let answer =
+                    self.footer(ui, Footer { action: "bots_add", kind: Kind::Primary, ready: error.is_none() && channel.is_some(), function: Some(func::ADD_BOT), entered });
                 self.finish(answer, || Command::AddBot { channel: channel.unwrap_or_default(), token: Secret(token.0.trim().to_string()) })
             }
             Dialog::BotRate { bot, interval_ms, burst } => {
@@ -484,7 +489,13 @@ impl App {
         ui.add_enabled(form.rule.enabled, Slider::new(&mut form.rule.interval_hours, 1..=168).show_value(false)).labelled_by(label.id);
         let patterns = validate::exclusions(&form.exclusions);
         let error = self.problem(&patterns);
-        input(self, ui, &mut form.exclusions, Field { label: self.t("backup_exclusions"), help: self.t("backup_exclusion_hint"), error, rows: 3, ..Field::default() }, &mut entered);
+        input(
+            self,
+            ui,
+            &mut form.exclusions,
+            Field { label: self.t("backup_exclusions"), help: self.t("backup_exclusion_hint"), error, rows: 3, ..Field::default() },
+            &mut entered,
+        );
         muted(ui, &p, self.t("backup_watch_note"));
         let ready = patterns.is_ok() && !form.rule.source.is_empty() && !form.rule.target.trim().is_empty();
         let answer = self.footer(ui, Footer { action: "action_save", kind: Kind::Primary, ready, function: Some(func::SAVE_RULE), entered });

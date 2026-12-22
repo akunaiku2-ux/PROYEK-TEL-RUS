@@ -84,6 +84,7 @@ impl App {
     }
 
     fn ask_clear(&mut self, what: &str, command: Command) {
-        self.dialog = Some(Dialog::Confirm(Confirm { title: self.tf("storage_clear_confirm", &[what]), body: "storage_clear_body", action: "storage_clear", danger: false, command }));
+        self.dialog =
+            Some(Dialog::Confirm(Confirm { title: self.tf("storage_clear_confirm", &[what]), body: "storage_clear_body", action: "storage_clear", danger: false, command }));
     }
 }

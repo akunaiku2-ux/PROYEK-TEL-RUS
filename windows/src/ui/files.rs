@@ -89,7 +89,11 @@ impl App {
                 if button(ui, &p, Kind::Quiet, None, self.t("action_cancel"), true).clicked() {
                     self.carrying = None;
                 }
-                let (key, command) = if copy { ("file_copy_here", Command::Copy { ids: ids.clone(), to: to.clone() }) } else { ("file_move_here", Command::Move { ids: ids.clone(), to: to.clone() }) };
+                let (key, command) = if copy {
+                    ("file_copy_here", Command::Copy { ids: ids.clone(), to: to.clone() })
+                } else {
+                    ("file_move_here", Command::Move { ids: ids.clone(), to: to.clone() })
+                };
                 if button(ui, &p, Kind::Primary, None, self.t(key), true).clicked() {
                     self.carrying = None;
                     self.run(command);

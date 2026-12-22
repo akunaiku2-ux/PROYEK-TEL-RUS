@@ -117,13 +117,7 @@ impl Palette {
                 ..Self::blank()
             },
         };
-        Self {
-            primary: rgb(primary),
-            on_primary: rgb(on_primary),
-            primary_soft: rgb(soft),
-            on_primary_soft: rgb(on_soft),
-            ..base
-        }
+        Self { primary: rgb(primary), on_primary: rgb(on_primary), primary_soft: rgb(soft), on_primary_soft: rgb(on_soft), ..base }
     }
 
     const fn blank() -> Self {
@@ -277,7 +271,12 @@ mod tests {
                         assert!(ratio >= 4.5, "{mode:?} {accent:?} {name} on {bg:?}: {ratio:.2}");
                     }
                 }
-                for (name, fg, bg) in [("primary button", p.on_primary, p.primary), ("selected", p.on_primary_soft, p.primary_soft), ("selected muted", p.text, p.primary_soft), ("danger button", p.on_error, p.error)] {
+                for (name, fg, bg) in [
+                    ("primary button", p.on_primary, p.primary),
+                    ("selected", p.on_primary_soft, p.primary_soft),
+                    ("selected muted", p.text, p.primary_soft),
+                    ("danger button", p.on_error, p.error),
+                ] {
                     let ratio = contrast(fg, bg);
                     assert!(ratio >= 4.5, "{mode:?} {accent:?} {name}: {ratio:.2}");
                 }

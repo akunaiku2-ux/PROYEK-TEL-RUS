@@ -10,7 +10,16 @@ use crate::theme::icons;
 use crate::theme::palette::{icon_font, radius, semibold, space};
 
 const GROUPS: [(&str, &[(Screen, char)]); 3] = [
-    ("nav_group_drive", &[(Screen::Files, icons::FOLDER), (Screen::Transfers, icons::ARROW_UP_DOWN), (Screen::Backup, icons::HISTORY), (Screen::Offline, icons::HARD_DRIVE_DOWNLOAD), (Screen::Trash, icons::TRASH_2)]),
+    (
+        "nav_group_drive",
+        &[
+            (Screen::Files, icons::FOLDER),
+            (Screen::Transfers, icons::ARROW_UP_DOWN),
+            (Screen::Backup, icons::HISTORY),
+            (Screen::Offline, icons::HARD_DRIVE_DOWNLOAD),
+            (Screen::Trash, icons::TRASH_2),
+        ],
+    ),
     (
         "nav_group_manage",
         &[
@@ -31,7 +40,12 @@ impl App {
         egui::Panel::bottom("status").exact_size(28.0).frame(Frame::new().fill(p.sidebar).inner_margin(Margin::symmetric(14, 4))).show(ui, |ui| self.status_bar(ui));
         egui::Panel::left("nav").exact_size(208.0).resizable(false).frame(Frame::new().fill(p.sidebar).inner_margin(Margin::symmetric(8, 12))).show(ui, |ui| self.sidebar(ui));
         if self.details && self.screen == Screen::Files {
-            egui::Panel::right("details").default_size(270.0).size_range(230.0..=400.0).resizable(true).frame(Frame::new().fill(p.surface).inner_margin(Margin::same(16))).show(ui, |ui| self.details_panel(ui));
+            egui::Panel::right("details")
+                .default_size(270.0)
+                .size_range(230.0..=400.0)
+                .resizable(true)
+                .frame(Frame::new().fill(p.surface).inner_margin(Margin::same(16)))
+                .show(ui, |ui| self.details_panel(ui));
         }
         egui::CentralPanel::default().frame(Frame::new().fill(p.background).inner_margin(Margin { left: 22, right: 22, top: 12, bottom: 12 })).show(ui, |ui| {
             if self.engine.is_preview() {
@@ -122,7 +136,12 @@ impl App {
                 }
                 let width = ui.available_width().clamp(120.0, 260.0);
                 let hint = RichText::new(self.t("files_search")).color(p.text_muted);
-                let edit = TextEdit::singleline(&mut self.search_input).hint_text(hint).prefix(icon(icons::SEARCH, 14.0, p.text_muted)).char_limit(512).desired_width(width).margin(Margin::symmetric(10, 7));
+                let edit = TextEdit::singleline(&mut self.search_input)
+                    .hint_text(hint)
+                    .prefix(icon(icons::SEARCH, 14.0, p.text_muted))
+                    .char_limit(512)
+                    .desired_width(width)
+                    .margin(Margin::symmetric(10, 7));
                 let response = ui.add(edit);
                 let name = self.lang.t("files_search");
                 response.widget_info(|| WidgetInfo { label: Some(name.to_string()), ..WidgetInfo::text_edit(true, "", "", name) });
@@ -211,7 +230,7 @@ impl App {
         }
         let p = self.palette;
         let mut closed = None;
-        egui::Area::new("toasts".into()).anchor(Align2::RIGHT_BOTTOM, [-20.0, -44.0]).order(egui::Order::Tooltip).show(ctx, |ui| {
+        egui::Area::new(egui::Id::unique("toasts")).anchor(Align2::RIGHT_BOTTOM, [-20.0, -44.0]).order(egui::Order::Tooltip).show(ctx, |ui| {
             for (index, toast) in self.store.toasts.iter().enumerate() {
                 let text = match &toast.arg {
                     None => self.t(toast.key).to_string(),
@@ -248,7 +267,7 @@ impl App {
         }
         let p = self.palette;
         let rect = ctx.content_rect();
-        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, "drop".into()));
+        let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("drop")));
         painter.rect_filled(rect, 0.0, p.background.gamma_multiply(0.92));
         painter.rect_stroke(rect.shrink(18.0), CornerRadius::same(radius::DIALOG), Stroke::new(2.0, p.primary), StrokeKind::Inside);
         let folder = self.store.path.last().map_or(self.t("files_root"), |(_, name)| name.as_str());

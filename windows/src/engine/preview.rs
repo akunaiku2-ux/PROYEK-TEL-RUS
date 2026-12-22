@@ -131,12 +131,7 @@ impl Gateway for PreviewGateway {
                 pinned: 2_048,
                 free: 210_000_000_000,
                 quota: 2 << 30,
-                categories: vec![
-                    (CacheCategory::Downloads, 640_000_000),
-                    (CacheCategory::Previews, 81_000_000),
-                    (CacheCategory::Thumbnails, 12_000_000),
-                    (CacheCategory::Logs, 0),
-                ],
+                categories: vec![(CacheCategory::Downloads, 640_000_000), (CacheCategory::Previews, 81_000_000), (CacheCategory::Thumbnails, 12_000_000), (CacheCategory::Logs, 0)],
             }),
             Query::Proxies => Data::Proxies(vec![Proxy { id: "p1".into(), kind: ProxyKind::Socks5, host: "proxy.example".into(), port: 1080, active: true }]),
         })

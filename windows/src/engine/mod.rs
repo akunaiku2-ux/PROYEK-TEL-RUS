@@ -42,8 +42,14 @@ pub enum EngineNotice {
 /// Input for the reducer.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Msg {
-    Loaded { query: Query, result: Result<Data, UiError> },
-    Replied { command: Command, result: Result<Reply, UiError> },
+    Loaded {
+        query: Query,
+        result: Result<Data, UiError>,
+    },
+    Replied {
+        command: Command,
+        result: Result<Reply, UiError>,
+    },
     Notice(EngineNotice),
     SelfCheck(Result<SelfCheckReport, UiError>),
     TrayOpen,

@@ -24,8 +24,7 @@ fn bench(size: [f32; 2], live: bool, setup: impl FnOnce(&mut App)) -> Bench {
     let dir = tempfile::tempdir().expect("tempdir");
     let paths = DataPaths { root: dir.path().join("data"), cache: dir.path().join("cache"), portable: true };
     paths.prepare().expect("folders");
-    let gateway: Arc<dyn Gateway> =
-        if live { Arc::new(LiveGateway::open(config(&paths, "test".into())).expect("engine")) } else { Arc::new(PreviewGateway::new(system::now())) };
+    let gateway: Arc<dyn Gateway> = if live { Arc::new(LiveGateway::open(config(&paths, "test".into())).expect("engine")) } else { Arc::new(PreviewGateway::new(system::now())) };
     let mut app = App::new(&egui::Context::default(), paths, gateway, Vec::new());
     app.config.language = LanguageChoice::En;
     app.config.reduce_motion = true;

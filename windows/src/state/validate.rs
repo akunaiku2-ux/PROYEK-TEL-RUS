@@ -65,10 +65,7 @@ pub fn channel_title(text: &str) -> Check {
 
 pub fn bot_token(text: &str) -> Check {
     let (id, code) = text.trim().split_once(':').ok_or("invalid_bot_token")?;
-    let ok = id.len() >= 5
-        && id.bytes().all(|b| b.is_ascii_digit())
-        && code.len() >= 30
-        && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    let ok = id.len() >= 5 && id.bytes().all(|b| b.is_ascii_digit()) && code.len() >= 30 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
     if ok { Ok(()) } else { Err("invalid_bot_token") }
 }
 
@@ -158,8 +155,7 @@ pub fn magnet(text: &str) -> Check {
     let found = query.split('&').filter_map(|p| p.split_once('=')).any(|(key, value)| {
         let topic = key == "xt" || key.starts_with("xt.");
         let v1 = value.strip_prefix("urn:btih:").is_some_and(|h| {
-            (h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-                || (h.len() == 32 && h.bytes().all(|b| b.is_ascii_alphabetic() || (b'2'..=b'7').contains(&b)))
+            (h.len() == 40 && h.bytes().all(|b| b.is_ascii_hexdigit())) || (h.len() == 32 && h.bytes().all(|b| b.is_ascii_alphabetic() || (b'2'..=b'7').contains(&b)))
         });
         let v2 = value.strip_prefix("urn:btmh:1220").is_some_and(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()));
         topic && (v1 || v2)

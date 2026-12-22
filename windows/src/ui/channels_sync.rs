@@ -60,7 +60,8 @@ impl App {
                                         self.dialog = Some(Dialog::Scan(channel.id.clone()));
                                     }
                                     if self.command_button(ui, Kind::Plain, None, "channels_rollover", func::SET_ROLLOVER, true) {
-                                        self.dialog = Some(Dialog::Rollover { channel: channel.id.clone(), enabled: channel.rollover.is_some(), percent: channel.rollover.unwrap_or(90) });
+                                        self.dialog =
+                                            Some(Dialog::Rollover { channel: channel.id.clone(), enabled: channel.rollover.is_some(), percent: channel.rollover.unwrap_or(90) });
                                     }
                                     if !channel.primary && self.command_button(ui, Kind::Plain, None, "channels_make_primary", func::SET_PRIMARY, true) {
                                         self.dialog = Some(Dialog::Confirm(Confirm {

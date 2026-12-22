@@ -79,8 +79,7 @@ impl App {
                 ui.label(icon(source, 17.0, p.text_muted));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let id = || t.id.clone();
-                    let can = |f: &str| self.engine.provides(f);
-                    if t.state.can_cancel() && icon_button(ui, &p, icons::X, self.t("transfer_cancel"), can(func::CANCEL)).clicked() {
+                                        if t.state.can_cancel() && icon_button(ui, &p, icons::X, self.t("transfer_cancel"), self.engine.provides(func::CANCEL)).clicked() {
                         self.dialog = Some(Dialog::Confirm(Confirm {
                             title: self.tf("transfer_cancel_confirm", &[&t.name]),
                             body: "transfer_cancel_body",
@@ -89,13 +88,13 @@ impl App {
                             command: Command::Cancel(id()),
                         }));
                     }
-                    if t.state.can_pause() && icon_button(ui, &p, icons::PAUSE, self.t("transfer_pause"), can(func::PAUSE)).clicked() {
+                    if t.state.can_pause() && icon_button(ui, &p, icons::PAUSE, self.t("transfer_pause"), self.engine.provides(func::PAUSE)).clicked() {
                         self.run(Command::Pause(id()));
                     }
-                    if t.state.can_resume() && icon_button(ui, &p, icons::PLAY, self.t("transfer_resume"), can(func::RESUME)).clicked() {
+                    if t.state.can_resume() && icon_button(ui, &p, icons::PLAY, self.t("transfer_resume"), self.engine.provides(func::RESUME)).clicked() {
                         self.run(Command::Resume(id()));
                     }
-                    if t.state.can_retry() && icon_button(ui, &p, icons::REFRESH_CW, self.t("transfer_retry"), can(func::RETRY)).clicked() {
+                    if t.state.can_retry() && icon_button(ui, &p, icons::REFRESH_CW, self.t("transfer_retry"), self.engine.provides(func::RETRY)).clicked() {
                         self.run(Command::Retry(id()));
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&t.name).font(semibold(14.0))).truncate()));

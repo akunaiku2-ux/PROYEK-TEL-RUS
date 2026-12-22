@@ -184,10 +184,7 @@ impl FileKind {
             Self::Audio
         } else if ["zip", "rar", "7z", "tar", "gz", "xz", "zst"].contains(&ext.as_str()) {
             Self::Archive
-        } else if mime.starts_with("text/")
-            || mime == "application/pdf"
-            || ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "md", "txt"].contains(&ext.as_str())
-        {
+        } else if mime.starts_with("text/") || mime == "application/pdf" || ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "md", "txt"].contains(&ext.as_str()) {
             Self::Document
         } else {
             Self::Other
@@ -673,16 +670,8 @@ mod tests {
 
     #[test]
     fn eta_needs_speed_and_size() {
-        let mut t = Transfer {
-            id: "1".into(),
-            source: TransferSource::Upload,
-            name: "a".into(),
-            state: TransferState::Running,
-            done: 50,
-            total: Some(100),
-            speed: 20,
-            error: None,
-        };
+        let mut t =
+            Transfer { id: "1".into(), source: TransferSource::Upload, name: "a".into(), state: TransferState::Running, done: 50, total: Some(100), speed: 20, error: None };
         assert_eq!(t.eta_secs(), Some(3));
         t.speed = 0;
         assert_eq!(t.eta_secs(), None);

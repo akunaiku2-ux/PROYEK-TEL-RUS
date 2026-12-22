@@ -199,7 +199,7 @@ impl App {
         let ctx = ui.ctx().clone();
         let load = || ctx.load_texture("viewer", ColorImage::from_rgba_unmultiplied(size, picture.as_raw()), TextureOptions::LINEAR);
         let texture = self.viewer.texture.get_or_insert_with(load).clone();
-        let natural = texture.size_vec2();
+        let natural = texture.resolution_vec2();
         let room = ui.available_size();
         let fit = (room.x / natural.x).min(room.y / natural.y).min(1.0);
         let shown = natural * fit * self.viewer.zoom;

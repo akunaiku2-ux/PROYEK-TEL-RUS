@@ -76,7 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP"
-          tar czf x.tgz logs $( [ -d shots ] && echo shots )
+          find logs -name "*.rs" -exec sed -i "s|\r$||" {} +; tar czf x.tgz logs $( [ -d shots ] && echo shots )
           python - <<'PY'
           import base64, json, os, subprocess
           repo = os.environ["GITHUB_REPOSITORY"]

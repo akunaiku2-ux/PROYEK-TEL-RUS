@@ -484,7 +484,8 @@ impl App {
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
         let typing = ctx.text_edit_focused();
-        let pressed: Vec<Shortcut> = BINDINGS.iter().filter(|b| !(typing && b.yields_to_text)).filter(|b| ctx.input_mut(|i| i.consume_shortcut(&b.keys))).map(|b| b.action).collect();
+        let pressed: Vec<Shortcut> =
+            BINDINGS.iter().filter(|b| !(typing && b.yields_to_text)).filter(|b| ctx.input_mut(|i| i.consume_shortcut(&b.keys))).map(|b| b.action).collect();
         if typing && ctx.input(|i| i.key_pressed(Key::Escape)) && self.dialog.is_none() {
             self.clear_search();
         }
@@ -657,7 +658,13 @@ pub fn run(paths: DataPaths, instance: &str, incoming: Vec<String>) -> Result<()
     let gateway = gateway(&paths)?;
     let scale = f32::from(UiConfig::load(&paths.config_file()).scale) / 100.0;
     let icon = egui::IconData { rgba: include_bytes!("../../assets/app-32.rgba").to_vec(), width: 32, height: 32 };
-    let viewport = egui::ViewportBuilder::default().with_title(APP_NAME).with_inner_size([1120.0, 720.0]).with_min_inner_size([760.0, 480.0]).with_icon(icon).with_drag_and_drop(true).with_app_id("id.telrus.drive");
+    let viewport = egui::ViewportBuilder::default()
+        .with_title(APP_NAME)
+        .with_inner_size([1120.0, 720.0])
+        .with_min_inner_size([760.0, 480.0])
+        .with_icon(icon)
+        .with_drag_and_drop(true)
+        .with_app_id("id.telrus.drive");
     let options = eframe::NativeOptions { viewport, renderer: eframe::Renderer::Wgpu, ..Default::default() };
     let instance = instance.to_string();
     eframe::run_native(
