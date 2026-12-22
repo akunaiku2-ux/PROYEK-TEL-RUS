@@ -18,18 +18,16 @@ pub fn factor_pq(pq: u128) -> Result<(u64, u64), CoreError> {
     }
     let mut c = 1u128;
     while c <= MAX_ATTEMPTS {
-        if let Some(factor) = brent(pq, c) {
-            if factor > 1 && factor < pq {
-                let other = pq / factor;
-                if factor != other
-                    && !factor.is_multiple_of(2)
-                    && !other.is_multiple_of(2)
-                    && factor * other == pq
-                {
-                    let lo = factor.min(other);
-                    let hi = factor.max(other);
-                    return Ok((lo as u64, hi as u64));
-                }
+        if let Some(factor) = brent(pq, c) && factor > 1 && factor < pq {
+            let other = pq / factor;
+            if factor != other
+                && !factor.is_multiple_of(2)
+                && !other.is_multiple_of(2)
+                && factor * other == pq
+            {
+                let lo = factor.min(other);
+                let hi = factor.max(other);
+                return Ok((lo as u64, hi as u64));
             }
         }
         c += 1;
@@ -75,7 +73,7 @@ fn brent(n: u128, c: u128) -> Option<u128> {
                     return None;
                 }
             }
-            let diff = if x >= y { x - y } else { y - x };
+            let diff = x.abs_diff(y);
             q = (q * diff) % n;
             g = gcd(q, n);
             k += m;
@@ -85,7 +83,7 @@ fn brent(n: u128, c: u128) -> Option<u128> {
     if g == n {
         loop {
             ys = (ys * ys + c) % n;
-            let diff = if x >= ys { x - ys } else { ys - x };
+            let diff = x.abs_diff(ys);
             g = gcd(diff, n);
             if g > 1 || steps > STEP_BUDGET {
                 break;

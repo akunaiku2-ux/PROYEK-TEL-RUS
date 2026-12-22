@@ -203,7 +203,7 @@ fn rsa_unpad_roundtrip_without_rsa() {
     data_with_padding[0] = 0xA9;
     let reversed: Vec<u8> = data_with_padding.iter().rev().copied().collect();
     let mut hasher = Sha256::new();
-    hasher.update(&temp_key);
+    hasher.update(temp_key);
     hasher.update(&data_with_padding);
     let hash = hasher.finalize();
     let mut plain = reversed;

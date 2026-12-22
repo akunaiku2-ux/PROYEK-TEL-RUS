@@ -209,7 +209,7 @@ pub fn rsa_unpad(key_aes: &[u8]) -> Result<Vec<u8>, CoreError> {
     let (reversed, hash) = aes_encrypted.split_at(PAD_BLOCK);
     let mut data_with_padding = reversed.iter().rev().copied().collect::<Vec<u8>>();
     let mut hasher = Sha256::new();
-    hasher.update(&temp_key);
+    hasher.update(temp_key);
     hasher.update(&data_with_padding);
     let expected = hasher.finalize();
     if expected.as_slice().ct_eq(hash).unwrap_u8() != 1 {

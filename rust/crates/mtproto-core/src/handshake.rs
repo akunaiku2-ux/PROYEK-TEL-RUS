@@ -298,7 +298,7 @@ impl Handshake {
         let Some(dh_prime) = self.dh_prime.as_ref() else {
             return Err(CoreError::HandshakePhase("server DH belum diproses"));
         };
-        let g_b = g.modpow(&self.b, &dh_prime);
+        let g_b = g.modpow(&self.b, dh_prime);
         let mut data = ByteWriter::with_capacity(304);
         data.write_u32(CLIENT_DH_INNER_DATA);
         data.write_bytes(&self.nonce);
@@ -363,7 +363,7 @@ impl Handshake {
         let mut hash = [0u8; 16];
         hash.copy_from_slice(reader.read_bytes(16)?);
         reader.finish()?;
-        let shared = g_a.modpow(&self.b, &dh_prime);
+        let shared = g_a.modpow(&self.b, dh_prime);
         let mut key_bytes = shared.to_bytes_be();
         if key_bytes.len() > AUTH_KEY_LEN {
             return Err(CoreError::SizeLimit {
@@ -376,7 +376,7 @@ impl Handshake {
         }
         let aux_full = Sha1::digest(&key_bytes);
         let mut hasher = Sha1::new();
-        hasher.update(&self.new_nonce);
+        hasher.update(self.new_nonce);
         hasher.update([hash_index]);
         hasher.update(&aux_full[..8]);
         let expected = hasher.finalize();
