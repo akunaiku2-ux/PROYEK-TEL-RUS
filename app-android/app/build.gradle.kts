@@ -10,7 +10,9 @@ val keystore = providers.environmentVariable("TELRUS_KEYSTORE_FILE").orNull
 
 android {
     namespace = "id.telrus.drive"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    // CI provides the NDK that built the native library. It is only needed to strip symbols here.
+    providers.environmentVariable("ANDROID_NDK_LATEST_HOME").orNull?.let { ndkPath = it }
 
     defaultConfig {
         applicationId = "id.telrus.drive"

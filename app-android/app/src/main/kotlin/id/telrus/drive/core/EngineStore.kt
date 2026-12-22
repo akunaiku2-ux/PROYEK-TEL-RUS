@@ -34,7 +34,7 @@ class EngineStore(
     val isPreview get() = gateway.isPreview
 
     init {
-        scope.launch { gateway.events.collect { event -> apply { Reducer.event(it, event, now()) } } }
+        scope.launch { gateway.events.collect { event -> transition { Reducer.event(it, event, now()) } } }
     }
 
     fun provides(function: String) = gateway.provides(function)
@@ -57,7 +57,7 @@ class EngineStore(
     suspend fun call(command: Command): Result<Reply> {
         _state.update { Reducer.executing(it, command) }
         val result = attempt { gateway.execute(command) }
-        apply { Reducer.replied(it, command, result, now()) }
+        transition { Reducer.replied(it, command, result, now()) }
         return result
     }
 
@@ -84,7 +84,7 @@ class EngineStore(
         }
     }
 
-    private fun apply(step: (AppState) -> Step) {
+    private fun transition(step: (AppState) -> Step) {
         var effects = emptyList<Effect>()
         _state.update { before -> step(before).also { effects = it.effects }.state }
         effects.forEach {

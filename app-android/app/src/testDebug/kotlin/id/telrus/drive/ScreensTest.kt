@@ -199,7 +199,7 @@ class FlowTest {
         val names = rule.onAllNodesWithText("sample-photo.jpg").fetchSemanticsNodes().size
         assertTrue(names > 0)
         assertEquals(setOf("f1"), vm.browse.value.selection)
-        rule.onNodeWithContentDescription(text(R.string.file_trash)).performClick()
+        rule.onNodeWithContentDescription(text(R.string.file_to_trash)).performClick()
         shot("flow-trash")
         assertTrue(rule.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1)
         Unit

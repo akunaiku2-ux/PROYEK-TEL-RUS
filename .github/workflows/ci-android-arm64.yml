@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p "$LOGS"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" 2>&1 | tail -3 | tee "$LOGS/sdk.log"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" 2>&1 | tail -3 | tee "$LOGS/sdk.log"
 
       - name: Rust toolchain
         working-directory: rust
@@ -70,7 +70,9 @@ jobs:
           } 2>&1 | tee "$LOGS/native.log"
 
       - name: Generated text is up to date
-        run: python3 app-android/scripts/gen_strings.py --check
+        run: |
+          set -o pipefail
+          python3 app-android/scripts/gen_strings.py --check 2>&1 | tee "$LOGS/strings.log"
 
       - name: Test
         working-directory: app-android
