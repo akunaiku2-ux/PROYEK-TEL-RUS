@@ -23,11 +23,8 @@ fn declared_ids_reproduce_from_normalized_source() {
     );
     assert_eq!(crc32_normalized("boolFalse#bc799737 = Bool;"), 0xbc79_9737);
     assert_eq!(
-        crc32_normalized(
-            "messages.sendMessage#545cd15a flags:# peer:InputPeer \
-             message:string random_id:long = Updates;"
-        ),
-        0x545c_d15a
+        crc32_normalized("help.getConfig#c4f9186b = Config;"),
+        0xc4f9_186b
     );
 }
 

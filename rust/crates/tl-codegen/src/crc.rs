@@ -109,7 +109,7 @@ fn true_flag_token_at(bytes: &[u8], i: usize) -> Option<usize> {
     if j == digits || !bytes[j..].starts_with(b"?true") {
         return None;
     }
-    j += 4;
+    j += 5;
     if j < bytes.len() && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'_') {
         return None;
     }
