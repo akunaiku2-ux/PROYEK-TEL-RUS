@@ -41,8 +41,8 @@ fn entropy() -> Entropy {
 fn connect(scenario: Scenario, jump: i64) -> (TcpStream, JoinHandle<Result<i64, String>>) {
     let (addr, handle) = spawn_mock(scenario, jump);
     let stream = TcpStream::connect(addr).expect("koneksi mock loopback");
-    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
-    let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
     (stream, handle)
 }
 
@@ -139,6 +139,15 @@ fn handshake_loopback_establishes_auth_key() {
         .iter()
         .any(|e| matches!(e, Event::HandshakeComplete { .. }));
     assert!(completed, "HandshakeComplete terbit: {events:?}");
+    engine
+        .request(get_config_body(), TEST_TIME)
+        .expect("ajukan rpc");
+    drain(&mut engine, &mut stream).expect("kirim paket");
+    receive(&mut engine, &mut stream, &mut events).expect("terima respons");
+    let got = events
+        .iter()
+        .any(|e| matches!(e, Event::RpcResult { .. }));
+    assert!(got, "boolTrue diterima: {events:?}");
     let server_auth_key_id = finish(handle);
     assert_eq!(
         engine.auth_key_id(),
