@@ -79,6 +79,7 @@ pub fn engine_roots() -> &'static [&'static str] {
         "messages.getHistory",
         "messages.getMessages",
         "messages.search",
+        "messages.sendMessage",
         "messages.sendMedia",
         "messages.editMessage",
         "messages.deleteMessages",
