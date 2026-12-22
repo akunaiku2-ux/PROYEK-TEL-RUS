@@ -32,11 +32,7 @@ pub fn msg_id_time(msg_id: u64) -> i64 {
 pub fn next_client_msg_id(last: u64, now_unix: i64) -> u64 {
     let seconds = now_unix.max(0) as u64;
     let base = seconds << 32;
-    if base > last {
-        base
-    } else {
-        last + 4
-    }
+    if base > last { base } else { last + 4 }
 }
 
 /// Tolak `msg_id` di luar jendela waktu: terlalu jauh ke masa depan (>30 detik)

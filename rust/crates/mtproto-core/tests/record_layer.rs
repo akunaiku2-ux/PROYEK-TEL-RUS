@@ -82,8 +82,16 @@ fn kdf_matches_official_vectors() {
     ] {
         let expected = fixture.directions.get(name).expect("arah ada");
         let keys = kdf::derive(&auth_key, direction, &inner).expect("derive");
-        assert_eq!(hex_of(&keys.msg_key), expected.msg_key_hex, "msg_key {name}");
-        assert_eq!(hex_of(&keys.aes_key), expected.aes_key_hex, "aes_key {name}");
+        assert_eq!(
+            hex_of(&keys.msg_key),
+            expected.msg_key_hex,
+            "msg_key {name}"
+        );
+        assert_eq!(
+            hex_of(&keys.aes_key),
+            expected.aes_key_hex,
+            "aes_key {name}"
+        );
         assert_eq!(hex_of(&keys.aes_iv), expected.aes_iv_hex, "aes_iv {name}");
         let other = match direction {
             Direction::ClientToServer => Direction::ServerToClient,
@@ -231,8 +239,14 @@ fn byte_reader_writer_roundtrip_and_truncation() {
 fn msg_id_parity_and_monotonicity() {
     assert!(msg_id::check_parity(8, true).is_ok());
     assert!(msg_id::check_parity(9, false).is_ok());
-    assert_eq!(msg_id::check_parity(9, true), Err(CoreError::InvalidMsgId("parity")));
-    assert_eq!(msg_id::check_parity(8, false), Err(CoreError::InvalidMsgId("parity")));
+    assert_eq!(
+        msg_id::check_parity(9, true),
+        Err(CoreError::InvalidMsgId("parity"))
+    );
+    assert_eq!(
+        msg_id::check_parity(8, false),
+        Err(CoreError::InvalidMsgId("parity"))
+    );
     let first = msg_id::next_client_msg_id(0, 1_700_000_000);
     assert_eq!(first, 1_700_000_000u64 << 32);
     assert_eq!(first % 4, 0);
@@ -265,7 +279,13 @@ fn msg_id_time_window() {
     let ok_id = (now as u64) << 32;
     assert!(msg_id::check_time_window(ok_id, now).is_ok());
     let future = ((now + 60) as u64) << 32;
-    assert_eq!(msg_id::check_time_window(future, now), Err(CoreError::MsgIdTimeWindow));
+    assert_eq!(
+        msg_id::check_time_window(future, now),
+        Err(CoreError::MsgIdTimeWindow)
+    );
     let past = ((now - 600) as u64) << 32;
-    assert_eq!(msg_id::check_time_window(past, now), Err(CoreError::MsgIdTimeWindow));
+    assert_eq!(
+        msg_id::check_time_window(past, now),
+        Err(CoreError::MsgIdTimeWindow)
+    );
 }
