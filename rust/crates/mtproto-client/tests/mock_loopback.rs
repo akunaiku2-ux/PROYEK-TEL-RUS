@@ -99,18 +99,15 @@ fn get_config_body() -> Vec<u8> {
 /// Handshake + satu permintaan RPC + `rounds` respons server → semua event.
 fn run_scenario(scenario: Scenario, jump: i64, rounds: usize) -> Vec<Event> {
     let (mut stream, handle) = connect(scenario, jump);
-    let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME)
-        .expect("engine baru");
+    let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME).expect("engine baru");
     let mut events = Vec::new();
-    pump_handshake(&mut engine, &mut stream, &mut events)
-        .expect("handshake loopback");
+    pump_handshake(&mut engine, &mut stream, &mut events).expect("handshake loopback");
     engine
         .request(get_config_body(), TEST_TIME)
         .expect("ajukan rpc");
     for _ in 0..rounds {
         drain(&mut engine, &mut stream).expect("kirim paket");
-        receive(&mut engine, &mut stream, &mut events)
-            .expect("terima respons");
+        receive(&mut engine, &mut stream, &mut events).expect("terima respons");
     }
     drain(&mut engine, &mut stream).expect("kirim sisa");
     finish(handle);
@@ -120,11 +117,9 @@ fn run_scenario(scenario: Scenario, jump: i64, rounds: usize) -> Vec<Event> {
 #[test]
 fn handshake_loopback_establishes_auth_key() {
     let (mut stream, handle) = connect(Scenario::Plain, 0);
-    let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME)
-        .expect("engine baru");
+    let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME).expect("engine baru");
     let mut events = Vec::new();
-    pump_handshake(&mut engine, &mut stream, &mut events)
-        .expect("handshake loopback");
+    pump_handshake(&mut engine, &mut stream, &mut events).expect("handshake loopback");
     assert!(engine.is_ready(), "sesi harus Ready setelah dh_gen_ok");
     let completed = events
         .iter()
@@ -140,8 +135,7 @@ fn handshake_loopback_establishes_auth_key() {
 
 #[test]
 fn request_before_handshake_is_rejected() {
-    let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME)
-        .expect("engine baru");
+    let mut engine = Engine::new(keyring(), 2, entropy(), TEST_TIME).expect("engine baru");
     let error = engine
         .request(get_config_body(), TEST_TIME)
         .expect_err("rpc sebelum Ready harus ditolak");
@@ -186,9 +180,16 @@ fn bad_msg_notification_resyncs_clock_and_resends() {
 #[test]
 fn flood_wait_is_structured() {
     let events = run_scenario(Scenario::FloodWait, 0, 1);
-    let flooded = events
-        .iter()
-        .any(|e| matches!(e, Event::FloodWait { seconds: 5, premium: false, .. }));
+    let flooded = events.iter().any(|e| {
+        matches!(
+            e,
+            Event::FloodWait {
+                seconds: 5,
+                premium: false,
+                ..
+            }
+        )
+    });
     assert!(flooded, "FloodWait(5) terstruktur: {events:?}");
     let success = events.iter().any(|e| matches!(e, Event::RpcResult { .. }));
     assert!(!success, "bukan hasil sukses: {events:?}");
@@ -197,9 +198,16 @@ fn flood_wait_is_structured() {
 #[test]
 fn dc_migration_is_structured() {
     let events = run_scenario(Scenario::Migrate, 0, 1);
-    let migrated = events
-        .iter()
-        .any(|e| matches!(e, Event::Migrate { kind: MigrateKind::File, dc: 2, .. }));
+    let migrated = events.iter().any(|e| {
+        matches!(
+            e,
+            Event::Migrate {
+                kind: MigrateKind::File,
+                dc: 2,
+                ..
+            }
+        )
+    });
     assert!(migrated, "Migrate(File, 2) terstruktur: {events:?}");
     let success = events.iter().any(|e| matches!(e, Event::RpcResult { .. }));
     assert!(!success, "bukan hasil sukses: {events:?}");

@@ -112,8 +112,7 @@ pub fn spawn_mock(
     scenario: Scenario,
     time_jump_secs: i64,
 ) -> (SocketAddr, JoinHandle<Result<i64, String>>) {
-    let listener = TcpListener::bind(("127.0.0.1", 0))
-        .expect("bind mock loopback");
+    let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind mock loopback");
     let addr = listener.local_addr().expect("alamat mock");
     let handle = thread::spawn(move || {
         let (stream, _) = listener.accept().expect("terima koneksi");
@@ -155,8 +154,7 @@ pub fn write_packet(stream: &mut TcpStream, packet: &[u8]) -> Result<(), String>
 
 /// Sisi server: handshake penuh lalu skenario RPC.
 fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, String> {
-    let fixture: Fixture = serde_json::from_str(FIXTURE_JSON)
-        .map_err(|e| format!("{e}"))?;
+    let fixture: Fixture = serde_json::from_str(FIXTURE_JSON).map_err(|e| format!("{e}"))?;
     let key = fixture.keys.first().ok_or("fixture tanpa kunci")?;
     let modulus = num_bigint::BigUint::from_bytes_be(&hex(&key.n_hex)?);
     let private = num_bigint::BigUint::from_bytes_be(&hex(&key.d_hex)?);
@@ -215,8 +213,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     }
     let encrypted = reader.read_tl_bytes().map_err(err_core)?.to_vec();
     reader.align4().map_err(err_core)?;
-    let key_aes = rsa_decrypt_private(&modulus, &private, &encrypted)
-        .map_err(err_core)?;
+    let key_aes = rsa_decrypt_private(&modulus, &private, &encrypted).map_err(err_core)?;
     let data_with_padding = rsa_unpad(&key_aes).map_err(err_core)?;
     let mut inner_reader = ByteReader::new(&data_with_padding);
     if inner_reader.read_u32().map_err(err_core)? != P_Q_INNER_DATA_DC {
@@ -256,8 +253,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let pad = (16 - answer.len() % 16) % 16;
     answer.extend(std::iter::repeat_n(0u8, pad));
     let (tmp_key, tmp_iv) = tmp_aes_keys(&new_nonce, &server_nonce);
-    ige::encrypt(&tmp_key, &tmp_iv, &mut answer)
-        .map_err(err_core)?;
+    ige::encrypt(&tmp_key, &tmp_iv, &mut answer).map_err(err_core)?;
     let mut body = ByteWriter::new();
     body.write_u32(SERVER_DH_PARAMS_OK);
     body.write_bytes(&nonce);
@@ -283,8 +279,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     let plain_field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
     reader.align4().map_err(err_core)?;
     let mut plain = plain_field;
-    ige::decrypt(&tmp_key, &tmp_iv, &mut plain)
-        .map_err(err_core)?;
+    ige::decrypt(&tmp_key, &tmp_iv, &mut plain).map_err(err_core)?;
     if plain.len() < 20 {
         return Err("jawaban client_DH terlalu pendek".into());
     }
@@ -532,11 +527,7 @@ fn bad_server_salt_body(
 }
 
 /// Body `bad_msg_notification` dengan kode resync jam.
-fn bad_msg_notification_body(
-    bad_msg_id: u64,
-    seq_no: u32,
-    code: i32,
-) -> Result<Vec<u8>, String> {
+fn bad_msg_notification_body(bad_msg_id: u64, seq_no: u32, code: i32) -> Result<Vec<u8>, String> {
     let mut body = ByteWriter::new();
     body.write_u32(BAD_MSG_NOTIFICATION);
     body.write_u64(bad_msg_id);

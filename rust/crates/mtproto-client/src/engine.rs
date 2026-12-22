@@ -363,7 +363,10 @@ impl Engine {
         // Basis waktu berpindah — buang monotonitas lama agar msg_id baru
         // memakai detik hasil resync (terutama untuk kode 17 yang mundur).
         self.last_msg_id = 0;
-        let mut events = vec![Event::TimeResync { bad_msg_id, time_offset: self.time_offset }];
+        let mut events = vec![Event::TimeResync {
+            bad_msg_id,
+            time_offset: self.time_offset,
+        }];
         events.extend(self.resend(bad_msg_id)?);
         Ok(events)
     }
@@ -377,7 +380,10 @@ impl Engine {
         let packet = self.seal_out(&pending.body, pending.seq_no, new_msg_id)?;
         self.in_flight.insert(new_msg_id, pending);
         self.outbox.push_back(packet);
-        Ok(vec![Event::MessageResent { old_msg_id, new_msg_id }])
+        Ok(vec![Event::MessageResent {
+            old_msg_id,
+            new_msg_id,
+        }])
     }
 
     /// `seq_no` untuk pesan konten-terkait: `2n+1`.
@@ -430,7 +436,10 @@ impl Engine {
 fn classify_rpc_result(req_msg_id: u64, result: &[u8]) -> Result<Event, ClientError> {
     let mut reader = ByteReader::new(result);
     if reader.read_u32()? != RPC_ERROR {
-        return Ok(Event::RpcResult { req_msg_id, body: result.to_vec() });
+        return Ok(Event::RpcResult {
+            req_msg_id,
+            body: result.to_vec(),
+        });
     }
     let code = reader.read_u32()? as i32;
     let message_bytes = reader.read_tl_bytes()?.to_vec();
@@ -439,15 +448,31 @@ fn classify_rpc_result(req_msg_id: u64, result: &[u8]) -> Result<Event, ClientEr
     let message = String::from_utf8(message_bytes)
         .map_err(|_| ClientError::Session("pesan rpc_error bukan UTF-8"))?;
     if let Some(seconds) = flood_seconds(&message, "FLOOD_PREMIUM_WAIT_") {
-        return Ok(Event::FloodWait { req_msg_id, seconds, premium: true });
+        return Ok(Event::FloodWait {
+            req_msg_id,
+            seconds,
+            premium: true,
+        });
     }
     if let Some(seconds) = flood_seconds(&message, "FLOOD_WAIT_") {
-        return Ok(Event::FloodWait { req_msg_id, seconds, premium: false });
+        return Ok(Event::FloodWait {
+            req_msg_id,
+            seconds,
+            premium: false,
+        });
     }
     if let Some((kind, dc)) = migrate_target(&message) {
-        return Ok(Event::Migrate { req_msg_id, kind, dc });
+        return Ok(Event::Migrate {
+            req_msg_id,
+            kind,
+            dc,
+        });
     }
-    Ok(Event::RpcError { req_msg_id, code, message })
+    Ok(Event::RpcError {
+        req_msg_id,
+        code,
+        message,
+    })
 }
 
 /// Detik `X` dari pesan `PREFIX_X` bila cocok dan numerik.
