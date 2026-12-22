@@ -196,6 +196,7 @@ file_unfavorite | Remove from favorites | Hapus dari favorit
 file_pin | Keep offline | Simpan offline
 file_unpin | Remove offline copy | Hapus salinan offline
 file_share | Share | Bagikan
+file_share_note | {0} is copied to a temporary file so the other app can read it. | {0} disalin ke file sementara agar aplikasi lain bisa membacanya.
 file_download | Download | Unduh
 file_external | Open in another player | Buka di pemutar lain
 file_copy_link | Copy temporary link | Salin tautan sementara
@@ -299,6 +300,9 @@ preview_unsupported | There is no preview for this type of file. | Belum ada pra
 preview_page | Page {0} of {1} | Halaman {0} dari {1}
 preview_next | Next | Berikutnya
 preview_previous | Previous | Sebelumnya
+preview_brightness | Brightness: {0} | Kecerahan: {0}
+preview_volume | Volume: {0} | Volume: {0}
+preview_position | Playback position | Posisi pemutaran
 preview_play | Play | Putar
 preview_pause | Pause | Jeda
 preview_seek_back | Back 10 seconds | Mundur 10 detik
@@ -444,6 +448,8 @@ storage_freed | Freed {0} | {0} dibebaskan
 # permissions
 perm_title | Permissions | Izin aplikasi
 perm_intro | The app works without most of these. Each card says what you lose. | Aplikasi tetap berjalan tanpa sebagian besar izin ini. Tiap kartu menjelaskan akibatnya.
+perm_partial | Selected items only | Hanya item yang dipilih
+perm_folders | Folders you granted: {0} | Folder yang Anda izinkan: {0}
 perm_granted | Allowed | Diizinkan
 perm_denied | Not allowed | Tidak diizinkan
 perm_not_needed | Not needed on this Android version | Tidak diperlukan pada versi Android ini
@@ -527,6 +533,8 @@ settings_mode_installed | Stored in your Windows profile | Disimpan di profil Wi
 settings_protection | Key protection | Perlindungan kunci
 protection_dpapi | Windows account (DPAPI). It opens only for this Windows user on this PC. | Akun Windows (DPAPI). Hanya terbuka untuk pengguna Windows ini di PC ini.
 protection_passphrase | Portable passphrase. DPAPI keys do not move between PCs, so the engine asks for this passphrase. | Passphrase portabel. Kunci DPAPI tidak ikut pindah antar-PC, jadi engine meminta passphrase ini.
+protection_keystore | Android Keystore. The key opens only on this device and cannot be copied. | Android Keystore. Kunci hanya terbuka di perangkat ini dan tidak bisa disalin.
+protection_lost | The stored key no longer opens. Restore a key backup to read encrypted files. | Kunci tersimpan tidak bisa dibuka lagi. Pulihkan cadangan kunci untuk membaca file terenkripsi.
 protection_none | No key is stored yet | Belum ada kunci yang disimpan
 settings_tray_close | Keep running in the tray when closed | Tetap berjalan di tray saat ditutup
 settings_saved | Saved | Tersimpan
@@ -536,6 +544,7 @@ diag_app_version | App version | Versi aplikasi
 diag_engine_version | Engine version | Versi engine
 diag_contract | Contract version | Versi kontrak
 diag_platform | Platform | Platform
+diag_native_missing | No engine for this device type | Tidak ada engine untuk jenis perangkat ini
 diag_abi | ABI | ABI
 diag_native | Native library | Library native
 diag_native_ok | Loaded | Termuat
@@ -560,6 +569,7 @@ lock_action | Unlock | Buka kunci
 lock_prompt | Confirm it is you | Konfirmasi identitas Anda
 lock_failed | Could not confirm. Try again. | Belum dapat dikonfirmasi. Coba lagi.
 lock_lockout | Too many attempts. Wait a moment or use your screen lock. | Terlalu banyak percobaan. Tunggu sebentar atau gunakan kunci layar.
+lock_background | The app locks again half a minute after you leave it. | Aplikasi terkunci lagi setengah menit setelah Anda keluar.
 lock_unavailable | This device has no screen lock. Set one up first. | Perangkat ini tidak memiliki kunci layar. Atur kunci layar terlebih dahulu.
 # notifications
 notif_channel | Transfers | Transfer

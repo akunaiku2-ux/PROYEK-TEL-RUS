@@ -1,0 +1,305 @@
+package id.telrus.drive
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
+import androidx.test.ext.junit.rules.ActivityScenarioRule
+import id.telrus.drive.core.AdminQuota
+import id.telrus.drive.core.Bot
+import id.telrus.drive.core.BotState
+import id.telrus.drive.core.Channel
+import id.telrus.drive.core.Command
+import id.telrus.drive.core.CoreEngineGateway
+import id.telrus.drive.core.EngineStore
+import id.telrus.drive.core.ErrorCode
+import id.telrus.drive.core.Query
+import id.telrus.drive.core.Reply
+import id.telrus.drive.core.Secret
+import id.telrus.drive.core.UniFFIEngineGateway
+import id.telrus.drive.platform.AppSettings
+import id.telrus.drive.platform.ThemeMode
+import id.telrus.drive.ui.AppShell
+import id.telrus.drive.ui.AppViewModel
+import id.telrus.drive.ui.PreviewTarget
+import id.telrus.drive.ui.Route
+import id.telrus.drive.ui.theme.TelRusTheme
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+
+private typealias ScreenRule = AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity>
+
+/** Opens the whole app at [route] with the given engine. */
+private class Session(private val rule: ScreenRule, gateway: CoreEngineGateway, settings: AppSettings = AppSettings(), route: String) {
+    val store = EngineStore(gateway, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
+    val vm = AppViewModel(RuntimeEnvironment.getApplication() as DriveApp, store)
+    lateinit var nav: NavHostController
+
+    init {
+        rule.setContent {
+            nav = rememberNavController()
+            TelRusTheme(settings) { AppShell(vm, if (route == Route.WELCOME) route else Route.FILES, nav) }
+        }
+        rule.waitUntil(5_000) { vm.settings.value != null }
+        if (route != Route.WELCOME && route != Route.FILES) rule.runOnIdle { nav.navigate(route) }
+        rule.waitForIdle()
+    }
+
+    fun text(id: Int, vararg args: Any) = rule.activity.getString(id, *args)
+
+    /** Saves what is on screen, a dialog or sheet included. */
+    fun shot(name: String) {
+        val folder = File(System.getProperty("telrus.shots") ?: return).apply { mkdirs() }
+        val roots = rule.onAllNodes(isRoot())
+        val bitmap = roots[roots.fetchSemanticsNodes().lastIndex].captureToImage().asAndroidBitmap()
+        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
+
+/** Opens every screen in several looks and checks what a screen reader and a finger need. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class ScreensTest(private val look: Look, private val route: String) {
+    enum class Look(val qualifiers: String, val theme: ThemeMode, val fontScale: Float = 1f, val engine: Boolean = true) {
+        LightEn("en-w412dp-h915dp-xhdpi", ThemeMode.Light),
+        BlackIdLargeText("in-w360dp-h740dp-xhdpi", ThemeMode.Black, 1.5f),
+        DarkWide("en-w900dp-h700dp-mdpi", ThemeMode.Dark),
+        LightNoEngine("in-w412dp-h915dp-xhdpi", ThemeMode.Light, engine = false),
+    }
+
+    companion object {
+        private val routes = listOf(
+            Route.WELCOME, Route.SETUP, Route.SIGN_IN, Route.FILES, Route.TRANSFERS, Route.BACKUP, Route.MORE, Route.ACCOUNTS, Route.BOTS, Route.CHANNELS,
+            Route.ENCRYPTION, Route.TRASH, Route.OFFLINE, Route.STORAGE, Route.PERMISSIONS, Route.PROXY, Route.SETTINGS, Route.DIAGNOSTICS, Route.LICENSES,
+            Route.PREVIEW,
+        )
+
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
+        fun cases() = Look.entries.flatMap { look -> routes.map { arrayOf(look, it) } }
+    }
+
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun opens() {
+        RuntimeEnvironment.setQualifiers(look.qualifiers)
+        RuntimeEnvironment.setFontScale(look.fontScale)
+        rule.activityRule.scenario.recreate()
+        val app = RuntimeEnvironment.getApplication()
+        val gateway = if (look.engine) PreviewGateway(System.currentTimeMillis() / 1000) else UniFFIEngineGateway(app.filesDir, app.cacheDir) {}
+        val session = Session(rule, gateway, AppSettings(theme = look.theme), route)
+        if (route == Route.PREVIEW) {
+            val files = runBlocking { PreviewGateway(NOW).query(Query.Folder(null)) }
+            rule.runOnIdle { session.vm.preview.value = PreviewTarget.Stored(files.first { it.name == "notes.md" }, files) }
+            rule.waitForIdle()
+        }
+        if (route == Route.LICENSES) rule.waitUntil(5_000) { rule.onAllNodes(hasText("Plus Jakarta", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(route, session.nav.currentDestination?.route)
+        session.shot("$route-$look")
+
+        val least = 48 * rule.activity.resources.displayMetrics.density - 1
+        for (node in rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()) {
+            val config = node.config
+            val label = config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty() +
+                config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty() + config.getOrNull(SemanticsActions.OnClick)?.label.orEmpty()
+            assertTrue("control without a name at ${node.boundsInRoot}", label.isNotBlank())
+            val touch = node.touchBoundsInRoot
+            assertTrue("$label is only ${touch.size}", maxOf(touch.width, node.size.width.toFloat()) >= least && maxOf(touch.height, node.size.height.toFloat()) >= least)
+        }
+        assertTrue(rule.onAllNodes(hasText("%1", substring = true)).fetchSemanticsNodes().isEmpty())
+    }
+}
+
+/** Uses the app the way a person does. */
+@RunWith(RobolectricTestRunner::class)
+class FlowTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun open(route: String, gateway: CoreEngineGateway = PreviewGateway(System.currentTimeMillis() / 1000)): Session {
+        RuntimeEnvironment.setQualifiers("en-w412dp-h915dp-xhdpi")
+        rule.activityRule.scenario.recreate()
+        return Session(rule, gateway, route = route)
+    }
+
+    private fun click(text: String) = rule.onAllNodesWithText(text).onFirst().performClick()
+
+    @Test
+    fun `phone sign in shows each step`() = with(open(Route.SIGN_IN)) {
+        rule.onNodeWithText(text(R.string.auth_send_code)).assertIsNotEnabled()
+        rule.onNode(hasSetTextAction()).performTextInput("+628120000001")
+        rule.onNodeWithText(text(R.string.auth_send_code)).assertIsEnabled().performClick()
+        rule.onNodeWithText(text(R.string.auth_code_sent, "+62 *** 0001")).assertIsDisplayed()
+        shot("flow-code")
+        rule.onNode(hasSetTextAction()).performTextInput("12345")
+        click(text(R.string.auth_check_code))
+        rule.onNodeWithText(text(R.string.auth_submit_password)).assertIsNotEnabled()
+        rule.onNode(hasSetTextAction()).performTextInput("secret")
+        click(text(R.string.auth_submit_password))
+        rule.onNodeWithText(text(R.string.auth_done)).assertIsDisplayed()
+        Unit
+    }
+
+    @Test
+    fun `qr code is replaced by a new one after it expired`() {
+        val gateway = FakeGateway()
+        gateway.run = { if (it is Command.StartQr) Reply.Qr("h", Secret("tg://login?token=x"), System.currentTimeMillis() / 1000 + 60) else failure(ErrorCode.AuthQr) }
+        val session = open(Route.SIGN_IN, FakeQr(gateway))
+        click(session.text(R.string.auth_use_qr))
+        session.shot("flow-qr")
+        gateway.run = { failure(ErrorCode.AuthQr) }
+        session.store.execute(Command.PollQr("h"))
+        rule.waitForIdle()
+        rule.onNodeWithText(session.text(R.string.auth_qr_expired)).assertIsDisplayed()
+        rule.onNodeWithText(session.text(R.string.auth_qr_new)).assertIsEnabled()
+    }
+
+    /** Keeps the running QR login waiting. Only a poll sent by the test fails. */
+    private class FakeQr(private val inner: FakeGateway) : CoreEngineGateway by inner {
+        private var polls = 0
+        override suspend fun execute(command: Command): Reply = if (command is Command.PollQr && polls++ == 0) Reply.QrPending else inner.execute(command)
+    }
+
+    @Test
+    fun `selecting files offers actions and trash asks first`() = with(open(Route.FILES)) {
+        rule.onNodeWithText("sample-photo.jpg").performClickLong()
+        shot("flow-selection")
+        val names = rule.onAllNodesWithText("sample-photo.jpg").fetchSemanticsNodes().size
+        assertTrue(names > 0)
+        assertEquals(setOf("f1"), vm.browse.value.selection)
+        rule.onNodeWithContentDescription(text(R.string.file_trash)).performClick()
+        shot("flow-trash")
+        assertTrue(rule.onAllNodes(isRoot()).fetchSemanticsNodes().size > 1)
+        Unit
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.performClickLong() {
+        performSemanticsLong()
+        rule.waitForIdle()
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.performSemanticsLong() {
+        val action = fetchSemanticsNode().config.getOrNull(SemanticsActions.OnLongClick)?.action
+        rule.runOnUiThread { assertTrue("no long press action", action?.invoke() == true) }
+    }
+
+    @Test
+    fun `search waits for typing to stop and shows matches`() = with(open(Route.FILES)) {
+        rule.runOnIdle { vm.type("report") }
+        rule.waitUntil(5_000) { vm.browse.value.searched == "report" }
+        rule.waitForIdle()
+        rule.onNodeWithText("sample-report.pdf").assertIsDisplayed()
+        assertTrue(rule.onAllNodesWithText("sample-photo.jpg").fetchSemanticsNodes().isEmpty())
+        shot("flow-search")
+    }
+
+    @Test
+    fun `pausing a transfer changes its actions`() = with(open(Route.TRANSFERS)) {
+        val pause = rule.onAllNodes(androidx.compose.ui.test.hasContentDescription(text(R.string.transfer_pause)))
+        assertEquals(1, pause.fetchSemanticsNodes().size)
+        pause.onFirst().performClick()
+        rule.waitForIdle()
+        assertTrue(pause.fetchSemanticsNodes().isEmpty())
+        assertEquals(0, store.state.value.activeTransfers)
+    }
+
+    @Test
+    fun `no bot can be added when all seats are taken`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.Channels, listOf(Channel("c", "Sample", true, 0, null, 90, null)))
+        gateway.answer(Query.Bots, listOf(Bot(1, "sample_bot", BotState.Healthy, null, 60, 5)))
+        gateway.answer(Query.Quota("c"), AdminQuota(49, 50))
+        val session = open(Route.BOTS, gateway)
+        val add = rule.onNodeWithContentDescription(session.text(R.string.bots_add))
+        add.assertIsEnabled()
+        rule.onNodeWithText(session.text(R.string.bots_quota_warning, "50")).assertIsDisplayed()
+        gateway.answer(Query.Quota("c"), AdminQuota(50, 50))
+        session.store.load(Query.Quota("c"))
+        rule.waitForIdle()
+        add.assertIsNotEnabled()
+        rule.onNodeWithText(session.text(R.string.bots_quota_full)).assertIsDisplayed()
+        session.shot("flow-bots-full")
+    }
+
+    @Test
+    fun `clearing previews asks first and leaves offline files out`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.StorageUse, runBlocking { PreviewGateway(NOW).query(Query.StorageUse) })
+        val session = open(Route.STORAGE, gateway)
+        val clear = rule.onAllNodesWithText(session.text(R.string.storage_clear))
+        clear[1].performClick()
+        assertTrue(gateway.executed.isEmpty())
+        session.shot("flow-clear")
+        val confirm = rule.onAllNodesWithText(session.text(R.string.storage_clear))
+        confirm[confirm.fetchSemanticsNodes().lastIndex].performClick()
+        rule.waitForIdle()
+        assertEquals(listOf<Command>(Command.ClearCache(id.telrus.drive.core.CacheCategory.Previews)), gateway.executed)
+    }
+
+    @Test
+    fun `controls without an engine function are off and explained`() {
+        val app = RuntimeEnvironment.getApplication()
+        val session = open(Route.SETUP, UniFFIEngineGateway(app.filesDir, app.cacheDir) {})
+        rule.onNodeWithText(session.text(R.string.setup_api_id)).performTextInput("12345")
+        rule.onAllNodes(hasSetTextAction())[1].performTextInput("0123456789abcdef0123456789abcdef")
+        rule.onNodeWithText(session.text(R.string.setup_format_ok)).assertIsDisplayed()
+        rule.onNodeWithText(session.text(R.string.action_save)).performScrollTo().assertIsNotEnabled()
+        assertFalse(session.store.state.value.apiSaved)
+    }
+
+    @Test
+    fun `failed list offers another try`() {
+        val gateway = FakeGateway()
+        val session = open(Route.PROXY, gateway)
+        rule.onNodeWithText(session.text(R.string.error_network)).assertIsDisplayed()
+        session.shot("flow-error")
+        gateway.answer(Query.Proxies, emptyList())
+        click(session.text(R.string.action_retry))
+        rule.onNodeWithText(session.text(R.string.proxy_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `magnet from another app is shown for review and not started`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.Transfers, emptyList())
+        val session = open(Route.FILES, gateway)
+        rule.runOnIdle { session.vm.incoming(android.net.Uri.parse("magnet:?xt=urn:btih:${"a".repeat(40)}")) }
+        rule.waitForIdle()
+        assertEquals(Route.TRANSFERS, session.nav.currentDestination?.route)
+        session.shot("flow-magnet")
+        assertTrue(gateway.executed.none { it is Command.DownloadTorrent })
+    }
+
+    @Test

@@ -1,0 +1,164 @@
+name: CI Android arm64
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["app-android/**", "rust/**", "windows/assets/i18n/**", "NOTICE-*.md", ".github/workflows/ci-android-arm64.yml"]
+  pull_request:
+    paths: ["app-android/**", "rust/**", "windows/assets/i18n/**", "NOTICE-*.md", ".github/workflows/ci-android-arm64.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # bring-up only
+  checks: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      LOGS: /tmp/android-logs
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Android SDK
+        run: |
+          mkdir -p "$LOGS"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" 2>&1 | tail -3 | tee "$LOGS/sdk.log"
+
+      - name: Rust toolchain
+        working-directory: rust
+        run: |
+          cargo --version
+          rustup target add aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          key: android-app
+
+      - name: Native library and Kotlin bindings
+        working-directory: rust
+        env:
+          RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
+        run: |
+          set -o pipefail
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          {
+            command -v cargo-ndk || RUSTFLAGS= cargo install cargo-ndk --version 4.1.2 --locked
+            command -v uniffi-bindgen || RUSTFLAGS= cargo install uniffi --version 0.33.0 --features cli --locked
+            main=../app-android/app/src/main
+            cargo ndk -t arm64-v8a --platform 26 -o "$main/jniLibs" build --release -p drive-ffi
+            uniffi-bindgen generate --library target/aarch64-linux-android/release/libdrive_ffi.so --language kotlin --no-format --out-dir "$main/uniffi"
+            find "$main/jniLibs" "$main/uniffi" -type f
+          } 2>&1 | tee "$LOGS/native.log"
+
+      - name: Generated text is up to date
+        run: python3 app-android/scripts/gen_strings.py --check
+
+      - name: Test
+        working-directory: app-android
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --stacktrace --continue 2>&1 | tee "$LOGS/test.log"
+
+      - name: Lint
+        if: success() || failure()
+        working-directory: app-android
+        run: |
+          set -o pipefail
+          ./gradlew :app:lintRelease 2>&1 | tee "$LOGS/lint.log"
+
+      - name: Release APK
+        if: success() || failure()
+        working-directory: app-android
+        run: |
+          set -o pipefail
+          # Signed with a key that exists only during this run. This is a test build, not a production release.
+          store="$RUNNER_TEMP/ci.p12"
+          pass=$(openssl rand -hex 24)
+          echo "::add-mask::$pass"
+          keytool -genkeypair -keystore "$store" -storetype PKCS12 -storepass "$pass" -alias ci -keyalg RSA -keysize 3072 -validity 30 \
+            -dname "CN=TelRus Drive CI test key" 2> /dev/null
+          TELRUS_KEYSTORE_FILE="$store" TELRUS_KEYSTORE_PASSWORD="$pass" TELRUS_KEY_ALIAS=ci TELRUS_KEY_PASSWORD="$pass" \
+            ./gradlew :app:assembleRelease 2>&1 | tee "$LOGS/release.log"
+          rm -f "$store"
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/TelRus-Drive-$version-android-arm64-v8a-test-signed.apk"
+          cd "$RUNNER_TEMP/apk" && sha256sum *.apk > SHA256SUMS.txt
+
+      - name: Check the APK
+        run: |
+          set -o pipefail
+          python3 app-android/scripts/check_apk.py "$RUNNER_TEMP"/apk/*.apk 2>&1 | tee "$LOGS/apk.log"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$RUNNER_TEMP"/apk/*.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$RUNNER_TEMP"/apk/*.apk
+
+      - name: Summary
+        run: |
+          {
+            echo "## Android test build"
+            echo; echo "Signed with a throwaway key made in this run. **Not a production release.**"
+            echo; echo '```'
+            cat "$LOGS/apk.log" "$RUNNER_TEMP/apk/SHA256SUMS.txt"
+            python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          total = bad = skipped = 0
+          for f in glob.glob("app-android/app/build/test-results/testDebugUnitTest/*.xml"):
+              s = E.parse(f).getroot().attrib
+              total += int(s["tests"]); bad += int(s["failures"]) + int(s["errors"]); skipped += int(s["skipped"])
+          print(f"unit and screen tests: {total}, failed {bad}, skipped {skipped}")
+          PY
+            echo '```'
+          } | tee "$LOGS/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64-test-apk
+          path: ${{ runner.temp }}/apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: success() || failure()
+        with:
+          name: android-screenshots
+          path: app-android/app/build/shots
+          if-no-files-found: ignore
+
+      # --- bring-up only
+      - name: Exchange
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/x/shots; cp -r "$LOGS" /tmp/x/logs; cp app-android/app/build/shots/*.png /tmp/x/shots/ || true
+          cp -r app-android/app/build/test-results/testDebugUnitTest /tmp/x/logs/results || true
+          cp app-android/app/build/reports/lint-results-release.txt app-android/app/src/main/uniffi/uniffi/drive_ffi/*.kt /tmp/x/logs/ || true
+          cd /tmp/x && tar czf x.tgz logs shots
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          repo = os.environ["GITHUB_REPOSITORY"]
+          def api(path, body):
+              p = subprocess.run(["gh", "api", "--method", "POST", f"repos/{repo}/{path}", "--input", "-"], input=json.dumps(body).encode(), capture_output=True)
+              print(p.stderr.decode()[:400]); return json.loads(p.stdout or "{}")
+          data = open("x.tgz", "rb").read()
+          sha = api("git/blobs", {"content": base64.b64encode(data).decode(), "encoding": "base64"}).get("sha", "none")
+          api("check-runs", {"name": "android-exchange", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral", "output": {"title": sha, "summary": sha}})
+          PY

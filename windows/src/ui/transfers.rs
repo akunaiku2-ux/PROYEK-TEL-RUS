@@ -39,17 +39,20 @@ impl App {
             }
         });
         if self.slot(ui, &slot, &Query::Transfers) {
-            ui.horizontal(|ui| {
+            let speed: u64 = items.iter().filter(|t| t.state == TransferState::Running).map(|t| t.speed).sum();
+            let total = (speed > 0).then(|| RichText::new(self.tf("transfer_total_speed", &[&format::speed(speed, self.lang)])).color(p.text_muted));
+            let roomy = ui.available_width() >= 640.0;
+            ui.horizontal_wrapped(|ui| {
                 let mut filter = self.transfer_filter;
                 choice(ui, &p, &mut filter, &TransferFilter::ALL.map(|(f, key)| (f, self.t(key))));
                 self.transfer_filter = filter;
-                let speed: u64 = items.iter().filter(|t| t.state == TransferState::Running).map(|t| t.speed).sum();
-                if speed > 0 {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(self.tf("transfer_total_speed", &[&format::speed(speed, self.lang)])).color(p.text_muted));
-                    });
+                if roomy && let Some(total) = total.clone() {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.label(total));
                 }
             });
+            if !roomy && let Some(total) = total {
+                ui.label(total);
+            }
             ui.add_space(space::S);
             let shown: Vec<&Transfer> = items.iter().filter(|t| self.transfer_filter.matches(t)).collect();
             if shown.is_empty() {
