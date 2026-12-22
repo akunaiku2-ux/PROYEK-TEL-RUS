@@ -101,6 +101,8 @@ impl Screen {
     }
 }
 
+type Picked = (Pick, Vec<PathBuf>);
+
 /// What a file dialog was opened for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {
@@ -147,7 +149,7 @@ pub struct App {
     pub forms: onboarding::Forms,
     pub viewer: preview::Viewer,
 
-    picks: (Sender<(Pick, Vec<PathBuf>)>, Receiver<(Pick, Vec<PathBuf>)>),
+    picks: (Sender<Picked>, Receiver<Picked>),
     tray: Option<tray::Tray>,
     watch: Option<watcher::FolderWatch>,
     watched: Vec<(String, PathBuf)>,

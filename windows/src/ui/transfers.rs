@@ -79,7 +79,7 @@ impl App {
                 ui.label(icon(source, 17.0, p.text_muted));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let id = || t.id.clone();
-                                        if t.state.can_cancel() && icon_button(ui, &p, icons::X, self.t("transfer_cancel"), self.engine.provides(func::CANCEL)).clicked() {
+                    if t.state.can_cancel() && icon_button(ui, &p, icons::X, self.t("transfer_cancel"), self.engine.provides(func::CANCEL)).clicked() {
                         self.dialog = Some(Dialog::Confirm(Confirm {
                             title: self.tf("transfer_cancel_confirm", &[&t.name]),
                             body: "transfer_cancel_body",
