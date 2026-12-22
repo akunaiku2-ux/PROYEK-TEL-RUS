@@ -153,7 +153,10 @@ fn official_handshake_reproduces_byte_exact() {
 #[test]
 fn factor_pq_matches_official_sample() {
     let fixture = load_fixture();
-    let (p, q) = must(pq::factor_pq(fixture.constants.pq_value.into()), "faktorisasi");
+    let (p, q) = must(
+        pq::factor_pq(fixture.constants.pq_value.into()),
+        "faktorisasi",
+    );
     assert_eq!(p, fixture.constants.p_value);
     assert_eq!(q, fixture.constants.q_value);
     assert!(pq::factor_pq(17).is_err(), "prima harus ditolak");
