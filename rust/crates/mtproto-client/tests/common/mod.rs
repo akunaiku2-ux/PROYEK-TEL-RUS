@@ -208,7 +208,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     reader.align4().map_err(err_core)?;
     let q_field = reader.read_tl_bytes().map_err(err_core)?.to_vec();
     reader.align4().map_err(err_core)?;
-    if p_field != MOCK_P.to_be_bytes() || q_field != MOCK_Q.to_be_bytes() {
+    if p_field[..] != MOCK_P.to_be_bytes()[4..] || q_field[..] != MOCK_Q.to_be_bytes()[4..] {
         return Err(format!(
             "p/q tidak sesuai: p_field={p_field:02x?} q_field={q_field:02x?} pos={}",
             reader.position()
@@ -228,10 +228,10 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     if read_tl_vec(&mut inner_reader)? != pq_value.to_be_bytes() {
         return Err("pq inner tidak sama dengan resPQ".into());
     }
-    if read_tl_vec(&mut inner_reader)? != MOCK_P.to_be_bytes() {
+    if read_tl_vec(&mut inner_reader)?[..] != MOCK_P.to_be_bytes()[4..] {
         return Err("p inner tidak sama".into());
     }
-    if read_tl_vec(&mut inner_reader)? != MOCK_Q.to_be_bytes() {
+    if read_tl_vec(&mut inner_reader)?[..] != MOCK_Q.to_be_bytes()[4..] {
         return Err("q inner tidak sama".into());
     }
     if read_arr16(&mut inner_reader)? != nonce {
