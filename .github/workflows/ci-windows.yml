@@ -11,7 +11,7 @@ on:
   workflow_call:
 
 permissions:
-  contents: write
+  contents: read
   checks: write
 
 concurrency:
@@ -32,7 +32,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Toolchain from windows/rust-toolchain.toml
         run: |
@@ -40,7 +40,7 @@ jobs:
           rustup toolchain install
           rustc -vV
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: windows
 
@@ -159,7 +159,7 @@ jobs:
             echo '```'
           } | tee "$RUNNER_TEMP/logs/summary.md" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: windows-portable
           path: |
@@ -167,30 +167,33 @@ jobs:
             ${{ runner.temp }}/package/*.zip.sha256
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: success() || failure()
         with:
           name: windows-screenshots
           path: ${{ runner.temp }}/shots
           if-no-files-found: ignore
 
-      # --- bring-up only
-      - name: Exchange
-        if: always()
+      # Raw logs need a sign-in, so the end of a failed step is also published as a check.
+      - name: Publish failure log
+        if: failure()
+        continue-on-error: true
+        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
+          LOG_DIR: ${{ runner.temp }}/logs
         run: |
-          cp -r src "$RUNNER_TEMP/orig"; cargo fmt || true
-          mkdir -p "$RUNNER_TEMP/logs/fmt" && cp -r src build.rs "$RUNNER_TEMP/logs/fmt/"; cp Cargo.lock "$RUNNER_TEMP/logs/"
-          cd "$RUNNER_TEMP"
-          tar czf x.tgz logs $( [ -d shots ] && echo shots )
           python - <<'PY'
-          import base64, json, os, subprocess
-          repo = os.environ["GITHUB_REPOSITORY"]
-          def api(path, body):
-              p = subprocess.run(["gh", "api", "--method", "POST", f"repos/{repo}/{path}", "--input", "-"], input=json.dumps(body).encode(), capture_output=True)
-              print(p.stderr.decode()[:400]); return json.loads(p.stdout or "{}")
-          data = open("x.tgz", "rb").read()
-          sha = api("git/blobs", {"content": base64.b64encode(data).decode(), "encoding": "base64"}).get("sha", "none")
-          api("check-runs", {"name": "win-exchange", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral", "output": {"title": sha, "summary": sha}})
+          import json, os, pathlib, subprocess
+          parts = []
+          for name in ['fmt', 'clippy', 'test', 'release', 'preview', 'package', 'run', 'pure']:
+              file = pathlib.Path(os.environ["LOG_DIR"], name + ".log")
+              if file.exists():
+                  parts.append(f"## {name}\n```\n{file.read_text(encoding='utf-8', errors='replace')[-7000:]}\n```")
+          body = {
+              "name": "windows-failure-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral",
+              "output": {"title": "End of each log", "summary": "\n".join(parts)[-64000:] or "no log"},
+          }
+          subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+                         input=json.dumps(body).encode(), stdout=subprocess.DEVNULL, check=True)
           PY
