@@ -73,7 +73,6 @@ android {
 
     lint {
         abortOnError = true
-        textReport = true
         checkDependencies = false
     }
 

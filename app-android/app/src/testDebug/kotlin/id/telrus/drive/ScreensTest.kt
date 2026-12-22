@@ -106,7 +106,7 @@ class ScreensTest(private val look: Look, private val route: String) {
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
-        fun cases() = Look.entries.flatMap { look -> routes.map { arrayOf(look, it) } }
+        fun cases() = Look.entries.flatMap { look -> routes.map { arrayOf<Any>(look, it) } }
     }
 
     @get:Rule
@@ -301,5 +301,4 @@ class FlowTest {
         session.shot("flow-magnet")
         assertTrue(gateway.executed.none { it is Command.DownloadTorrent })
     }
-
-    @Test
+}
