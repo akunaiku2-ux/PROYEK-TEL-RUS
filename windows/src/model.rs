@@ -414,6 +414,8 @@ pub enum Data {
 }
 
 /// Everything the interface asks the engine to do.
+///
+/// `LimitSpeed` is in bytes per second, zero for no limit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     SetApi { id: i32, hash: Secret },
@@ -455,7 +457,6 @@ pub enum Command {
     Cancel(String),
     Retry(String),
     PauseAll,
-    /// Bytes per second for all downloads together. Zero removes the limit.
     LimitSpeed(u64),
     ResumeAll,
     ProbeLink(String),

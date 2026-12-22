@@ -112,6 +112,7 @@ pub struct ProxyForm {
     active: bool,
 }
 
+/// `SpeedLimit` is in bytes per second: zero for no limit, nothing before a choice.
 pub enum Dialog {
     Confirm(Confirm),
     Leave,
@@ -130,7 +131,6 @@ pub enum Dialog {
     Torrent(TorrentForm),
     Proxy(ProxyForm),
     Note { id: String, text: String },
-    /// Bytes per second, zero for no limit, nothing before a choice.
     SpeedLimit(Option<u64>),
 }
 
@@ -380,8 +380,8 @@ impl App {
                 self.dialog_title(ui, self.t("transfer_limit"));
                 muted(ui, &p, self.t("transfer_limit_note"));
                 const MIB: u64 = 1 << 20;
-                let labels = [0, MIB, 2 * MIB, 5 * MIB, 10 * MIB, 20 * MIB]
-                    .map(|v| (Some(v), if v == 0 { self.t("transfer_limit_none").to_string() } else { format::speed(v, self.lang) }));
+                let labels =
+                    [0, MIB, 2 * MIB, 5 * MIB, 10 * MIB, 20 * MIB].map(|v| (Some(v), if v == 0 { self.t("transfer_limit_none").to_string() } else { format::speed(v, self.lang) }));
                 choice(ui, &p, limit, &labels.each_ref().map(|(v, label)| (*v, label.as_str())));
                 let answer = self.footer(ui, Footer { action: "action_save", kind: Kind::Primary, ready: limit.is_some(), function: Some(func::LIMIT_SPEED), entered });
                 self.finish(answer, || Command::LimitSpeed(limit.unwrap_or_default()))
