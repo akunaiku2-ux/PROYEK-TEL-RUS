@@ -46,6 +46,7 @@ jobs:
           echo "C:\\Strawberry\\perl\\bin" >> "$GITHUB_PATH"
           echo "C:\\Strawberry\\c\\bin" >> "$GITHUB_PATH"
           echo "C:\\Program Files\\NASM" >> "$GITHUB_PATH"
+          echo "PATH=/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH" >> "$GITHUB_ENV"
 
       # TEMPORER (dihapus setelah lock tergenerasi): --locked menolak lock
       # usang akibat perubahan dependensi drive-core (M3). Regen + commit.

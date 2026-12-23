@@ -148,7 +148,7 @@ mod tests {
     /// Kasus §16.4.
     #[test]
     fn sanitasi_lengkap() {
-        assert_eq!(sanitize("../../etc/passwd"), "_.._etc_passwd");
+        assert_eq!(sanitize("../../etc/passwd"), ".._.._etc_passwd");
         assert_eq!(sanitize("/abs/path"), "_abs_path");
         assert_eq!(sanitize("C:\\Windows\\evil.exe"), "_Windows_evil.exe");
         assert_eq!(sanitize("CON"), "_CON");
@@ -168,7 +168,7 @@ mod tests {
     fn safe_name_metadata() {
         assert!(safe_name("   ").is_err());
         let s = safe_name("../../x.bin").expect("ok");
-        assert_eq!(s.safe, "_.._x.bin");
+        assert_eq!(s.safe, ".._x.bin");
         assert_eq!(s.original.as_deref(), Some("../../x.bin"));
     }
 

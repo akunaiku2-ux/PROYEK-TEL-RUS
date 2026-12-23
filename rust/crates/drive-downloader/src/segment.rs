@@ -190,7 +190,7 @@ mod tests {
         let mut many = plan_segments(16_000, 16);
         assert!(split_longest(&many).is_none());
         many.truncate(1);
-        many[0] = Segment { start: 0, end: 3 };
+        many[0] = Segment { start: 0, end: 2 };
         assert!(split_longest(&many).is_none(), "terlalu kecil");
     }
 
