@@ -178,11 +178,11 @@ Nomor E.164. Kirim ulang hanya setelah batas engine. Aksi IME `Done` mengirim la
 Nomor, kode dan kata sandi tidak dicatat di log dan tidak disimpan.
 
 ### Aksesibilitas
-Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard. Kesalahan validasi pada kolom autentikasi tersedia sebagai teks pendamping sekaligus properti error semantik untuk pembaca layar. Saat kode masuk tiba, informasi tujuan pengiriman diumumkan sebagai live region sopan.
+Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard. Kesalahan validasi pada kolom autentikasi tersedia sebagai teks pendamping sekaligus properti error semantik untuk pembaca layar. Pengiriman kode dan kedaluwarsa QR diumumkan sebagai live region sopan.
 
 ### Test
 - Unit dan state: Transisi login, hitung mundur OTP, 2FA salah, QR kedaluwarsa (keduanya).
-- UI Android: `ScreensTest` memverifikasi aksi IME `Done` mengirim telepon, kode, dan kata sandi melalui alur autentikasi, tidak mengirim saat fungsi engine belum tersedia, mengosongkan kata sandi setelah dikirim, mengekspos kesalahan validasi telepon/kode lewat semantik aksesibilitas, dan memeriksa bahwa pemberitahuan kode memakai live region sopan.
+- UI Android: `ScreensTest` memverifikasi aksi IME `Done` mengirim telepon, kode, dan kata sandi melalui alur autentikasi, tidak mengirim saat fungsi engine belum tersedia, mengosongkan kata sandi setelah dikirim, mengekspos kesalahan validasi telepon/kode lewat semantik aksesibilitas, serta menguji live region sopan untuk pemberitahuan kode dan kedaluwarsa QR.
 - UI umum: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
 - Failure path: mode tanpa engine digambar dan diperiksa.
 

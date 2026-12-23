@@ -363,7 +363,9 @@ class FlowTest {
         // The screen looks at the clock once a second.
         rule.mainClock.advanceTimeBy(1_500)
         rule.waitForIdle()
-        rule.onNodeWithText(session.text(R.string.auth_qr_expired)).assertIsDisplayed()
+        val expiredNotice = rule.onNodeWithText(session.text(R.string.auth_qr_expired))
+        expiredNotice.assertIsDisplayed()
+        assertEquals(LiveRegionMode.Polite, expiredNotice.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
         rule.onNodeWithText(session.text(R.string.auth_qr_new)).assertIsEnabled()
     }
 

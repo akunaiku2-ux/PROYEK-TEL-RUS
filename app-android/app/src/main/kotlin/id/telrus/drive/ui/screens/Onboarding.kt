@@ -217,7 +217,12 @@ private fun QrStep(step: AuthStep.Qr, expired: Boolean, run: (Command) -> Unit) 
     val store = LocalVm.current.store
     Muted(stringResource(R.string.auth_qr_help))
     if (expired) {
-        StatusLabel(R.drawable.ic_schedule, stringResource(R.string.auth_qr_expired), warning)
+        StatusLabel(
+            R.drawable.ic_schedule,
+            stringResource(R.string.auth_qr_expired),
+            warning,
+            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        )
         EngineButton(Fn.START_QR, R.string.auth_qr_new, kind = Kind.Primary) { run(Command.StartQr) }
     } else {
         // Each call may wait inside the engine, so the next one starts only after the answer.
