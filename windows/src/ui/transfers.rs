@@ -4,7 +4,7 @@ use eframe::egui::{self, Align, Color32, Layout, RichText, Ui};
 
 use super::App;
 use super::dialogs::{Confirm, Dialog};
-use super::widgets::{Kind, badge, card, choice, empty, header, icon, icon_button, progress};
+use super::widgets::{Kind, badge, button, card, choice, empty, header, icon, icon_button, progress};
 use crate::model::{Command, Query, Transfer, TransferSource, TransferState, func};
 use crate::state::app_state::TransferFilter;
 use crate::state::format;
