@@ -22,6 +22,7 @@
 use std::io::{Read, Seek, SeekFrom, Write};
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::aes::cipher::consts::U12;
 use aes_gcm::{Aes256Gcm, Nonce};
 use zeroize::Zeroize;
 
@@ -146,7 +147,7 @@ fn seal_frame(
     let mut nonce_bytes = [0u8; 12];
     nonce_bytes[..FILE_SALT_BYTES].copy_from_slice(salt);
     nonce_bytes[FILE_SALT_BYTES..].copy_from_slice(&frame_index.to_be_bytes());
-    let nonce = <&Nonce>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
+    let nonce = <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
     let aad = aad_bytes(TDE1_VERSION, frame_index, is_last);
     cipher
         .encrypt(
@@ -171,7 +172,7 @@ fn open_frame(
     let mut nonce_bytes = [0u8; 12];
     nonce_bytes[..FILE_SALT_BYTES].copy_from_slice(salt);
     nonce_bytes[FILE_SALT_BYTES..].copy_from_slice(&frame_index.to_be_bytes());
-    let nonce = <&Nonce>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
+    let nonce = <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
     let aad = aad_bytes(TDE1_VERSION, frame_index, is_last);
     c.decrypt(
         nonce,
@@ -260,9 +261,9 @@ impl<W: Write> Tde1Writer<W> {
     /// Terima plain — buffer 1 MiB, seal otomatis saat frame berikutnya mulai.
     pub fn write_plain(&mut self, mut data: &[u8]) -> Tde1Result<()> {
         if self.finished {
-            return Err(Tde1Error::Io(std::io::Error::other(
-                "penulis TDE1 sudah finish",
-            )));
+            return Err(Tde1Error::Io(
+                std::io::Error::other("penulis TDE1 sudah finish").to_string(),
+            ));
         }
         self.plain_written = self
             .plain_written
@@ -374,7 +375,7 @@ impl<R: Read + Seek> Tde1Reader<R> {
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
                 return Err(Tde1Error::MissingLastFrame);
             }
-            Err(e) => return Err(Tde1Error::Io(e)),
+            Err(e) => return Err(Tde1Error::Io(e.to_string())),
         }
         let raw = u32::from_be_bytes(len_raw);
         let is_last = raw & LAST_BIT != 0;
@@ -387,7 +388,7 @@ impl<R: Read + Seek> Tde1Reader<R> {
             if e.kind() == std::io::ErrorKind::UnexpectedEof {
                 Tde1Error::TruncatedFrame { at: start }
             } else {
-                Tde1Error::Io(e)
+                Tde1Error::Io(e.to_string())
             }
         })?;
         let idx_u32: u32 = self
