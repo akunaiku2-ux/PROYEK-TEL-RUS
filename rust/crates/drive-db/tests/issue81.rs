@@ -19,7 +19,9 @@ fn part<'a>(file_id: &'a str, index: i64) -> NewPart<'a> {
         plain_offset: index * 512 * 1024,
         plain_size_bytes: 512 * 1024,
         stored_name: None,
-        uploaded_by_worker_id: Some("bot-1"),
+        // FK aktif: worker asli wajib ada di bot_workers — pakai NULL agar
+        // tes fokus pada invariant file/part (bukan manajemen worker).
+        uploaded_by_worker_id: None,
     }
 }
 
