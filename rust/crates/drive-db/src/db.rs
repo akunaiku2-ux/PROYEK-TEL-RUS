@@ -57,7 +57,7 @@ impl Db {
 
     /// Checkpoint WAL lalu tutup — setelah ini tidak ada WAL berisi data
     /// (uji "tanpa plaintext di file sampingan").
-    pub fn close(mut self) -> Result<(), DbError> {
+    pub fn close(self) -> Result<(), DbError> {
         let _ = self.conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
         Ok(())
     }
