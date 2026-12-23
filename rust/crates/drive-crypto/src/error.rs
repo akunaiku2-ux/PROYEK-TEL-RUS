@@ -1,7 +1,5 @@
 //! Tipe error terstruktur `drive-crypto` (CORE-HC-05: tanpa string bebas).
 
-use std::fmt;
-
 /// Error format file TDE1 — semua jalur penolakan malformed/truncated ketat.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Tde1Error {
@@ -52,9 +50,15 @@ pub enum Tde1Error {
     #[error("CSPRNG OS tidak tersedia: {0}")]
     Entropy(String),
 
-    /// Error I/O bawah.
+    /// Error I/O bawah (string agar turunan `Clone/Eq` tetap sah untuk tes).
     #[error("io TDE1: {0}")]
-    Io(#[from] std::io::Error),
+    Io(String),
+}
+
+impl From<std::io::Error> for Tde1Error {
+    fn from(e: std::io::Error) -> Self {
+        Self::Io(e.to_string())
+    }
 }
 
 /// Error blob backup kunci TDKB.
@@ -105,9 +109,6 @@ pub enum TdkbError {
     #[error("CSPRNG OS tidak tersedia: {0}")]
     Entropy(String),
 
-    /// Error I/O bawah.
-    #[error("io TDKB: {0}")]
-    Io(#[from] std::io::Error),
 }
 
 /// Alias memudahkan pemakaian internal.

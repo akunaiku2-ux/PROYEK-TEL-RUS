@@ -170,9 +170,11 @@ pub fn wrap_tdkb(
     let cipher = Aes256Gcm::new_from_slice(&derived).map_err(|_| TdkbError::AuthTagMismatch)?;
     let mut nonce_bytes = [0u8; NONCE_BYTES];
     getrandom::fill(&mut nonce_bytes).map_err(|e| TdkbError::Entropy(e.to_string()))?;
+    let nonce = <&Nonce>::try_from(&nonce_bytes[..])
+        .map_err(|_| TdkbError::AuthTagMismatch)?;
     let sealed = cipher
         .encrypt(
-            Nonce::from_slice(&nonce_bytes),
+            nonce,
             Payload {
                 msg: content_key,
                 aad: &header,
@@ -223,9 +225,10 @@ pub fn unwrap_tdkb(passphrase: &[u8], blob: &TdkbBlob) -> TdkbResult<[u8; 32]> {
         })?;
     let derived = derive_key(passphrase, parsed.salt, iterations);
     let cipher = Aes256Gcm::new_from_slice(&derived).map_err(|_| TdkbError::AuthTagMismatch)?;
+    let nonce = <&Nonce>::try_from(parsed.nonce).map_err(|_| TdkbError::MalformedBlob)?;
     let plain = cipher
         .decrypt(
-            Nonce::from_slice(parsed.nonce),
+            nonce,
             Payload {
                 msg: parsed.sealed,
                 aad: parsed.header,
