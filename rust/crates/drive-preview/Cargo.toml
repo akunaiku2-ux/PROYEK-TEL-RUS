@@ -4,4 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100.1"
 publish = false
-description = "Ekstraktor thumbnail Office/EPUB (ZIP+XML), catatan .md, nama file & globset."
+description = "Preview ZIP/XML (DOCX/XLSX/PPTX/ODF/EPUB) dengan guard anti zip-bomb, entity expansion, path traversal."
+
+[dependencies]
+globset = "=0.4.22"
+thiserror = "=2.0.21"
+zip = { version = "=9.10.1", default-features = false, features = ["deflate"] }
