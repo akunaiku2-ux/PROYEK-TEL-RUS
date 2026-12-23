@@ -1,7 +1,7 @@
 # TEMPORER (dihapus setelah lock tergenerasi — pola M0 Temp Gen Lock).
 # Tujuan: regenerasi windows/Cargo.lock setelah dependensi drive-core berubah
 # (M3) — --locked di ci-windows menolak lock usang.
-name: Temp Gen Windows Lock
+name: Temp Gen Windows Lock R2
 
 on:
   workflow_dispatch:
