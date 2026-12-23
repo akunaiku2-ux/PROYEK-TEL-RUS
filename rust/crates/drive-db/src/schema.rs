@@ -88,6 +88,8 @@ CREATE TABLE folders (
     created_at_ms    INTEGER NOT NULL,
     mtime_ms         INTEGER NOT NULL
 );
+-- Ekspresi dilarang di inline UNIQUE/PRIMARY KEY (SQLite); indeks unik
+-- ekspresi dibuat terpisah — satu-satunya cara yang didukung.
 CREATE UNIQUE INDEX folders_uniq
     ON folders (channel_group_id, IFNULL(parent_id, ''), name);
 
@@ -97,9 +99,10 @@ CREATE TABLE folder_tombstones (
     parent_id        TEXT,
     name             TEXT NOT NULL,
     deleted_at_ms    INTEGER NOT NULL,
-    deleted_by_device TEXT,
-    UNIQUE (channel_group_id, IFNULL(parent_id, ''), name)
+    deleted_by_device TEXT
 );
+CREATE UNIQUE INDEX folder_tombstones_uniq
+    ON folder_tombstones (channel_group_id, IFNULL(parent_id, ''), name);
 
 CREATE TABLE logical_files (
     id                  TEXT PRIMARY KEY,
