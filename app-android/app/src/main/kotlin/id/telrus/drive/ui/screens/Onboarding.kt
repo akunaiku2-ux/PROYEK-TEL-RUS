@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -183,13 +185,18 @@ private fun PhoneStep(ready: Boolean, canSubmit: Boolean, onSetup: () -> Unit, r
 @Composable
 private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSubmit: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var code by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
     val problem = Validate.code(code)
     val submit = { if (problem == null && ready && canSubmit) run(Command.SubmitCode(Secret(code))) }
+    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     Muted(
         stringResource(R.string.auth_code_sent, step.phoneMasked),
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
-    Input(code, { code = it.filter(Char::isDigit).take(6) }, R.string.auth_code, problem = problem, keyboard = KeyboardType.NumberPassword, onDone = submit)
+    Input(
+        code, { code = it.filter(Char::isDigit).take(6) }, R.string.auth_code,
+        modifier = Modifier.focusRequester(focusRequester), problem = problem, keyboard = KeyboardType.NumberPassword, onDone = submit,
+    )
     EngineButton(Fn.SUBMIT_CODE, R.string.auth_check_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null && ready, onClick = submit)
     if (resendIn > 0) {
         Text(
@@ -204,8 +211,13 @@ private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSub
 @Composable
 private fun PasswordStep(ready: Boolean, canSubmit: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var password by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
     val submit = { if (password.isNotEmpty() && ready && canSubmit) { run(Command.SubmitPassword(Secret(password))); password = "" } }
-    Input(password, { password = it }, R.string.auth_password, help = R.string.auth_password_help, secret = true, onDone = submit)
+    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
+    Input(
+        password, { password = it }, R.string.auth_password,
+        modifier = Modifier.focusRequester(focusRequester), help = R.string.auth_password_help, secret = true, onDone = submit,
+    )
     EngineButton(Fn.SUBMIT_PASSWORD, R.string.auth_submit_password, Modifier.fillMaxWidth(), Kind.Primary, enabled = password.isNotEmpty() && ready, onClick = submit)
 }
 

@@ -208,6 +208,27 @@ class FlowTest {
     }
 
     @Test
+    fun `auth moves focus to each newly requested credential`() {
+        val gateway = FakeGateway(run = {
+            when (it) {
+                is Command.StartPhone -> Reply.CodeSent("+62 *** 0001", 60)
+                is Command.SubmitCode -> Reply.PasswordNeeded
+                else -> Reply.SignedIn
+            }
+        })
+        val session = open(Route.SIGN_IN, gateway)
+
+        rule.onNodeWithText(session.text(R.string.auth_phone)).performTextInput("+628120000001")
+        click(session.text(R.string.auth_send_code))
+        val code = rule.onNodeWithText(session.text(R.string.auth_code))
+        assertTrue(code.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true)
+        code.performTextInput("12345")
+        code.performImeAction()
+        val password = rule.onNodeWithText(session.text(R.string.auth_password))
+        assertTrue(password.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true)
+    }
+
+    @Test
     fun `auth IME done submits phone code and password steps`() {
         val gateway = FakeGateway(run = {
             when (it) {
