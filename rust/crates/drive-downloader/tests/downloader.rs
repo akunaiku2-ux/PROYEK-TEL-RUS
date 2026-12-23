@@ -140,7 +140,7 @@ fn parse_range_header(v: &str, total: u64) -> Option<(u64, u64)> {
     let end: u64 = if b.is_empty() {
         total - 1
     } else {
-        b.parse().ok()?.min(total - 1)
+        b.parse::<u64>().ok()?.min(total - 1)
     };
     Some((start, end))
 }
