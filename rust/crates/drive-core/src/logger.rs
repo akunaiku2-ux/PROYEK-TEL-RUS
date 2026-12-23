@@ -162,7 +162,7 @@ pub fn redact(input: &str) -> String {
             i += 1;
         }
         let digits = i - start;
-        if digits >= 9 && digits <= 15 && (plus || digits >= 10) {
+        if (9..=15).contains(&digits) && (plus || digits >= 10) {
             // Cegah menelan angka tunggal di tengah UUID/hex: tetap hanya
             // digit murni di sekitarnya.
             let before_ok = start == 0 || !b[start - 1].is_ascii_alphanumeric();
@@ -321,12 +321,13 @@ fn percent_decode(s: &str) -> String {
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        if b[i] == b'%' && i + 3 <= b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
+        if b[i] == b'%'
+            && i + 3 <= b.len()
+            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16)
+        {
+            out.push(v);
+            i += 3;
+            continue;
         }
         out.push(b[i]);
         i += 1;
@@ -399,7 +400,7 @@ mod tests {
         );
         let entries = log.entries();
         assert_eq!(entries.len(), 3, "kapasitas 3");
-        assert_eq!(entries[0].message, "baris1 " + REDACTED);
+        assert_eq!(entries[0].message, format!("baris1 {REDACTED}"));
         assert!(entries[2].message.contains(REDACTED), "sensor saat tulis");
         assert!(!entries.iter().any(|e| e.message.contains("debug")));
         // Set level → debug ikut.
