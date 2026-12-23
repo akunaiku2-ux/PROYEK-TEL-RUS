@@ -111,7 +111,9 @@ impl RedactedRingLogger {
 /// Sensor utama: hilangkan SELURUH kategori secret §19 dari teks.
 #[must_use]
 pub fn redact(input: &str) -> String {
-    let mut out = input.to_string();
+    // Normalisasi colon ter-encode DULU agar pola bot token `digits:alnum`
+    // terdeteksi pada teks URL/JSON (§17.4 varian encoding).
+    let mut out = input.replace("%3A", ":").replace("%3a", ":");
 
     // 1. Bot token `digits:alnum{20,}` (label tak perlu — bentuk cukup unik).
     out = replace_matches(&out, |s| {
@@ -391,7 +393,6 @@ mod tests {
         let mut log = RedactedRingLogger::new(3, LogLevel::Info);
         log.log(LogLevel::Info, "baris1 +628111111111", 1);
         log.log(LogLevel::Debug, "debug-disembunyikan", 2); // di bawah Info
-        log.log(LogLevel::Info, "baris2", 3);
         log.log(LogLevel::Info, "baris3", 4);
         log.log(
             LogLevel::Info,

@@ -11,7 +11,9 @@ on:
   workflow_call:
 
 permissions:
-  contents: read
+  # contents:write dibutuhkan langkah TEMP regen lock (commit otomatis);
+  # dikembalikan ke read setelah langkah TEMP dihapus.
+  contents: write
   checks: write
 
 concurrency:
