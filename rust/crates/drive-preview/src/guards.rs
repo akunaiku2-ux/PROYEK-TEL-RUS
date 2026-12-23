@@ -68,7 +68,12 @@ impl Budget {
     }
 
     /// Catat satu entry hasil ekstraksi — semua guard dicek DI SINI.
-    pub fn account(&mut self, name: &str, uncompressed: u64, compressed: u64) -> Result<(), PreviewError> {
+    pub fn account(
+        &mut self,
+        name: &str,
+        uncompressed: u64,
+        compressed: u64,
+    ) -> Result<(), PreviewError> {
         self.entries += 1;
         if self.entries > self.limits.max_entries {
             return Err(PreviewError::TooManyEntries(self.limits.max_entries));
@@ -91,7 +96,9 @@ impl Budget {
         }
         self.total = self.total.saturating_add(uncompressed);
         if self.total > self.limits.max_total_bytes {
-            return Err(PreviewError::TotalExpandedTooLarge(self.limits.max_total_bytes));
+            return Err(PreviewError::TotalExpandedTooLarge(
+                self.limits.max_total_bytes,
+            ));
         }
         if self.started.elapsed() > self.limits.max_duration {
             return Err(PreviewError::TimeBudgetExceeded(
@@ -189,7 +196,9 @@ pub fn validate_type_magic(magic: &[u8], expected: ExpectedType) -> Result<(), P
         // PDF
         ExpectedType::Pdf => magic.starts_with(b"%PDF-"),
         // Tekstual (XML/MD/HTML) — cukup bukan biner tak dikenal.
-        ExpectedType::Text => magic.iter().all(|b| *b == b'\t' || *b == b'\n' || *b == b'\r' || (0x20..0x7F).contains(b) || *b >= 0x80),
+        ExpectedType::Text => magic.iter().all(|b| {
+            *b == b'\t' || *b == b'\n' || *b == b'\r' || (0x20..0x7F).contains(b) || *b >= 0x80
+        }),
     };
     if ok {
         Ok(())
@@ -279,17 +288,9 @@ mod tests {
     fn xml_guard() {
         let l = ExtractLimits::default();
         assert!(validate_xml(b"<a>ok</a>", &l).is_ok());
-        assert!(validate_xml(
-            b"<!DOCTYPE lolz [<!ENTITY lol \"lol\">]><a>&lol;</a>",
-            &l
-        )
-        .is_err());
+        assert!(validate_xml(b"<!DOCTYPE lolz [<!ENTITY lol \"lol\">]><a>&lol;</a>", &l).is_err());
         assert!(validate_xml(b"<?xml version=\"1.0\"?><a>x</a>", &l).is_ok());
-        assert!(validate_xml(
-            b"<a xmlns=\"http://x' SYSTEM 'y\">z</a>",
-            &l
-        )
-        .is_err());
+        assert!(validate_xml(b"<a xmlns=\"http://x' SYSTEM 'y\">z</a>", &l).is_err());
     }
 
     /// Magic vs tipe.

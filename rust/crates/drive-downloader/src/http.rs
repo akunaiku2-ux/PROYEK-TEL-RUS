@@ -100,10 +100,9 @@ pub fn parse_url(raw: &str) -> Result<HttpUrl, DownloadError> {
         return Err(DownloadError::InvalidUrl("host kosong".into()));
     }
     let (host, port) = if let Some(p) = authority.rsplit_once(':') {
-        let port: u16 = p
-            .1
-            .parse()
-            .map_err(|_| DownloadError::InvalidUrl(format!("port tak sah: {}", p.1)))?;
+        let port: u16 =
+            p.1.parse()
+                .map_err(|_| DownloadError::InvalidUrl(format!("port tak sah: {}", p.1)))?;
         (p.0.to_string(), port)
     } else {
         (

@@ -119,7 +119,10 @@ fn batas_waktu() {
     // Sleep kecil agar elapsed > 1ns.
     std::thread::sleep(std::time::Duration::from_millis(2));
     let err = extract_preview(&zip, DocKind::Docx, limits).expect_err("waktu");
-    assert!(matches!(err, PreviewError::TimeBudgetExceeded(_)), "{err:?}");
+    assert!(
+        matches!(err, PreviewError::TimeBudgetExceeded(_)),
+        "{err:?}"
+    );
 }
 
 /// XLSX sharedStrings + ODF content.xml masuk daftar kandidat.

@@ -4,7 +4,9 @@
 use std::io::Read;
 
 use crate::error::PreviewError;
-use crate::guards::{Budget, ExtractLimits, ExpectedType, validate_entry_path, validate_type_magic, validate_xml};
+use crate::guards::{
+    Budget, ExpectedType, ExtractLimits, validate_entry_path, validate_type_magic, validate_xml,
+};
 
 /// Kandidat entry per jenis dokumen (diurutkan prioritas).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,7 +61,11 @@ pub struct PreviewText {
 pub const MAX_PREVIEW_CHARS: usize = 8 * 1024;
 
 /// Ekstrak preview dari byte dokumen.
-pub fn extract_preview(bytes: &[u8], kind: DocKind, limits: ExtractLimits) -> Result<PreviewText, PreviewError> {
+pub fn extract_preview(
+    bytes: &[u8],
+    kind: DocKind,
+    limits: ExtractLimits,
+) -> Result<PreviewText, PreviewError> {
     if kind == DocKind::Markdown {
         validate_type_magic(bytes, ExpectedType::Text)?;
         let text: String = bytes
@@ -79,8 +85,8 @@ pub fn extract_preview(bytes: &[u8], kind: DocKind, limits: ExtractLimits) -> Re
     // Seluruh jenis lain = arsip ZIP.
     validate_type_magic(bytes, ExpectedType::Zip)?;
     let cursor = std::io::Cursor::new(bytes);
-    let mut archive = zip::ZipArchive::new(cursor)
-        .map_err(|e| PreviewError::InvalidZip(e.to_string()))?;
+    let mut archive =
+        zip::ZipArchive::new(cursor).map_err(|e| PreviewError::InvalidZip(e.to_string()))?;
     let mut budget = Budget::new(limits);
 
     // Scan SELURUH entry dulu: guard path + ukuran/total/rasio untuk SEMUA
@@ -159,12 +165,13 @@ pub fn extract_preview(bytes: &[u8], kind: DocKind, limits: ExtractLimits) -> Re
     }
 
     // XML dari Office/ODF/EPUB → strip tag; Markdown sudah ditangani.
-    let text = if target.ends_with(".xml") || target.ends_with(".xhtml") || target.ends_with(".html") {
-        validate_xml(&raw, &limits)?;
-        strip_tags(&raw)
-    } else {
-        String::from_utf8_lossy(&raw).to_string()
-    };
+    let text =
+        if target.ends_with(".xml") || target.ends_with(".xhtml") || target.ends_with(".html") {
+            validate_xml(&raw, &limits)?;
+            strip_tags(&raw)
+        } else {
+            String::from_utf8_lossy(&raw).to_string()
+        };
     let text: String = text.chars().take(MAX_PREVIEW_CHARS).collect();
 
     Ok(PreviewText {
