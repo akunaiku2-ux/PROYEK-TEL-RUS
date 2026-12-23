@@ -668,11 +668,12 @@ class FlowTest {
     }
 
     @Test
-    fun `diagnostics disclose when the app log is limited`() {
-        val session = open(Route.DIAGNOSTICS)
-        runBlocking { repeat(105) { session.store.fetch(Query.Settings) } }
+    fun `diagnostics disclose when the engine log is limited`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.EngineLog, List(108) { id.telrus.drive.core.LogLine(NOW + it, "engine line $it") })
+        val session = open(Route.DIAGNOSTICS, gateway)
 
-        val note = session.text(R.string.diag_logs_limited, 100, 105)
+        val note = session.text(R.string.diag_logs_limited, 100, 108)
         rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(note))
         rule.onNodeWithText(note).assertIsDisplayed()
     }
