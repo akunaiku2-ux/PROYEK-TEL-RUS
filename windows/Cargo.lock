@@ -3487,6 +3487,7 @@ dependencies = [
  "tokio",
  "toml",
  "tray-icon",
+ "webbrowser",
  "windows-sys 0.61.2",
  "winresource",
  "zeroize",

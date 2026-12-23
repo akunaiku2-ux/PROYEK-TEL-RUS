@@ -118,6 +118,20 @@ fn every_screen_draws_in_every_theme() {
 }
 
 #[test]
+fn setup_browser_failure_is_announced_without_blocking_setup() {
+    let mut b = bench(WIDE, false, |app| app.go(Screen::Setup));
+    b.app().open_api_site(|_| Ok(()));
+    assert!(b.app().store.toasts.is_empty());
+
+    b.app().open_api_site(|_| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no browser")));
+    b.settle();
+    assert_eq!(b.app().screen, Screen::Setup);
+    assert!(b.app().store.toasts.iter().any(|toast| toast.key == "setup_browser_unavailable"));
+    assert!(b.sees("No browser can open my.telegram.org"));
+    b.save("setup-browser-unavailable");
+}
+
+#[test]
 fn live_engine_shows_missing_functions_instead_of_data() {
     let mut b = bench(WIDE, true, |_| {});
     assert!(b.sees("Not available in this version"));

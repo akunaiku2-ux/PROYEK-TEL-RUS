@@ -1,12 +1,12 @@
 //! Welcome, API setup and sign-in.
 
-use eframe::egui::{self, Color32, OpenUrl, RichText, Ui};
+use eframe::egui::{self, Color32, RichText, Ui};
 use qrcodegen::{QrCode, QrCodeEcc};
 
 use super::widgets::{Field, Kind, badge, button, field, header, icon, muted, scroll};
 use super::{App, Screen};
 use crate::model::{Command, Secret, func};
-use crate::state::app_state::{AuthStep, remaining};
+use crate::state::app_state::{AuthStep, Tone, remaining};
 use crate::state::{format, validate};
 use crate::theme::icons;
 use crate::theme::palette::{semibold, space};
@@ -75,7 +75,7 @@ impl App {
             ui.set_max_width(ui.available_width().min(520.0));
             muted(ui, &p, self.t("setup_body"));
             if button(ui, &p, Kind::Quiet, Some(icons::EXTERNAL_LINK), self.t("setup_open_site"), true).clicked() {
-                ui.ctx().open_url(OpenUrl::new_tab(API_SITE));
+                self.open_api_site(webbrowser::open);
             }
             ui.add_space(space::S);
             let id = validate::api_id(&self.forms.api_id);
@@ -101,6 +101,12 @@ impl App {
                 }
             });
         });
+    }
+
+    pub(super) fn open_api_site(&mut self, open: impl FnOnce(&str) -> Result<(), std::io::Error>) {
+        if open(API_SITE).is_err() {
+            self.store.toast(Tone::Error, "setup_browser_unavailable", None, self.now);
+        }
     }
 
     pub(super) fn sign_in(&mut self, ui: &mut Ui) {
