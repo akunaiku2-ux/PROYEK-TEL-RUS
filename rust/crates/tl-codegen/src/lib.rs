@@ -9,6 +9,14 @@
 //!
 //! Skema tidak diperbarui otomatis — hanya lewat review manual (ADR 0002).
 
+pub mod ast;
+pub mod codec;
+pub mod crc;
+pub mod generator;
+pub mod lexer;
+pub mod parser;
+pub mod semantic;
+
 /// Layer skema resmi yang dipakai engine (lihat `schemas/README.md`).
 pub const TL_LAYER: i32 = 225;
 
@@ -24,6 +32,9 @@ pub const MAX_VECTOR_LEN: usize = 1 << 20;
 /// Batas total alokasi untuk satu objek hasil parse (byte).
 pub const MAX_TOTAL_BYTES: usize = 32 * 1024 * 1024;
 
+/// Batas jumlah definisi dalam satu skema (anti-DoS input raksasa).
+pub const MAX_DEFINITIONS: usize = 100_000;
+
 // Invarian konstanta dikunci saat KOMPILASI (const assertion):
 // gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
 // bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
@@ -32,4 +43,5 @@ const _: () = {
     assert!(MAX_DEPTH == 64);
     assert!(MAX_BYTES <= MAX_TOTAL_BYTES);
     assert!(MAX_VECTOR_LEN <= MAX_TOTAL_BYTES);
+    assert!(MAX_DEFINITIONS >= 10_000);
 };
