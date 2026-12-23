@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -200,7 +201,7 @@ class FlowTest {
             note.assertIsDisplayed()
             accent.assertIsNotEnabled()
         } else {
-            assertTrue(note.fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
+            rule.onAllNodesWithText(session.text(R.string.settings_palette_dynamic_note)).assertCountEquals(0)
             accent.assertIsEnabled()
         }
     }
