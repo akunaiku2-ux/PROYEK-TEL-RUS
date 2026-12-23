@@ -70,9 +70,7 @@ impl Tde1Key {
 
     /// Baca dari slice panjang tepat 32.
     pub fn try_from_slice(bytes: &[u8]) -> Result<Self, Tde1Error> {
-        let arr: [u8; 32] = bytes
-            .try_into()
-            .map_err(|_| Tde1Error::AuthTagMismatch)?;
+        let arr: [u8; 32] = bytes.try_into().map_err(|_| Tde1Error::AuthTagMismatch)?;
         Ok(Self(arr))
     }
 
@@ -127,8 +125,8 @@ pub fn encoded_file_size(plain_len: u64) -> u64 {
     }
     let full = plain_len / FRAME_PLAIN_BYTES as u64;
     let rem = plain_len % FRAME_PLAIN_BYTES as u64;
-    let mut size = (TDE1_HEADER_BYTES as u64)
-        .saturating_add(full.saturating_mul(ENCODED_FRAME_BYTES));
+    let mut size =
+        (TDE1_HEADER_BYTES as u64).saturating_add(full.saturating_mul(ENCODED_FRAME_BYTES));
     if rem > 0 {
         size = size.saturating_add(LEN_FIELD_BYTES as u64 + rem + TAG_BYTES as u64);
     }
@@ -143,8 +141,8 @@ fn seal_frame(
     is_last: bool,
     plain: &[u8],
 ) -> Result<Vec<u8>, Tde1Error> {
-    let cipher = Aes256Gcm::new_from_slice(key.as_bytes())
-        .map_err(|_| Tde1Error::AuthTagMismatch)?;
+    let cipher =
+        Aes256Gcm::new_from_slice(key.as_bytes()).map_err(|_| Tde1Error::AuthTagMismatch)?;
     let mut nonce_bytes = [0u8; 12];
     nonce_bytes[..FILE_SALT_BYTES].copy_from_slice(salt);
     nonce_bytes[FILE_SALT_BYTES..].copy_from_slice(&frame_index.to_be_bytes());
@@ -497,7 +495,12 @@ mod tests {
     /// Rumus O(1) konsisten dengan `encoded_file_size` total.
     #[test]
     fn layout_total_konsisten() {
-        for plain in [0u64, 1, FRAME_PLAIN_BYTES as u64 - 1, FRAME_PLAIN_BYTES as u64] {
+        for plain in [
+            0u64,
+            1,
+            FRAME_PLAIN_BYTES as u64 - 1,
+            FRAME_PLAIN_BYTES as u64,
+        ] {
             let total = encoded_file_size(plain);
             if plain == 0 {
                 assert_eq!(total, 33);

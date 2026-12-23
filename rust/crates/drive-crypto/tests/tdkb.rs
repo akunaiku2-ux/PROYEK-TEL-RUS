@@ -20,9 +20,14 @@ fn roundtrip_10k_cepat() {
 /// Round-trip penuh 600.000 iterasi (nilai kontrak §10.4).
 #[test]
 fn roundtrip_600k_penuh() {
-    let blob =
-        wrap_tdkb(b"pass-600k", &KEY, drive_crypto::TDKB_PBKDF2_ITERATIONS, "drive", SALT)
-            .expect("wrap 600k");
+    let blob = wrap_tdkb(
+        b"pass-600k",
+        &KEY,
+        drive_crypto::TDKB_PBKDF2_ITERATIONS,
+        "drive",
+        SALT,
+    )
+    .expect("wrap 600k");
     let opened = unwrap_tdkb(b"pass-600k", &blob).expect("unwrap 600k");
     assert_eq!(opened, KEY);
     // Salah passphrase → generik, tanpa detail kunci.

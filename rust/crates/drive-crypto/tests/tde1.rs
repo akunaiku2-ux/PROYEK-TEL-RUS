@@ -88,15 +88,13 @@ fn header_dan_layout_frame_aktual() {
     assert_eq!(raw0, (MIB + 16) as u32);
     // Frame kedua (1 byte): bit31 = is_last, cipher = 1 + 16.
     let off1 = ciphertext_start(1) as usize;
-    let raw1 = u32::from_be_bytes([
-        blob[off1],
-        blob[off1 + 1],
-        blob[off1 + 2],
-        blob[off1 + 3],
-    ]);
+    let raw1 = u32::from_be_bytes([blob[off1], blob[off1 + 1], blob[off1 + 2], blob[off1 + 3]]);
     assert_eq!(raw1, (1 + 16) | (1 << 31));
     // Total file = header + dua frame; panjang benar-benar terukur.
-    assert_eq!(blob.len(), TDE1_HEADER_BYTES + ENCODED_FRAME_BYTES as usize + 4 + 1 + 16);
+    assert_eq!(
+        blob.len(),
+        TDE1_HEADER_BYTES + ENCODED_FRAME_BYTES as usize + 4 + 1 + 16
+    );
     assert_eq!(blob.len() as u64, encoded_file_size(MIB as u64 + 1));
 }
 

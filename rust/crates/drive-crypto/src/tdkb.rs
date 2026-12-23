@@ -17,8 +17,8 @@ use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use zeroize::Zeroize;
 
-use crate::error::{TdkbError, TdkbResult};
 use crate::TDKB_SALT_BYTES;
+use crate::error::{TdkbError, TdkbResult};
 
 /// Magic pembuka blob.
 pub const TDKB_MAGIC: &[u8; 4] = b"TDKB";
@@ -98,8 +98,8 @@ impl TdkbBlob {
                 max: TDKB_ITER_MAX,
             });
         }
-        let hint_len = u16::from_be_bytes([self.0[OFF_HINT_LEN], self.0[OFF_HINT_LEN + 1]])
-            as usize;
+        let hint_len =
+            u16::from_be_bytes([self.0[OFF_HINT_LEN], self.0[OFF_HINT_LEN + 1]]) as usize;
         if hint_len > TDKB_HINT_MAX_BYTES {
             return Err(TdkbError::HintTooLong {
                 max: TDKB_HINT_MAX_BYTES,
@@ -167,8 +167,7 @@ pub fn wrap_tdkb(
     header.extend_from_slice(hint_bytes);
 
     let derived = derive_key(passphrase, &salt, iterations);
-    let cipher = Aes256Gcm::new_from_slice(&derived)
-        .map_err(|_| TdkbError::AuthTagMismatch)?;
+    let cipher = Aes256Gcm::new_from_slice(&derived).map_err(|_| TdkbError::AuthTagMismatch)?;
     let mut nonce_bytes = [0u8; NONCE_BYTES];
     getrandom::fill(&mut nonce_bytes).map_err(|e| TdkbError::Entropy(e.to_string()))?;
     let sealed = cipher
@@ -223,8 +222,7 @@ pub fn unwrap_tdkb(passphrase: &[u8], blob: &TdkbBlob) -> TdkbResult<[u8; 32]> {
             max: TDKB_ITER_MAX,
         })?;
     let derived = derive_key(passphrase, parsed.salt, iterations);
-    let cipher = Aes256Gcm::new_from_slice(&derived)
-        .map_err(|_| TdkbError::AuthTagMismatch)?;
+    let cipher = Aes256Gcm::new_from_slice(&derived).map_err(|_| TdkbError::AuthTagMismatch)?;
     let plain = cipher
         .decrypt(
             Nonce::from_slice(parsed.nonce),
@@ -256,7 +254,10 @@ mod tests {
         let bytes = blob.as_bytes();
         assert_eq!(&bytes[..4], b"TDKB");
         assert_eq!(bytes[4], 1);
-        assert_eq!(u32::from_be_bytes([bytes[5], bytes[6], bytes[7], bytes[8]]), 10_000);
+        assert_eq!(
+            u32::from_be_bytes([bytes[5], bytes[6], bytes[7], bytes[8]]),
+            10_000
+        );
         assert_eq!(&bytes[9..25], &[9u8; 16]);
         assert_eq!(u16::from_be_bytes([bytes[25], bytes[26]]), 4);
         assert_eq!(&bytes[27..31], b"hint");
