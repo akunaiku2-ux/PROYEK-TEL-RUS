@@ -259,7 +259,10 @@ mod tests {
     fn rate_limit_jujur() {
         let mut s = ScannerState::new(2, 500);
         s.process_page(
-            vec![file(1, "a", Provenance::Exact), file(2, "b", Provenance::Exact)],
+            vec![
+                file(1, "a", Provenance::Exact),
+                file(2, "b", Provenance::Exact),
+            ],
             10_000,
         )
         .expect("p1");
