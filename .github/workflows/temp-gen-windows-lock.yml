@@ -5,6 +5,8 @@ name: Temp Gen Windows Lock R2
 
 on:
   workflow_dispatch:
+  repository_dispatch:
+    types: [gen-windows-lock]
   push:
     branches: ["arena/72999a7f-proyek-tel-rus"]
 
