@@ -206,7 +206,7 @@ pub fn parse_torrent(bytes: &[u8]) -> Result<TorrentMeta, DownloadError> {
             files.push(TorrentFile {
                 path: safe_path,
                 original_path: format!("{name}/{original_path}"),
-                length,
+                length: length.max(0) as u64,
             });
         }
     } else if let Some((_, v)) = info_map.iter().find(|(k, _)| k == "length") {
@@ -214,7 +214,7 @@ pub fn parse_torrent(bytes: &[u8]) -> Result<TorrentMeta, DownloadError> {
         files.push(TorrentFile {
             path: format!("{name}/{name}"),
             original_path: name.clone(),
-            length,
+            length: length.max(0) as u64,
         });
     }
     if files.is_empty() {
@@ -230,7 +230,7 @@ pub fn parse_torrent(bytes: &[u8]) -> Result<TorrentMeta, DownloadError> {
 
 /// Seleksi file berdasarkan indeks (0-based) — tanpa path asli dipakai.
 #[must_use]
-pub fn select_files(meta: &TorrentMeta, only: &[usize]) -> Vec<&TorrentFile> {
+pub fn select_files<'a>(meta: &'a TorrentMeta, only: &[usize]) -> Vec<&'a TorrentFile> {
     if only.is_empty() {
         return meta.files.iter().collect();
     }
@@ -270,7 +270,8 @@ impl SeedingPolicy {
 /// pemakaian di aplikasi: DHT off bisa dipilih, listen off untuk tes tanpa
 /// jaringan; tanpa `http-api`/`webui` (default-features=false §16.5).
 pub struct TorrentEngine {
-    session: librqbit::Session,
+    /// Session librqbit — `Arc` (API add_torrent tersedia pada Arc).
+    session: std::sync::Arc<librqbit::Session>,
     download_dir: PathBuf,
 }
 
@@ -423,7 +424,7 @@ fn parse_value(input: &[u8], pos: &mut usize) -> Result<Value, DownloadError> {
         b'l' => {
             *pos += 1;
             let mut out = Vec::new();
-            while *input.get(*pos) != Some(&b'e') {
+            while input.get(*pos) != Some(&b'e') {
                 if *pos >= input.len() {
                     return Err(DownloadError::Torrent("list tak berakhir".into()));
                 }
@@ -435,7 +436,7 @@ fn parse_value(input: &[u8], pos: &mut usize) -> Result<Value, DownloadError> {
         b'd' => {
             *pos += 1;
             let mut out: Vec<(String, Value)> = Vec::new();
-            while *input.get(*pos) != Some(&b'e') {
+            while input.get(*pos) != Some(&b'e') {
                 if *pos >= input.len() {
                     return Err(DownloadError::Torrent("dict tak berakhir".into()));
                 }
