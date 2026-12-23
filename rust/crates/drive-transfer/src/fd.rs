@@ -75,7 +75,9 @@ impl FdSource {
     /// # Safety
     /// Sama dengan [`BorrowedFile::from_raw_borrowed`].
     pub unsafe fn from_borrowed_raw(fd: RawFd) -> Result<Self, TransferError> {
-        Ok(Self::Borrowed(unsafe { BorrowedFile::from_raw_borrowed(fd) }?))
+        Ok(Self::Borrowed(unsafe {
+            BorrowedFile::from_raw_borrowed(fd)
+        }?))
     }
 
     /// Baca seluruh isi sumber (streaming, buffer kecil).
