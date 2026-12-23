@@ -681,6 +681,7 @@ class FlowTest {
         val engineNote = session.text(R.string.diag_logs_limited, 100, 108)
         rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(engineNote))
         rule.onNodeWithText(engineNote).assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("engine line 107"))
         rule.onNodeWithText("engine line 107").assertIsDisplayed()
     }
 
