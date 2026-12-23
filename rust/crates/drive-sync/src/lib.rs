@@ -1,23 +1,34 @@
-//! `drive-sync` — manifest, folder tree, snapshot, dan channel scanner.
+//! `drive-sync` — sinkronisasi lintas perangkat (Master Prompt §14).
 //!
-//! Tanggung jawab (Master Prompt §14): manifest JSON pada caption pesan, folder tree
-//! dengan tombstone, resolusi konflik + anti-echo `OwnWrites` (audit T6), snapshot
-//! indeks untuk pemulihan cepat, dan scanner channel yang tidak menghapus tulisan sendiri.
+//! Sumber kebenaran §14.1 (dokumen di `docs/contracts/sync-manifest.md`):
+//! - **Database lokal** (`drive-db`) = kebenaran untuk state perangkat ini.
+//! - **Manifest Telegram** (caption kompak) = kebenaran untuk perangkat lain.
+//! - **Snapshot** (`drive.index.snapshot`) = cache terverifikasi checksum —
+//!   rusak → rebuild scan, state lama dipertahankan.
+//! - **Event update** = notifikasi, bukan kebenaran.
+//!
+//! Modul murni tanpa jaringan/Telegram: pemanggil (drive-core/engine) yang
+//! menyediakan halaman pesan dan menulis hasil merge.
 
-/// Versi skema manifest file (kontrak; perubahan = keputusan kontrak).
-pub const MANIFEST_VERSION: u32 = 1;
+pub mod error;
+pub mod manifest;
+pub mod merge;
+pub mod ownwrites;
+pub mod scanner;
+pub mod snapshot;
 
-/// Versi skema state folder remote.
-pub const FOLDER_STATE_VERSION: u32 = 1;
-
-/// Jumlah entri minimum sebelum snapshot indeks dibuat ulang.
-pub const SNAPSHOT_MIN_ENTRIES: u64 = 100;
-
-// Invarian konstanta dikunci saat KOMPILASI (const assertion):
-// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
-// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
-const _: () = {
-    assert!(MANIFEST_VERSION == 1);
-    assert!(FOLDER_STATE_VERSION == 1);
-    assert!(SNAPSHOT_MIN_ENTRIES > 0);
+pub use error::SyncError;
+pub use manifest::{ManifestEntry, Provenance, MANIFEST_MAX_CHARS, MANIFEST_SCHEMA_VERSION};
+pub use merge::{
+    MergeDecision, MAX_CLOCK_SKEW_MS, Tombstone, merge_entry, ntp_offset_ms, normalize_ts,
+    tombstone_blocks,
+};
+pub use ownwrites::{OwnWrites, WriteOp, WriteOrigin};
+pub use scanner::{
+    AutoFolderKind, ImportSource, PageOutcome, ScannedFile, ScannerCheckpoint, ScannerState,
+    auto_folder_path, sanitize_segment,
+};
+pub use snapshot::{
+    RecoveryAction, SnapshotHeader, SnapshotStatus, checksum_hex, recovery_action,
+    SNAPSHOT_FORMAT_VERSION,
 };
