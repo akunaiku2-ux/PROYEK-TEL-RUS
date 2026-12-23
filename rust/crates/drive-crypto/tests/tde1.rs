@@ -124,11 +124,11 @@ fn seek_o1_acak_valid() {
     assert_eq!(ciphertext_start(0), TDE1_HEADER_BYTES as u64);
     assert_eq!(
         ciphertext_start(1),
-        TDE1_HEADER_BYTES as u64 + ENCODED_FRAME_BYTES as u64
+        TDE1_HEADER_BYTES as u64 + ENCODED_FRAME_BYTES
     );
     assert_eq!(
         ciphertext_start(2),
-        TDE1_HEADER_BYTES as u64 + 2 * ENCODED_FRAME_BYTES as u64
+        TDE1_HEADER_BYTES as u64 + 2 * ENCODED_FRAME_BYTES
     );
     let offsets = [
         0u64,
