@@ -72,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -431,13 +432,16 @@ fun Input(
     var touched by rememberSaveable { mutableStateOf(false) }
     var shown by remember { mutableStateOf(false) }
     val visible = problem.takeIf { touched && value.isNotEmpty() }
+    val validationMessage = visible?.let { stringResource(it) }
     OutlinedTextField(
         value = value,
         onValueChange = {
             touched = true
             onChange(it)
         },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics {
+            validationMessage?.let { error(it) }
+        },
         label = { Text(stringResource(label)) },
         supportingText = (visible ?: help)?.let { { Text(stringResource(it)) } },
         isError = visible != null,

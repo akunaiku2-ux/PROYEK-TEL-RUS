@@ -238,6 +238,26 @@ class FlowTest {
     }
 
     @Test
+    fun `auth validation errors are exposed to accessibility services`() {
+        val gateway = FakeGateway(run = { if (it is Command.StartPhone) Reply.CodeSent("+62 *** 0001", 60) else Reply.Done })
+        val session = open(Route.SIGN_IN, gateway)
+
+        val phone = rule.onNodeWithText(session.text(R.string.auth_phone))
+        phone.performClick()
+        phone.performTextInput("123")
+        val phoneError = rule.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Error)
+        assertEquals(session.text(R.string.invalid_phone), phoneError)
+
+        phone.performTextReplacement("+628120000001")
+        phone.performImeAction()
+        val code = rule.onNodeWithText(session.text(R.string.auth_code))
+        code.performClick()
+        code.performTextInput("12")
+        val codeError = rule.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Error)
+        assertEquals(session.text(R.string.invalid_code), codeError)
+    }
+
+    @Test
     fun `phone IME does not submit when engine method is unavailable`() {
         val gateway = FakeGateway(unavailableFunctions = setOf(Fn.START_PHONE))
         val session = open(Route.SIGN_IN, gateway)
