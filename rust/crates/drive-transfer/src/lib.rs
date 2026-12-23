@@ -7,6 +7,9 @@
 //! recovery dua sisi, dan verifikasi eksplisit sebelum `Completed`.
 
 pub mod error;
+/// FD streaming & kepemilikan — HANYA platform Unix/Android (SAF content URI,
+/// §13.4/§17.7); Windows tidak memiliki `RawFd` dan tidak memakai jalur ini.
+#[cfg(unix)]
 pub mod fd;
 pub mod planner;
 pub mod ring;
@@ -15,6 +18,7 @@ pub mod state;
 pub mod verify;
 
 pub use error::TransferError;
+#[cfg(unix)]
 pub use fd::FdSource;
 pub use planner::{AccountProfile, SlicePlan, plan_chunk_bytes, plan_slices, random_part_name};
 pub use ring::{RingConfig, encrypt_stream_to_slices, hash_streaming};

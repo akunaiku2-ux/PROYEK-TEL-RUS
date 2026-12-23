@@ -67,7 +67,7 @@ fn setup() -> (StreamServer, String, Vec<u8>, Tde1Key) {
         .collect();
     let blob = seal(&plain, key.clone(), [7; 8]);
     server
-        .register_source("obj1", Box::new(Tde1Source::open(blob, key).expect("open")))
+        .register_source("obj1", Box::new(Tde1Source::open(blob, key.clone()).expect("open")))
         .expect("register");
     let token = server.issue_token("obj1").expect("token");
     (server, token, plain, key)

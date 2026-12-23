@@ -4,10 +4,7 @@
 
 use std::fs::File;
 use std::io::Read;
-#[cfg(unix)]
 use std::os::fd::{AsRawFd, FromRawFd, IntoRawFd, RawFd};
-#[cfg(windows)]
-use std::os::windows::io::{AsRawFd, FromRawFd, IntoRawFd, RawFd};
 
 use crate::error::TransferError;
 

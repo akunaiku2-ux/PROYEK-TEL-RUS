@@ -39,7 +39,7 @@ impl DriveEngine {
             .entries()
             .into_iter()
             .map(|e| LogLine {
-                at_ms: e.at_ms,
+                at_ms: e.at_ms as i64,
                 level: format!("{:?}", e.level).to_lowercase(),
                 message: e.message,
             })
@@ -377,7 +377,7 @@ impl DriveEngine {
             .unwrap_or(0);
         Ok(StorageBreakdown {
             db_bytes,
-            cache_bytes,
+            cache_bytes: cache_bytes.max(0) as u64,
             pinned_bytes: 0,
         })
     }
