@@ -108,7 +108,6 @@ pub enum TdkbError {
     /// Gagal menghasilkan salt/nonce acak dari OS.
     #[error("CSPRNG OS tidak tersedia: {0}")]
     Entropy(String),
-
 }
 
 /// Alias memudahkan pemakaian internal.
