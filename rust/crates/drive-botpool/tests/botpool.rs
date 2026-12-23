@@ -275,12 +275,16 @@ fn peringatan_performa_sekali() {
     assert!(pool.check_performance().is_none(), "sekali saja");
     // Turun ke 10 → reset; naik lagi → warning baru.
     pool.set_state("b11", WorkerState::Disabled, now)
-        .expect("off");
+        .expect("off11");
+    pool.set_state("b10", WorkerState::Disabled, now)
+        .expect("off10");
+    assert_eq!(pool.active_count(), 10, "tepat 10 = di bawah ambang");
     assert!(
         pool.check_performance().is_none(),
         "<=10 reset, tanpa event"
     );
     pool.set_state("b11", WorkerState::Active, now).expect("on");
+    assert_eq!(pool.active_count(), 11);
     assert!(
         pool.check_performance().is_some(),
         "warning baru setelah reset"
