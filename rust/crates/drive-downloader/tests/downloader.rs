@@ -90,9 +90,7 @@ fn handle_conn(
             s.write_all(head.as_bytes())?;
         }
         "GET" => {
-            if range_supported
-                && let Some((a, b)) = range
-            {
+            if range_supported && let Some((a, b)) = range {
                 if a >= content.len() as u64 {
                     let head = format!(
                         "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nConnection: close\r\n\r\n",
