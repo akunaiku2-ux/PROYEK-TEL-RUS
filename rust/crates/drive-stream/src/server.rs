@@ -30,6 +30,15 @@ pub struct StreamServer {
     shared: Arc<Mutex<Shared>>,
 }
 
+/// Debug aman: hanya alamat — TIDAK pernah menampilkan token (§15.5).
+impl std::fmt::Debug for StreamServer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StreamServer")
+            .field("addr", &self.local_addr())
+            .finish_non_exhaustive()
+    }
+}
+
 impl StreamServer {
     /// Bind `127.0.0.1:0` (port ephemeral) — `0.0.0.0` DITOLAK §15.1.
     pub fn bind() -> Result<Self, StreamError> {

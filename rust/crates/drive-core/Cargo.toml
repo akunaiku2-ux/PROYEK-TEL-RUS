@@ -7,6 +7,17 @@ publish = false
 description = "Facade API publik tunggal (dipakai drive-ffi DAN windows/ secara langsung)."
 
 [dependencies]
+drive-botpool = { path = "../drive-botpool" }
+drive-crypto = { path = "../drive-crypto" }
+drive-db = { path = "../drive-db" }
+drive-downloader = { path = "../drive-downloader" }
+drive-preview = { path = "../drive-preview" }
+drive-stream = { path = "../drive-stream" }
+drive-sync = { path = "../drive-sync" }
+drive-transfer = { path = "../drive-transfer" }
+getrandom = "=0.4.4"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
 thiserror = "2.0.21"
 tokio = { version = "1.55.0", features = ["sync"] }
 
