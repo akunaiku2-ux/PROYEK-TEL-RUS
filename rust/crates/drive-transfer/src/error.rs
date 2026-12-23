@@ -64,6 +64,16 @@ pub enum TransferError {
     /// Kripto TDE1.
     #[error("TDE1: {0}")]
     Crypto(String),
+
+    /// Operasi database (drive-db).
+    #[error("DB: {0}")]
+    Db(String),
+}
+
+impl From<drive_db::DbError> for TransferError {
+    fn from(e: drive_db::DbError) -> Self {
+        Self::Db(e.to_string())
+    }
 }
 
 impl From<std::io::Error> for TransferError {

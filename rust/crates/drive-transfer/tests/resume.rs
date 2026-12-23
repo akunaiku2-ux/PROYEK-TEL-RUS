@@ -147,7 +147,7 @@ fn zero_scratch_pipeline() {
     .expect("encrypt");
     let joined: Vec<u8> = slices.iter().flatten().copied().collect();
     let mut reader =
-        drive_crypto::tde1::Tde1Reader::new(std::io::Cursor::new(joined), key).expect("reader");
+        drive_crypto::tde1::Tde1Reader::open(std::io::Cursor::new(joined), key).expect("reader");
     let mut back = Vec::new();
     std::io::Read::read_to_end(&mut reader, &mut back).expect("decode");
     assert_eq!(back, plain);

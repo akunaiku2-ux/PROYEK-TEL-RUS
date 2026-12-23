@@ -175,7 +175,7 @@ mod tests {
             }
             joined.extend_from_slice(s);
         }
-        let mut r = Tde1Reader::new(std::io::Cursor::new(joined), key).expect("reader");
+        let mut r = Tde1Reader::open(std::io::Cursor::new(joined), key).expect("reader");
         let mut back = Vec::new();
         std::io::Read::read_to_end(&mut r, &mut back).expect("decode");
         assert_eq!(back, plain);

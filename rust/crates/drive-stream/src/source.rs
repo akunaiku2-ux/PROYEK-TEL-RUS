@@ -29,7 +29,7 @@ impl Tde1Source {
     /// Buka blob: dekripsi sekali untuk mengukur panjang plain.
     pub fn open(blob: Vec<u8>, key: Tde1Key) -> Result<Self, StreamError> {
         let len = {
-            let mut r = Tde1Reader::new(Cursor::new(blob.clone()), key)
+            let mut r = Tde1Reader::open(Cursor::new(blob.clone()), key)
                 .map_err(|e| StreamError::Io(e.to_string()))?;
             let mut sink = Vec::new();
             std::io::Read::read_to_end(&mut r, &mut sink)
@@ -49,7 +49,7 @@ impl ByteSource for Tde1Source {
         if start >= self.len || buf.is_empty() {
             return Ok(0);
         }
-        let mut r = Tde1Reader::new(Cursor::new(self.blob.clone()), self.key)
+        let mut r = Tde1Reader::open(Cursor::new(self.blob.clone()), self.key)
             .map_err(|e| StreamError::Io(e.to_string()))?;
         r.seek_plain(start)
             .map_err(|e| StreamError::Io(e.to_string()))?;
@@ -85,7 +85,7 @@ impl CompositeTde1Source {
         let mut total = 0u64;
         for blob in blobs {
             let len = {
-                let mut r = Tde1Reader::new(Cursor::new(&blob), key)
+                let mut r = Tde1Reader::open(Cursor::new(&blob), key)
                     .map_err(|e| StreamError::Io(e.to_string()))?;
                 let mut sink = Vec::new();
                 std::io::Read::read_to_end(&mut r, &mut sink)
@@ -136,7 +136,7 @@ impl ByteSource for CompositeTde1Source {
         let mut filled = 0usize;
         while filled < buf.len() {
             let (blob, key, part_len) = self.parts[part_idx].clone();
-            let mut r = Tde1Reader::new(Cursor::new(blob), key)
+            let mut r = Tde1Reader::open(Cursor::new(blob), key)
                 .map_err(|e| StreamError::Io(e.to_string()))?;
             if local < part_len {
                 r.seek_plain(local)

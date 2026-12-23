@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::error::StreamError;
-use crate::range::{RangeResult, content_range, parse_range, status_for};
+use crate::range::{RangeResult, content_range, parse_range};
 use crate::source::ByteSource;
 use crate::token::{DEFAULT_TTL, TokenRegistry};
 
@@ -154,7 +154,7 @@ impl StreamServer {
             }
             head.extend_from_slice(&line);
             if head.len() > MAX_REQUEST_HEAD_BYTES {
-                return self.write_status(&mut reader.get_ref().clone(), 416, 0, None, "");
+                return self.write_status(reader.get_ref(), 416, 0, None, "");
             }
             if line == b"\r\n" || line == b"\n" {
                 break;
@@ -166,10 +166,10 @@ impl StreamServer {
         let parts: Vec<&str> = request_line.split_whitespace().collect();
         let (method, path) = match (parts.first().copied(), parts.get(1).copied()) {
             (Some(m), Some(p)) => (m.to_string(), p.to_string()),
-            _ => return self.write_status(&mut reader.get_ref().clone(), 400, 0, None, ""),
+            _ => return self.write_status(reader.get_ref(), 400, 0, None, ""),
         };
         if method != "GET" && method != "HEAD" {
-            return self.write_status(&mut reader.get_ref().clone(), 405, 0, None, "");
+            return self.write_status(reader.get_ref(), 405, 0, None, "");
         }
         // Header Range (multi-baris).
         let mut range_header: Option<String> = None;
@@ -186,7 +186,7 @@ impl StreamServer {
         let token = segs.next().unwrap_or_default().to_string();
         let object_id = segs.next().unwrap_or_default().to_string();
         if token.is_empty() || object_id.is_empty() || segs.next().is_some() {
-            return self.write_status(&mut reader.get_ref().clone(), 404, 0, None, "");
+            return self.write_status(reader.get_ref(), 404, 0, None, "");
         }
 
         // Validasi token → 403 (TANPA token di body/log).
@@ -197,13 +197,13 @@ impl StreamServer {
                 .map_err(|_| StreamError::Io("lock rusak".into()))?;
             if g.tokens.verify(&token, &object_id, Instant::now()).is_err() {
                 drop(g);
-                return self.write_status(&mut reader.get_ref().clone(), 403, 0, None, "");
+                return self.write_status(reader.get_ref(), 403, 0, None, "");
             }
             match g.sources.remove(&object_id) {
                 Some(src) => (src.plain_len(), Some(src)),
                 None => {
                     drop(g);
-                    return self.write_status(&mut reader.get_ref().clone(), 404, 0, None, "");
+                    return self.write_status(reader.get_ref(), 404, 0, None, "");
                 }
             }
         };
@@ -219,7 +219,7 @@ impl StreamServer {
                     if let Some(src) = source_boxed.take() {
                         self.return_source(object_id, src)?;
                     }
-                    return self.write_status(&mut reader.get_ref().clone(), 416, 0, None, "");
+                    return self.write_status(reader.get_ref(), 416, 0, None, "");
                 }
             },
         };
@@ -237,7 +237,7 @@ impl StreamServer {
         }
 
         // Tulis response.
-        let mut w = reader.get_ref().clone();
+        let mut w: &TcpStream = reader.get_ref();
         let reason = match status {
             200 => "OK",
             206 => "Partial Content",
@@ -277,7 +277,7 @@ impl StreamServer {
 
     fn write_status(
         &self,
-        stream: &mut TcpStream,
+        stream: &TcpStream,
         status: u16,
         _unused: usize,
         _content_range: Option<String>,
@@ -297,8 +297,9 @@ impl StreamServer {
         let resp = format!(
             "HTTP/1.1 {status} {reason}\r\nContent-Length: 0\r\nAccept-Ranges: bytes\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
         );
-        stream.write_all(resp.as_bytes())?;
-        stream.flush()?;
+        let mut w: &TcpStream = stream;
+        w.write_all(resp.as_bytes())?;
+        w.flush()?;
         Ok(())
     }
 }
