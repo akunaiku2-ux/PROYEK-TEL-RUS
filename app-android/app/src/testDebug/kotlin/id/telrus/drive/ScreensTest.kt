@@ -447,6 +447,7 @@ class FlowTest {
     @Test
     fun `search waits for typing to stop and shows matches`() = with(open(Route.FILES)) {
         rule.runOnIdle { vm.type("report") }
+        rule.onNodeWithText(text(R.string.files_search)).assertIsDisplayed()
         assertEquals("", vm.browse.value.searched)
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(AppViewModel.SEARCH_DELAY + 50))
         assertEquals("report", vm.browse.value.searched)
