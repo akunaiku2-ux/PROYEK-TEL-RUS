@@ -370,6 +370,8 @@ private fun Security(settings: AppSettings, set: ((AppSettings) -> AppSettings) 
     }
 }
 
+private const val DIAGNOSTIC_LOG_LIMIT = 100
+
 @Composable
 fun DiagnosticsScreen(onBack: () -> Unit) {
     val vm = LocalVm.current
@@ -397,14 +399,21 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
         R.string.diag_native to stringResource(native),
         R.string.diag_functions to stringResource(R.string.diag_functions_value, Fn.all.count(vm.store::provides).toString(), Fn.all.size.toString()),
     ).map { (name, value) -> Triple(name, stringResource(name), value) }
-    fun lines(log: List<LogLine>) = log.sortedByDescending { it.at }.take(100).map { "${format.clock(it.at)}  ${it.text}" }
-    val log = lines(state.log.asReversed())
-    val engineLines = engineLog.data?.let(::lines)
+    // Keep diagnostics rendering bounded; the app state retains a larger ring buffer for recent history.
+    fun lines(log: List<LogLine>) = log.sortedByDescending { it.at }.take(DIAGNOSTIC_LOG_LIMIT).map { "${format.clock(it.at)}  ${it.text}" }
+    val appLog = state.log.asReversed()
+    val log = lines(appLog)
+    val appLogLimitNote = if (appLog.size > log.size) stringResource(R.string.diag_logs_limited, log.size, appLog.size) else null
+    val engineLogLines = engineLog.data
+    val engineLines = engineLogLines?.let(::lines)
+    val engineLogLimitNote = if (engineLogLines != null && engineLines != null && engineLogLines.size > engineLines.size) {
+        stringResource(R.string.diag_logs_limited, engineLines.size, engineLogLines.size)
+    } else null
     Screen(
         stringResource(R.string.diag_title), onBack,
         actions = {
             GlyphButton(R.drawable.ic_content_copy, R.string.diag_copy) {
-                context.copyText((facts.map { "${it.second}: ${it.third}" } + "" + log + "" + engineLines.orEmpty()).joinToString("\n"), sensitive = false)
+                context.copyText((facts.map { "${it.second}: ${it.third}" } + "" + listOfNotNull(appLogLimitNote) + log + "" + listOfNotNull(engineLogLimitNote) + engineLines.orEmpty()).joinToString("\n"), sensitive = false)
                 vm.store.notify(Effect.Notify(R.string.diag_copied))
             }
         },
@@ -425,10 +434,12 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             item {
                 SectionTitle(R.string.diag_logs)
                 Muted(stringResource(if (log.isEmpty()) R.string.diag_logs_empty else R.string.diag_logs_note))
+                if (appLogLimitNote != null) Muted(appLogLimitNote)
             }
             items(log) { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
             item {
                 SectionTitle(R.string.diag_engine_log)
+                if (engineLogLimitNote != null) Muted(engineLogLimitNote)
                 when {
                     engineLines?.isEmpty() == true -> Muted(stringResource(R.string.diag_logs_empty))
                     engineLines == null && engineLog.error != null -> Muted(stringResource(R.string.diag_engine_log_missing))

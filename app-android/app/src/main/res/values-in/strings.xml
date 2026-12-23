@@ -514,6 +514,7 @@
     <string name="diag_logs">Log aplikasi</string>
     <string name="diag_logs_empty">Log masih kosong</string>
     <string name="diag_logs_note">Nomor telepon, token, dan hash dihapus sebelum log ditampilkan atau disalin.</string>
+    <string name="diag_logs_limited">Menampilkan %1$s baris log terbaru dari total %2$s.</string>
     <string name="diag_engine_log">Log engine</string>
     <string name="diag_engine_log_missing">Log engine tidak dapat dibaca.</string>
     <string name="diag_copy">Salin laporan</string>

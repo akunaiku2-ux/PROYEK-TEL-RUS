@@ -515,6 +515,7 @@
     <string name="diag_logs">App log</string>
     <string name="diag_logs_empty">The log is empty</string>
     <string name="diag_logs_note">Phone numbers, tokens and hashes are removed before anything is shown or copied.</string>
+    <string name="diag_logs_limited">Showing the latest %1$s of %2$s log lines.</string>
     <string name="diag_engine_log">Engine log</string>
     <string name="diag_engine_log_missing">The engine log could not be read.</string>
     <string name="diag_copy">Copy report</string>

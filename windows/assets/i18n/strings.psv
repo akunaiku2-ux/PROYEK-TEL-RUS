@@ -552,6 +552,7 @@ diag_functions_value | {0} of {1} | {0} dari {1}
 diag_logs | App log | Log aplikasi
 diag_logs_empty | The log is empty | Log masih kosong
 diag_logs_note | Phone numbers, tokens and hashes are removed before anything is shown or copied. | Nomor telepon, token, dan hash dihapus sebelum log ditampilkan atau disalin.
+diag_logs_limited | Showing the latest {0} of {1} log lines. | Menampilkan {0} baris log terbaru dari total {1}.
 diag_engine_log | Engine log | Log engine
 diag_engine_log_missing | The engine log could not be read. | Log engine tidak dapat dibaca.
 diag_copy | Copy report | Salin laporan

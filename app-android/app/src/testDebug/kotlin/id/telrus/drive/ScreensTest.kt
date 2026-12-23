@@ -668,6 +668,23 @@ class FlowTest {
     }
 
     @Test
+    fun `diagnostics disclose when app and engine logs are limited`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.EngineLog, List(108) { id.telrus.drive.core.LogLine(NOW + it, "engine line $it") })
+        val session = open(Route.DIAGNOSTICS, gateway)
+        runBlocking { repeat(105) { session.store.fetch(Query.Settings) } }
+
+        val appNote = session.text(R.string.diag_logs_limited, 100, 105)
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(appNote))
+        rule.onNodeWithText(appNote).assertIsDisplayed()
+
+        val engineNote = session.text(R.string.diag_logs_limited, 100, 108)
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(engineNote))
+        rule.onNodeWithText(engineNote).assertIsDisplayed()
+        rule.onNodeWithText("engine line 107").assertIsDisplayed()
+    }
+
+    @Test
     fun `engine parts have readable names`() = with(open(Route.DIAGNOSTICS)) {
         rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.diag_part_mtproto)))
         rule.onNodeWithText(text(R.string.diag_part_mtproto)).assertIsDisplayed()
