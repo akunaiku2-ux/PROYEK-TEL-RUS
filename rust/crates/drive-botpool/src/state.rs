@@ -130,18 +130,9 @@ mod tests {
     /// Self-transition selalu idempoten; terminal terkunci.
     #[test]
     fn transisi_idempoten_dan_terminal() {
-        assert_eq!(
-            WorkerState::Active.can_transition_to(WorkerState::Active),
-            true
-        );
-        assert_eq!(
-            WorkerState::Revoked.can_transition_to(WorkerState::Active),
-            false
-        );
-        assert_eq!(
-            WorkerState::Active.can_transition_to(WorkerState::FloodWait),
-            true
-        );
+        assert!(WorkerState::Active.can_transition_to(WorkerState::Active));
+        assert!(!WorkerState::Revoked.can_transition_to(WorkerState::Active));
+        assert!(WorkerState::Active.can_transition_to(WorkerState::FloodWait));
         assert!(WorkerState::Banned.is_terminal());
         assert!(WorkerState::Revoked.is_silent_signal());
         assert!(WorkerState::NotAdmin.is_silent_signal());

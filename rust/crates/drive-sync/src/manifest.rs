@@ -253,7 +253,7 @@ mod tests {
         let mut e = ManifestEntry::new("f", "n.txt", 0, 0);
         e.v = 99;
         assert!(e.validate().is_err());
-        let mut e = ManifestEntry::new("", "n.txt", 0, 0);
+        let e = ManifestEntry::new("", "n.txt", 0, 0);
         assert!(e.validate().is_err());
         let mut e = ManifestEntry::new("f", "n.txt", 0, 0);
         e.pc = 2;
