@@ -52,11 +52,12 @@ fn merge_lww_ntp_tombstone() {
     let mut remote = ManifestEntry::new("f1", "b.txt", 0, 1_200_000);
     remote.ts = 1_200_000;
 
-    // Tanpa NTP: remote (clock cepat) menang — keliru.
-    assert_eq!(
+    // Tanpa NTP: selisih 200 dtk ≤ skew + payload beda → konflik dilaporkan
+    // (jangan menebak menang/kalah tanpa bukti §14.3).
+    assert!(matches!(
         merge_entry(&local, &remote, 0, 0),
-        MergeDecision::TakeRemote
-    );
+        MergeDecision::ReportConflict { .. }
+    ));
     // Dengan NTP: remote ternyata lebih lama → lokal menang.
     assert_eq!(
         merge_entry(&local, &remote, 0, offset_b),
