@@ -147,7 +147,8 @@ fn seal_frame(
     let mut nonce_bytes = [0u8; 12];
     nonce_bytes[..FILE_SALT_BYTES].copy_from_slice(salt);
     nonce_bytes[FILE_SALT_BYTES..].copy_from_slice(&frame_index.to_be_bytes());
-    let nonce = <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
+    let nonce =
+        <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
     let aad = aad_bytes(TDE1_VERSION, frame_index, is_last);
     cipher
         .encrypt(
@@ -172,7 +173,8 @@ fn open_frame(
     let mut nonce_bytes = [0u8; 12];
     nonce_bytes[..FILE_SALT_BYTES].copy_from_slice(salt);
     nonce_bytes[FILE_SALT_BYTES..].copy_from_slice(&frame_index.to_be_bytes());
-    let nonce = <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
+    let nonce =
+        <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| Tde1Error::AuthTagMismatch)?;
     let aad = aad_bytes(TDE1_VERSION, frame_index, is_last);
     c.decrypt(
         nonce,

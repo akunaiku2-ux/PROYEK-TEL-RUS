@@ -24,7 +24,10 @@ fn evict_lru_dan_pin_selamat() {
     cache::cache_insert(&mut db, "c", "video", None, 30, false, 3).expect("c");
 
     let evicted = cache::cache_evict(&mut db, 50).expect("evict");
-    assert_eq!(evicted, vec!["a".to_string(), "b".to_string(), "c".to_string()]);
+    assert_eq!(
+        evicted,
+        vec!["a".to_string(), "b".to_string(), "c".to_string()]
+    );
     let keys = cache::cache_keys(&mut db).expect("keys");
     assert_eq!(keys, vec![("d".to_string(), true)]);
     assert!(cache::cache_total_bytes(&mut db).expect("total") <= 50);
@@ -52,7 +55,11 @@ fn touch_memperbarui_lru() {
     cache::cache_insert(&mut db, "y", "c", None, 30, false, 2).expect("y");
     cache::cache_touch(&mut db, "x", 9).expect("touch");
     let evicted = cache::cache_evict(&mut db, 30).expect("evict");
-    assert_eq!(evicted, vec!["y".to_string()], "y terlama setelah x disentuh");
+    assert_eq!(
+        evicted,
+        vec!["y".to_string()],
+        "y terlama setelah x disentuh"
+    );
     db.close().expect("tutup");
 }
 

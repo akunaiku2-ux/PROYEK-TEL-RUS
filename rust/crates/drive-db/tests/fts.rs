@@ -32,7 +32,9 @@ fn temp_db() -> (tempfile::TempDir, Db) {
 #[test]
 fn insert_dan_rename_sinkron() {
     let (dir, mut db) = temp_db();
-    let id = db.insert_file(&new_file("laporan-anggaran", None)).expect("insert");
+    let id = db
+        .insert_file(&new_file("laporan-anggaran", None))
+        .expect("insert");
     let hits = db.search_fts("laporan").expect("cari");
     assert_eq!(hits.len(), 1);
     assert_eq!(hits[0].0, id);
@@ -51,7 +53,9 @@ fn insert_dan_rename_sinkron() {
 #[test]
 fn trash_dan_restore() {
     let (_dir, mut db) = temp_db();
-    let id = db.insert_file(&new_file("foto-liburan", None)).expect("insert");
+    let id = db
+        .insert_file(&new_file("foto-liburan", None))
+        .expect("insert");
     assert_eq!(db.search_fts("liburan").expect("cari").len(), 1);
 
     db.set_file_trashed(&id, true).expect("trash");
@@ -74,7 +78,9 @@ fn trash_dan_restore() {
 fn move_tetap_terindeks() {
     let (_dir, mut db) = temp_db();
     let folder = db.upsert_folder("g1", None, "folder-x").expect("folder");
-    let id = db.insert_file(&new_file("dokumen-penting", None)).expect("insert");
+    let id = db
+        .insert_file(&new_file("dokumen-penting", None))
+        .expect("insert");
     db.move_file(&id, Some(&folder)).expect("move");
     let hits = db.search_fts("penting").expect("cari");
     assert_eq!(hits.len(), 1, "setelah pindah folder tetap terindeks");
@@ -87,7 +93,9 @@ fn move_tetap_terindeks() {
 #[test]
 fn delete_hapus_dari_fts() {
     let (_dir, mut db) = temp_db();
-    let id = db.insert_file(&new_file("sementara", None)).expect("insert");
+    let id = db
+        .insert_file(&new_file("sementara", None))
+        .expect("insert");
     db.delete_file_permanently(&id).expect("hapus");
     let hits = db.search_fts("sementara").expect("cari");
     assert!(hits.is_empty(), "delete harus membersihkan FTS: {hits:?}");
@@ -101,11 +109,15 @@ fn delete_hapus_dari_fts() {
 fn hash_tidak_masuk_indeks() {
     let (_dir, mut db) = temp_db();
     let hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-    db.insert_file(&new_file("berkas-unik", Some(hash))).expect("insert");
+    db.insert_file(&new_file("berkas-unik", Some(hash)))
+        .expect("insert");
     let by_name = db.search_fts("unik").expect("nama");
     assert_eq!(by_name.len(), 1);
     let by_hash = db.search_fts("e3b0c442").expect("hash");
-    assert!(by_hash.is_empty(), "hash tidak boleh terindeks: {by_hash:?}");
+    assert!(
+        by_hash.is_empty(),
+        "hash tidak boleh terindeks: {by_hash:?}"
+    );
     db.close().expect("tutup");
 }
 
@@ -113,7 +125,13 @@ fn hash_tidak_masuk_indeks() {
 #[test]
 fn query_kotor_tidak_error() {
     let (_dir, mut db) = temp_db();
-    for q in ["\"\"", "a OR", "NEAR(", "; DROP TABLE logical_files--", "***"] {
+    for q in [
+        "\"\"",
+        "a OR",
+        "NEAR(",
+        "; DROP TABLE logical_files--",
+        "***",
+    ] {
         let hits = db.search_fts(q).expect("query kotor harus aman");
         assert!(hits.is_empty(), "{q:?} → {hits:?}");
     }
@@ -128,7 +146,8 @@ fn query_kotor_tidak_error() {
 fn fts_terisolasi_per_akun() {
     let root = tempfile::tempdir().expect("tempdir");
     let mut a = Db::open_account(root.path(), "akun-a", &KEY).expect("a");
-    a.insert_file(&new_file("dokumen-akun-a", None)).expect("insert");
+    a.insert_file(&new_file("dokumen-akun-a", None))
+        .expect("insert");
     a.close().expect("tutup a");
 
     let mut b = Db::open_account(root.path(), "akun-b", &[0xB8; 32]).expect("b");

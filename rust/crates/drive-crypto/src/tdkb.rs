@@ -171,7 +171,8 @@ pub fn wrap_tdkb(
     let cipher = Aes256Gcm::new_from_slice(&derived).map_err(|_| TdkbError::AuthTagMismatch)?;
     let mut nonce_bytes = [0u8; NONCE_BYTES];
     getrandom::fill(&mut nonce_bytes).map_err(|e| TdkbError::Entropy(e.to_string()))?;
-    let nonce = <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| TdkbError::AuthTagMismatch)?;
+    let nonce =
+        <&Nonce<U12>>::try_from(&nonce_bytes[..]).map_err(|_| TdkbError::AuthTagMismatch)?;
     let sealed = cipher
         .encrypt(
             nonce,

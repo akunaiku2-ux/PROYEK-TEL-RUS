@@ -51,17 +51,19 @@ fn tanpa_plaintext_pada_file_sampingan() {
         assert_eq!(db.count_parts(&fid).expect("parts"), 0);
         db.close().expect("tutup + checkpoint");
     }
-    for name in ["index.db", "index.db-wal", "index.db-shm", "index.db-journal"] {
+    for name in [
+        "index.db",
+        "index.db-wal",
+        "index.db-shm",
+        "index.db-journal",
+    ] {
         let p = dir.path().join(name);
         if !p.exists() {
             continue;
         }
         let bytes = std::fs::read(&p).expect("baca file db");
         let hay = String::from_utf8_lossy(&bytes);
-        assert!(
-            !hay.contains(MARKER),
-            "marker plaintext bocor di {name}"
-        );
+        assert!(!hay.contains(MARKER), "marker plaintext bocor di {name}");
     }
     // Buka ulang dengan kunci benar → data terlihat (terenkripsi, bukan hilang).
     let mut db = Db::open(&path, &KEY_A).expect("buka ulang");

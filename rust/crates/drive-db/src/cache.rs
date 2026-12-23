@@ -26,7 +26,14 @@ pub fn cache_insert(
              category = excluded.category,
              ref_path = excluded.ref_path,
              size_bytes = excluded.size_bytes",
-        params![cache_key, category, ref_path, size_bytes, at_ms, i32::from(is_pinned)],
+        params![
+            cache_key,
+            category,
+            ref_path,
+            size_bytes,
+            at_ms,
+            i32::from(is_pinned)
+        ],
     )?;
     Ok(())
 }
@@ -41,11 +48,7 @@ pub fn cache_touch(db: &mut Db, cache_key: &str, at_ms: i64) -> Result<(), DbErr
 }
 
 /// Pin / unpin entri (pinned selamat dari evict).
-pub fn cache_set_pinned(
-    db: &mut Db,
-    cache_key: &str,
-    is_pinned: bool,
-) -> Result<(), DbError> {
+pub fn cache_set_pinned(db: &mut Db, cache_key: &str, is_pinned: bool) -> Result<(), DbError> {
     db.conn().execute(
         "UPDATE cache_entries SET is_pinned = ?2 WHERE cache_key = ?1",
         params![cache_key, i32::from(is_pinned)],

@@ -37,7 +37,10 @@ fn isolasi_penuh_antar_akun() {
 
     let mut b = Db::open_account(root.path(), "akun-b", &KEY_B).expect("akun b");
     let files = b.list_folder(None).expect("list b");
-    assert!(files.is_empty(), "akun B tidak boleh melihat data A: {files:?}");
+    assert!(
+        files.is_empty(),
+        "akun B tidak boleh melihat data A: {files:?}"
+    );
     let hits = b.search_fts("rahasia").expect("fts b");
     assert!(hits.is_empty(), "FTS B bersih: {hits:?}");
     b.close().expect("tutup b");
@@ -68,7 +71,10 @@ fn account_id_traversal_ditolak() {
     ];
     for bad in bad_ids {
         let err = validate_account_id(bad).expect_err("harus ditolak");
-        assert!(matches!(err, DbError::AccountIdInvalid), "{bad:?} → {err:?}");
+        assert!(
+            matches!(err, DbError::AccountIdInvalid),
+            "{bad:?} → {err:?}"
+        );
     }
     for good in ["a", "akun-1", "User_01", max_len.as_str()] {
         validate_account_id(good).expect("harus diterima");

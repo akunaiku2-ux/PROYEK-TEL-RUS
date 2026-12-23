@@ -28,8 +28,12 @@ fn setup() -> (tempfile::TempDir, Db, String, String, String) {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("index.db");
     let mut db = Db::open(&path, &KEY).expect("buka");
-    let folder_a = db.upsert_folder(GROUP, None, "Arsip-Lama").expect("folder a");
-    let folder_b = db.upsert_folder(GROUP, None, "Proyek-Baru").expect("folder b");
+    let folder_a = db
+        .upsert_folder(GROUP, None, "Arsip-Lama")
+        .expect("folder a");
+    let folder_b = db
+        .upsert_folder(GROUP, None, "Proyek-Baru")
+        .expect("folder b");
     let file_id = db
         .insert_file(&NewFile {
             name: "laporan-besar.pdf",
@@ -64,7 +68,8 @@ fn move_lalu_hapus_folder_lama() {
     assert_eq!(db.count_parts(&file_id).expect("parts setelah move"), 3);
 
     // 2. Hapus folder LAMA (berisi nol file setelah move).
-    db.delete_folder(&folder_a, Some("device-1")).expect("hapus folder");
+    db.delete_folder(&folder_a, Some("device-1"))
+        .expect("hapus folder");
 
     // 3. Folder lama TETAP terhapus + tombstone tercatat (anti-resurrect).
     let tombstones = db.list_folder_tombstones().expect("tombstone");
@@ -132,7 +137,8 @@ fn restore_folder_vs_konflik() {
     };
     db.delete_folder(&restored_id, None).expect("hapus kedua");
     let ts2 = db.list_folder_tombstones().expect("ts2").remove(0);
-    db.upsert_folder(GROUP, None, "Arsip-Lama").expect("penuhi nama");
+    db.upsert_folder(GROUP, None, "Arsip-Lama")
+        .expect("penuhi nama");
     let err = db.restore_folder(&ts2.id).expect_err("wajib konflik");
     assert!(matches!(err, DbError::TombstoneConflict(_)), "{err:?}");
     db.close().expect("tutup");

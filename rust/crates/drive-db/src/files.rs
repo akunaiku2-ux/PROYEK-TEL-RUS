@@ -326,9 +326,9 @@ impl Db {
         if expr.is_empty() {
             return Ok(Vec::new());
         }
-        let mut stmt = self
-            .conn()
-            .prepare("SELECT file_id, name FROM files_fts WHERE files_fts MATCH ?1 ORDER BY rank")?;
+        let mut stmt = self.conn().prepare(
+            "SELECT file_id, name FROM files_fts WHERE files_fts MATCH ?1 ORDER BY rank",
+        )?;
         let rows = stmt.query_map(params![expr], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let mut out = Vec::new();
         for row in rows {

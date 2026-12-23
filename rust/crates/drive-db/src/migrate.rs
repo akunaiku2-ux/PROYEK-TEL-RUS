@@ -37,11 +37,7 @@ pub fn apply(conn: &mut Connection, target: u32) -> Result<Vec<u32>, DbError> {
 
 /// Terapkan hingga versi tertinggi build ini.
 pub fn apply_latest(conn: &mut Connection) -> Result<Vec<u32>, DbError> {
-    let target = migrations()
-        .iter()
-        .map(|m| m.version)
-        .max()
-        .unwrap_or(0);
+    let target = migrations().iter().map(|m| m.version).max().unwrap_or(0);
     apply(conn, target)
 }
 
@@ -49,7 +45,9 @@ pub fn apply_latest(conn: &mut Connection) -> Result<Vec<u32>, DbError> {
 pub fn recorded_version(conn: &Connection) -> Result<u32, DbError> {
     conn.execute_batch(crate::schema::BOOTSTRAP)?;
     let v: Option<i64> = conn
-        .query_row("SELECT MAX(version) FROM schema_migrations", [], |r| r.get(0))
+        .query_row("SELECT MAX(version) FROM schema_migrations", [], |r| {
+            r.get(0)
+        })
         .optional()?
         .flatten();
     Ok(v.unwrap_or(0) as u32)
@@ -69,7 +67,8 @@ pub fn recorded_versions(conn: &Connection) -> Result<Vec<u32>, DbError> {
 
 /// Deteksi drift checksum + versi asing (downgrade build) SEBELUM menyentuh data.
 fn verify_recorded(conn: &Connection, known: &[Migration]) -> Result<(), DbError> {
-    let mut stmt = conn.prepare("SELECT version, checksum FROM schema_migrations ORDER BY version")?;
+    let mut stmt =
+        conn.prepare("SELECT version, checksum FROM schema_migrations ORDER BY version")?;
     let rows = stmt.query_map([], |r| {
         Ok((r.get::<_, i64>(0)? as u32, r.get::<_, String>(1)?))
     })?;
@@ -94,10 +93,11 @@ fn verify_recorded(conn: &Connection, known: &[Migration]) -> Result<(), DbError
 /// Satu migrasi = satu transaksi + postcondition wajib lulus.
 fn apply_one(conn: &mut Connection, m: &Migration) -> Result<(), DbError> {
     let tx = conn.transaction()?;
-    tx.execute_batch(m.sql).map_err(|e| DbError::MigrationFailed {
-        version: m.version,
-        reason: e.to_string(),
-    })?;
+    tx.execute_batch(m.sql)
+        .map_err(|e| DbError::MigrationFailed {
+            version: m.version,
+            reason: e.to_string(),
+        })?;
     let post: i64 = tx
         .query_row(m.postcondition, [], |r| r.get(0))
         .map_err(|e| DbError::MigrationFailed {
