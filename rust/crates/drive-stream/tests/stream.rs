@@ -3,7 +3,7 @@
 //! BrokenPipe pembatalan, bind hanya loopback.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, TcpListener};
+use std::net::{TcpListener, TcpStream};
 use std::time::Duration;
 
 use drive_crypto::tde1::{Tde1Key, Tde1Writer};
@@ -19,8 +19,7 @@ fn seal(plain: &[u8], key: Tde1Key, salt: [u8; 8]) -> Vec<u8> {
 
 /// Klien mentah: tulis request, baca seluruh response.
 fn http(host: u16, path: &str, extra: &str, body_want: usize) -> (u16, String, Vec<u8>) {
-    let mut stream =
-        TcpStream::connect(("127.0.0.1", host)).expect("connect");
+    let mut stream = TcpStream::connect(("127.0.0.1", host)).expect("connect");
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))
         .expect("timeout");
@@ -39,10 +38,7 @@ fn http(host: u16, path: &str, extra: &str, body_want: usize) -> (u16, String, V
             break;
         }
     }
-    let head_end = raw
-        .windows(4)
-        .position(|w| w == b"\r\n\r\n")
-        .expect("head") + 4;
+    let head_end = raw.windows(4).position(|w| w == b"\r\n\r\n").expect("head") + 4;
     let head = String::from_utf8_lossy(&raw[..head_end]).to_string();
     let status: u16 = head
         .lines()
@@ -66,7 +62,9 @@ fn http(host: u16, path: &str, extra: &str, body_want: usize) -> (u16, String, V
 fn setup() -> (StreamServer, String, Vec<u8>, Tde1Key) {
     let server = StreamServer::bind().expect("bind");
     let key = Tde1Key::from_bytes([0x42; 32]);
-    let plain: Vec<u8> = (0..(2 * 1024 * 1024 + 4321)).map(|i| (i % 250) as u8).collect();
+    let plain: Vec<u8> = (0..(2 * 1024 * 1024 + 4321))
+        .map(|i| (i % 250) as u8)
+        .collect();
     let blob = seal(&plain, key, [7; 8]);
     server
         .register_source("obj1", Box::new(Tde1Source::open(blob, key).expect("open")))
@@ -247,6 +245,10 @@ fn metode_ditolak() {
 /// Helper: pastikan `is_client_disconnect` mengklasifikasi putus dengan benar.
 #[test]
 fn klasifikasi_putus() {
-    assert!(is_client_disconnect(&drive_stream::StreamError::ClientDisconnected));
-    assert!(!is_client_disconnect(&drive_stream::StreamError::InvalidToken));
+    assert!(is_client_disconnect(
+        &drive_stream::StreamError::ClientDisconnected
+    ));
+    assert!(!is_client_disconnect(
+        &drive_stream::StreamError::InvalidToken
+    ));
 }

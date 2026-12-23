@@ -51,7 +51,8 @@ impl ByteSource for Tde1Source {
         }
         let mut r = Tde1Reader::new(Cursor::new(self.blob.clone()), self.key)
             .map_err(|e| StreamError::Io(e.to_string()))?;
-        r.seek_plain(start).map_err(|e| StreamError::Io(e.to_string()))?;
+        r.seek_plain(start)
+            .map_err(|e| StreamError::Io(e.to_string()))?;
         let want = (buf.len() as u64).min(self.len - start) as usize;
         let mut read = 0;
         while read < want {
@@ -226,7 +227,9 @@ mod tests {
     #[test]
     fn seek_lintas_frame() {
         let key = Tde1Key::from_bytes([1; 32]);
-        let plain: Vec<u8> = (0..(3 * 1024 * 1024 + 999)).map(|i| (i % 251) as u8).collect();
+        let plain: Vec<u8> = (0..(3 * 1024 * 1024 + 999))
+            .map(|i| (i % 251) as u8)
+            .collect();
         let blob = seal(&plain, key, [9; 8]);
         let mut src = Tde1Source::open(blob, key).expect("open");
         assert_eq!(src.plain_len(), plain.len() as u64);
@@ -235,7 +238,11 @@ mod tests {
             let mut buf = [0u8; 64];
             let n = src.read_at(off, &mut buf).expect("baca");
             assert!(n > 0, "off {off}");
-            assert_eq!(&buf[..n], &plain[off as usize..off as usize + n], "off {off}");
+            assert_eq!(
+                &buf[..n],
+                &plain[off as usize..off as usize + n],
+                "off {off}"
+            );
         }
         // Di luar batas → 0.
         let mut buf = [0u8; 8];
@@ -250,13 +257,25 @@ mod tests {
         let p0: Vec<u8> = vec![0x11; 600_000];
         let p1: Vec<u8> = (0..512_000u32).map(|i| (i % 200) as u8).collect();
         let p2: Vec<u8> = vec![0x33; 700_000];
-        let blobs = vec![seal(&p0, key, [1; 8]), seal(&p1, key, [2; 8]), seal(&p2, key, [3; 8])];
+        let blobs = vec![
+            seal(&p0, key, [1; 8]),
+            seal(&p1, key, [2; 8]),
+            seal(&p2, key, [3; 8]),
+        ];
         let mut c = CompositeTde1Source::new(blobs, key).expect("composite");
         let total = (600_000 + 512_000 + 700_000) as u64;
         assert_eq!(c.plain_len(), total);
         let full: Vec<u8> = [p0.as_slice(), p1.as_slice(), p2.as_slice()].concat();
         // Titik: dalam part0, tepat batas 0|1, dalam part1, batas 1|2, dalam part2.
-        for off in [0u64, 599_999, 600_000, 700_000, 1_111_999, 1_112_000, total - 5] {
+        for off in [
+            0u64,
+            599_999,
+            600_000,
+            700_000,
+            1_111_999,
+            1_112_000,
+            total - 5,
+        ] {
             let mut buf = [0u8; 32];
             let n = c.read_at(off, &mut buf).expect("baca");
             assert!(n > 0, "off {off}");

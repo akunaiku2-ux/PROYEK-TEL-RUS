@@ -3,7 +3,10 @@
 //! `saveBigFilePart` (>10 MiB) vs `saveFilePart`, nama part acak, kuota part.
 
 use crate::error::TransferError;
-use crate::{BOT_MAX_FILE_BYTES, MAX_PARTS_PREMIUM, MAX_PARTS_REGULAR, PREMIUM_MAX_FILE_BYTES, TELEGRAM_PART_BYTES};
+use crate::{
+    BOT_MAX_FILE_BYTES, MAX_PARTS_PREMIUM, MAX_PARTS_REGULAR, PREMIUM_MAX_FILE_BYTES,
+    TELEGRAM_PART_BYTES,
+};
 
 /// Chunk unggah default (deep §13).
 pub const DEFAULT_CHUNK_BYTES: u64 = 512 * 1024 * 1024;
@@ -101,7 +104,10 @@ pub struct SlicePlan {
 
 /// Rencana seluruh slice untuk satu file (urutan part stabil).
 #[must_use]
-pub fn plan_slices(size_bytes: u64, profile: &AccountProfile) -> Result<Vec<SlicePlan>, TransferError> {
+pub fn plan_slices(
+    size_bytes: u64,
+    profile: &AccountProfile,
+) -> Result<Vec<SlicePlan>, TransferError> {
     ensure_file_size(size_bytes, profile)?;
     let total = size_bytes.div_ceil(TELEGRAM_PART_BYTES);
     if total > profile.max_parts {
@@ -127,7 +133,10 @@ pub fn plan_slices(size_bytes: u64, profile: &AccountProfile) -> Result<Vec<Slic
     }
     // Invariant: jumlah + offset terakhir menutup file persis.
     debug_assert_eq!(
-        out.iter().map(|s| s.file_offset + s.len).last().unwrap_or(0),
+        out.iter()
+            .map(|s| s.file_offset + s.len)
+            .last()
+            .unwrap_or(0),
         size_bytes.max(0)
     );
     Ok(out)

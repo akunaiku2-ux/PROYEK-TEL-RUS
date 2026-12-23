@@ -55,12 +55,7 @@ impl TokenRegistry {
 
     /// Validasi token: ada, belum kedaluwarsa → scope object. Token salah =
     /// [`StreamError::InvalidToken`] — TANPA menyebut token di pesan.
-    pub fn verify(
-        &self,
-        token: &str,
-        object_id: &str,
-        now: Instant,
-    ) -> Result<(), StreamError> {
+    pub fn verify(&self, token: &str, object_id: &str, now: Instant) -> Result<(), StreamError> {
         let Some(e) = self.entries.get(token) else {
             return Err(StreamError::InvalidToken);
         };
@@ -129,10 +124,7 @@ mod tests {
         assert!(is_valid_token_shape(&t));
         assert!(r.verify(&t, "obj-1", now).is_ok());
         // Scope lain → tolak.
-        assert_eq!(
-            r.verify(&t, "obj-2", now),
-            Err(StreamError::InvalidToken)
-        );
+        assert_eq!(r.verify(&t, "obj-2", now), Err(StreamError::InvalidToken));
         // Kedaluwarsa → tolak.
         assert_eq!(
             r.verify(&t, "obj-1", now + DEFAULT_TTL + Duration::from_secs(1)),

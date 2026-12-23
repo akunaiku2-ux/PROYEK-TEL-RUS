@@ -9,18 +9,16 @@
 pub mod error;
 pub mod fd;
 pub mod planner;
-pub mod rollover;
 pub mod ring;
+pub mod rollover;
 pub mod state;
 pub mod verify;
 
 pub use error::TransferError;
 pub use fd::FdSource;
-pub use planner::{
-    AccountProfile, SlicePlan, plan_chunk_bytes, plan_slices, random_part_name,
-};
-pub use rollover::{RolloverDecision, RolloverStage, evaluate as evaluate_rollover};
+pub use planner::{AccountProfile, SlicePlan, plan_chunk_bytes, plan_slices, random_part_name};
 pub use ring::{RingConfig, encrypt_stream_to_slices, hash_streaming};
+pub use rollover::{RolloverDecision, RolloverStage, evaluate as evaluate_rollover};
 pub use state::{TransferMachine, TransferState};
 pub use verify::{UploadEvidence, VerifyOutcome, verify_upload};
 
@@ -75,11 +73,7 @@ pub fn is_part_done(db: &mut Db, job_id: &str, part_index: i64) -> bool {
 
 /// Reset seluruh progress job (§13.2: `file_id` berubah / session tidak
 /// valid → part lama TIDAK boleh dianggap terpakai).
-pub fn reset_progress(
-    db: &mut Db,
-    job_id: &str,
-    part_count: i64,
-) -> Result<(), TransferError> {
+pub fn reset_progress(db: &mut Db, job_id: &str, part_count: i64) -> Result<(), TransferError> {
     for i in 0..part_count {
         db.clear_part_progress(job_id, i)?;
     }

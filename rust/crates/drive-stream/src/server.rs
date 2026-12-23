@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use crate::error::StreamError;
 use crate::range::{RangeResult, content_range, parse_range, status_for};
 use crate::source::ByteSource;
-use crate::token::{TokenRegistry, DEFAULT_TTL};
+use crate::token::{DEFAULT_TTL, TokenRegistry};
 
 /// Batas koneksi stream konkuren (§15.4).
 pub const MAX_CONCURRENT_STREAMS: usize = 3;
@@ -219,13 +219,7 @@ impl StreamServer {
                     if let Some(src) = source_boxed.take() {
                         self.return_source(object_id, src)?;
                     }
-                    return self.write_status(
-                        &mut reader.get_ref().clone(),
-                        416,
-                        0,
-                        None,
-                        "",
-                    );
+                    return self.write_status(&mut reader.get_ref().clone(), 416, 0, None, "");
                 }
             },
         };
@@ -254,7 +248,10 @@ impl StreamServer {
             body.len()
         );
         if status == 206 {
-            head_out.push_str(&format!("Content-Range: {}\r\n", content_range(start, len, total)));
+            head_out.push_str(&format!(
+                "Content-Range: {}\r\n",
+                content_range(start, len, total)
+            ));
         }
         head_out.push_str("\r\n");
         w.write_all(head_out.as_bytes())?;

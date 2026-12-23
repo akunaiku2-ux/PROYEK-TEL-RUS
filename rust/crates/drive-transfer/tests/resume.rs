@@ -4,9 +4,8 @@
 
 use drive_db::Db;
 use drive_transfer::{
-    AccountProfile, RolloverStage, TransferState, evaluate_rollover, is_part_done,
-    plan_slices, record_part_success, reset_progress, verify_upload, UploadEvidence,
-    VerifyOutcome,
+    AccountProfile, RolloverStage, TransferState, UploadEvidence, VerifyOutcome, evaluate_rollover,
+    is_part_done, plan_slices, record_part_success, reset_progress, verify_upload,
 };
 
 const KEY: [u8; 32] = [0x77; 32];
@@ -68,8 +67,12 @@ fn auto_rollover_channel() {
         other => panic!("{other:?}"),
     }
     // Recovery dua sisi tidak pernah menghapus channel lama.
-    let rec = drive_transfer::rollover::recovery(RolloverStage::ChannelCreatedDbPending, true, false);
-    assert!(matches!(rec, drive_transfer::rollover::RecoveryAction::FinishLocalDb { .. }));
+    let rec =
+        drive_transfer::rollover::recovery(RolloverStage::ChannelCreatedDbPending, true, false);
+    assert!(matches!(
+        rec,
+        drive_transfer::rollover::RecoveryAction::FinishLocalDb { .. }
+    ));
 }
 
 /// Jalur penuh: plan → upload (simulasi) → verify OK → commit; verifikasi
@@ -108,7 +111,10 @@ fn alur_lengkap_verifikasi_wajib() {
     // Metadata hilang → repair-required, bukan Completed.
     let mut bad = evidence.clone();
     bad.metadata_complete = false;
-    assert!(matches!(verify_upload(&bad), VerifyOutcome::RepairRequired(_)));
+    assert!(matches!(
+        verify_upload(&bad),
+        VerifyOutcome::RepairRequired(_)
+    ));
     let mut bad = evidence;
     bad.actual_size += 1;
     assert!(matches!(verify_upload(&bad), VerifyOutcome::Failed(_)));
@@ -118,7 +124,10 @@ fn alur_lengkap_verifikasi_wajib() {
     m.transition(TransferState::Preparing).expect("1");
     m.transition(TransferState::ReadingSource).expect("2");
     m.transition(TransferState::Uploading).expect("3");
-    assert!(m.transition(TransferState::Completed).is_err(), "tanpa verifikasi");
+    assert!(
+        m.transition(TransferState::Completed).is_err(),
+        "tanpa verifikasi"
+    );
     m.transition(TransferState::Verifying).expect("4");
     m.transition(TransferState::CommittingMetadata).expect("5");
     m.transition(TransferState::Completed).expect("6");
@@ -129,12 +138,16 @@ fn alur_lengkap_verifikasi_wajib() {
 fn zero_scratch_pipeline() {
     let plain = vec![0x5Au8; 5 * 1024 * 1024 + 7];
     let key = drive_crypto::tde1::Tde1Key::from_bytes([4; 32]);
-    let slices =
-        drive_transfer::encrypt_stream_to_slices(std::io::Cursor::new(&plain), key, [5; 8], 512 * 1024)
-            .expect("encrypt");
+    let slices = drive_transfer::encrypt_stream_to_slices(
+        std::io::Cursor::new(&plain),
+        key,
+        [5; 8],
+        512 * 1024,
+    )
+    .expect("encrypt");
     let joined: Vec<u8> = slices.iter().flatten().copied().collect();
-    let mut reader = drive_crypto::tde1::Tde1Reader::new(std::io::Cursor::new(joined), key)
-        .expect("reader");
+    let mut reader =
+        drive_crypto::tde1::Tde1Reader::new(std::io::Cursor::new(joined), key).expect("reader");
     let mut back = Vec::new();
     std::io::Read::read_to_end(&mut reader, &mut back).expect("decode");
     assert_eq!(back, plain);

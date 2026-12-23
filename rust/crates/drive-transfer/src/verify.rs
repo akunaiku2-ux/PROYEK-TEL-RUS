@@ -85,9 +85,7 @@ pub fn verify_upload(e: &UploadEvidence) -> VerifyOutcome {
     // 5. Metadata Telegram — hilang = repair-required (bukan Completed,
     //    bukan gagal total: part sudah di server).
     if !e.metadata_complete {
-        return VerifyOutcome::RepairRequired(
-            "metadata Telegram part tidak lengkap".into(),
-        );
+        return VerifyOutcome::RepairRequired("metadata Telegram part tidak lengkap".into());
     }
     VerifyOutcome::Ok
 }
@@ -160,14 +158,17 @@ mod tests {
 
         let mut e = evidence_ok();
         e.metadata_complete = false;
-        assert!(matches!(verify_upload(&e), VerifyOutcome::RepairRequired(_)));
+        assert!(matches!(
+            verify_upload(&e),
+            VerifyOutcome::RepairRequired(_)
+        ));
 
         // Mesin: gagal → state Failed; lompat Completed tetap tertutup.
         let mut m = TransferMachine::new();
         m.transition(TransferState::Uploading).expect("up");
         m.transition(TransferState::Verifying).expect("ver");
-        let err = apply_outcome(&VerifyOutcome::Failed("x".into()), &mut m)
-            .expect_err("wajib gagal");
+        let err =
+            apply_outcome(&VerifyOutcome::Failed("x".into()), &mut m).expect_err("wajib gagal");
         assert!(matches!(err, TransferError::VerificationFailed(_)));
         assert_eq!(m.state, TransferState::Failed);
         assert!(m.transition(TransferState::Completed).is_err());

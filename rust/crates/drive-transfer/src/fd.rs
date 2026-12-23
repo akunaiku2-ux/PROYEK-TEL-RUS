@@ -38,18 +38,13 @@ impl BorrowedFile {
         // tidak berpindah — `File` hanya kendaraan baca, di-`into_raw_fd`
         // saat Drop sehingga fd TIDAK ikut ditutup.
         let file = unsafe { File::from_raw_fd(fd) };
-        Ok(Self {
-            inner: Some(file),
-        })
+        Ok(Self { inner: Some(file) })
     }
 
     /// fd mentah untuk I/O.
     #[must_use]
     pub fn as_raw(&self) -> RawFd {
-        self.inner
-            .as_ref()
-            .map(|f| f.as_raw_fd())
-            .unwrap_or(-1)
+        self.inner.as_ref().map(|f| f.as_raw_fd()).unwrap_or(-1)
     }
 }
 

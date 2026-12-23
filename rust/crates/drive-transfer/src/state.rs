@@ -94,19 +94,17 @@ impl TransferState {
             // Encrypting opsional: ReadingSource boleh langsung Uploading.
             S::ReadingSource => matches!(
                 to,
-                S::Encrypting
-                    | S::Uploading
-                    | S::Paused
-                    | S::Cancelling
-                    | S::Retrying
-                    | S::Failed
+                S::Encrypting | S::Uploading | S::Paused | S::Cancelling | S::Retrying | S::Failed
             ),
             S::Encrypting => matches!(
                 to,
                 S::Uploading | S::Paused | S::Cancelling | S::Retrying | S::Failed
             ),
             // Verifikasi WAJIB setelah upload — tidak ada jalan pintas.
-            S::Uploading => matches!(to, S::Verifying | S::Retrying | S::Paused | S::Cancelling | S::Failed),
+            S::Uploading => matches!(
+                to,
+                S::Verifying | S::Retrying | S::Paused | S::Cancelling | S::Failed
+            ),
             // Repair-required = Failed (bukan Completed §13.6).
             S::Verifying => matches!(to, S::CommittingMetadata | S::Retrying | S::Failed),
             S::CommittingMetadata => matches!(to, S::Completed | S::Retrying | S::Failed),
@@ -209,7 +207,8 @@ mod tests {
             .expect_err("tanpa verifikasi");
         assert!(matches!(err, TransferError::InvalidTransition { .. }));
         m.transition(TransferState::Verifying).expect("verifikasi");
-        m.transition(TransferState::CommittingMetadata).expect("commit");
+        m.transition(TransferState::CommittingMetadata)
+            .expect("commit");
         m.transition(TransferState::Completed).expect("selesai");
         // Terminal terkunci.
         assert!(m.transition(TransferState::Uploading).is_err());

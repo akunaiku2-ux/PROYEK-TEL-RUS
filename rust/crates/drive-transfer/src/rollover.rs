@@ -78,14 +78,16 @@ pub enum RecoveryAction {
 
 /// Tentukan pemulihan dari stage + hasil operasi terakhir.
 #[must_use]
-pub fn recovery(stage: RolloverStage, channel_created_ok: bool, db_saved_ok: bool) -> RecoveryAction {
+pub fn recovery(
+    stage: RolloverStage,
+    channel_created_ok: bool,
+    db_saved_ok: bool,
+) -> RecoveryAction {
     match (stage, channel_created_ok, db_saved_ok) {
         // Channel terbuat, DB gagal → jangan buat channel lagi; simpan lokal.
-        (RolloverStage::ChannelCreatedDbPending, true, false) => {
-            RecoveryAction::FinishLocalDb {
-                new_channel_id: String::new(),
-            }
-        }
+        (RolloverStage::ChannelCreatedDbPending, true, false) => RecoveryAction::FinishLocalDb {
+            new_channel_id: String::new(),
+        },
         // DB tersimpan tapi channel tak terbukti → verifikasi dulu.
         (RolloverStage::DbSavedOldChannelRetain, false, true) => {
             RecoveryAction::VerifyChannelExists {
@@ -97,9 +99,11 @@ pub fn recovery(stage: RolloverStage, channel_created_ok: bool, db_saved_ok: boo
             reason: "kedua sisi gagal — ulangi rollover dari awal".into(),
         },
         // Keduanya sukses tapi stage belum Done → lanjut.
-        (RolloverStage::ChannelCreatedDbPending | RolloverStage::DbSavedOldChannelRetain, true, true) => {
-            RecoveryAction::Resume
-        }
+        (
+            RolloverStage::ChannelCreatedDbPending | RolloverStage::DbSavedOldChannelRetain,
+            true,
+            true,
+        ) => RecoveryAction::Resume,
         (RolloverStage::Idle, _, _) => RecoveryAction::Resume,
         (RolloverStage::Done, _, _) => RecoveryAction::Resume,
         // Kombinasi aneh (mis. db_saved tanpa stage) → jangan menebak.

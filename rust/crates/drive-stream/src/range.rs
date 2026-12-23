@@ -139,28 +139,46 @@ mod tests {
         // B dipangkas ke total-1.
         assert_eq!(
             parse_range("bytes=900-5000", total),
-            RangeResult::Partial { start: 900, len: 100 }
+            RangeResult::Partial {
+                start: 900,
+                len: 100
+            }
         );
         // Open-ended.
         assert_eq!(
             parse_range("bytes=900-", total),
-            RangeResult::Partial { start: 900, len: 100 }
+            RangeResult::Partial {
+                start: 900,
+                len: 100
+            }
         );
         // Suffix.
         assert_eq!(
             parse_range("bytes=-100", total),
-            RangeResult::Partial { start: 900, len: 100 }
+            RangeResult::Partial {
+                start: 900,
+                len: 100
+            }
         );
         // Suffix lebih besar dari file → seluruh file.
         assert_eq!(
             parse_range("bytes=-5000", total),
-            RangeResult::Partial { start: 0, len: 1000 }
+            RangeResult::Partial {
+                start: 0,
+                len: 1000
+            }
         );
         // Suffix 0 → unsatisfiable.
         assert_eq!(parse_range("bytes=-0", total), RangeResult::Unsatisfiable);
         // Start ≥ total → 416.
-        assert_eq!(parse_range("bytes=1000-", total), RangeResult::Unsatisfiable);
-        assert_eq!(parse_range("bytes=2000-3000", total), RangeResult::Unsatisfiable);
+        assert_eq!(
+            parse_range("bytes=1000-", total),
+            RangeResult::Unsatisfiable
+        );
+        assert_eq!(
+            parse_range("bytes=2000-3000", total),
+            RangeResult::Unsatisfiable
+        );
         // end < start → malformed.
         assert_eq!(parse_range("bytes=500-100", total), RangeResult::Malformed);
         // Bukan bytes= → malformed.
@@ -171,7 +189,10 @@ mod tests {
             RangeResult::Malformed
         );
         // Multiple → diabaikan (200 penuh, terdokumentasi).
-        assert_eq!(parse_range("bytes=0-1,3-4", total), RangeResult::MultipleIgnored);
+        assert_eq!(
+            parse_range("bytes=0-1,3-4", total),
+            RangeResult::MultipleIgnored
+        );
         // Header terlalu besar → malformed.
         let big = format!("bytes=0-{}", "9".repeat(MAX_RANGE_HEADER_BYTES));
         assert_eq!(parse_range(&big, total), RangeResult::Malformed);
@@ -189,10 +210,7 @@ mod tests {
         assert_eq!(content_range(900, 100, 1000), "bytes 900-999/1000");
         assert_eq!(status_for(&RangeResult::Full), 200);
         assert_eq!(status_for(&RangeResult::MultipleIgnored), 200);
-        assert_eq!(
-            status_for(&RangeResult::Partial { start: 0, len: 1 }),
-            206
-        );
+        assert_eq!(status_for(&RangeResult::Partial { start: 0, len: 1 }), 206);
         assert_eq!(status_for(&RangeResult::Unsatisfiable), 416);
         assert_eq!(status_for(&RangeResult::Malformed), 416);
         assert!(parse_range_checked("bytes=5-1", total_1000()).is_err());
