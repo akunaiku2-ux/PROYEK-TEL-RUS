@@ -33,8 +33,7 @@ impl Db {
                 rusqlite::Error::SqliteFailure(f, _)
                     if matches!(
                         f.code,
-                        rusqlite::ErrorCode::NotADatabase
-                            | rusqlite::ErrorCode::DatabaseCorrupt
+                        rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::DatabaseCorrupt
                     ) =>
                 {
                     DbError::WrongKey
