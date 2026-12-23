@@ -4,6 +4,18 @@
 //! proxy (SOCKS5/HTTP/MTProxy), routing multi-DC (`FILE_MIGRATE`), RPC multiplexer,
 //! cancellation safety, FloodWait + rate limit, persistensi session atomik
 //! (temp → fsync → rename, menutup audit G3), dan sinkronisasi `updates`.
+//!
+//! Yang sudah tersedia di M1: mesin sesi sans-IO [`Engine`] — handshake DH
+//! loopback, record layer, korelasi RPC, resync jam `bad_msg_notification`
+//! 16/17, ganti salt `bad_server_salt`, klasifikasi `FLOOD_WAIT_X` dan
+//! `*_MIGRATE_X` (diuji dengan mock server TCP loopback pada test integrasi).
+//! Socket, proxy, NTP, dan persistensi sesi masuk lingkup M2+.
+
+mod engine;
+mod error;
+
+pub use engine::{Engine, Entropy, Event, MigrateKind};
+pub use error::ClientError;
 
 /// Timeout koneksi default ke DC (detik) sebelum memicu backoff/reconnect.
 pub const DEFAULT_CONNECT_TIMEOUT_SECS: u64 = 20;
