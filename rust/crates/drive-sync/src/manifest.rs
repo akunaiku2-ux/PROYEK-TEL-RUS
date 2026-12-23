@@ -210,10 +210,7 @@ fn looks_like_secret(value: &str) -> bool {
     for label in ["api_hash=", "passphrase=", "auth_key=", "token="] {
         if let Some(pos) = value.find(label) {
             let tail = &value[pos + label.len()..];
-            let v = tail
-                .split(['&', ' ', ','])
-                .next()
-                .unwrap_or("");
+            let v = tail.split(['&', ' ', ',']).next().unwrap_or("");
             if v.len() >= 16 {
                 return true;
             }
