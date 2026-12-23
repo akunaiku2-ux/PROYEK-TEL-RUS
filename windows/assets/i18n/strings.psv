@@ -113,6 +113,7 @@ onboarding_later | Look around first | Lihat-lihat dulu
 setup_title | Your Telegram API access | Akses API Telegram Anda
 setup_body | Create an app at my.telegram.org, then copy its API ID and API hash here. This is not a bot token. | Buat aplikasi di my.telegram.org, lalu salin API ID dan API hash ke sini. Ini bukan token bot.
 setup_open_site | Open my.telegram.org | Buka my.telegram.org
+setup_browser_unavailable | No browser can open my.telegram.org. Install a browser to continue. | Tidak ada browser yang dapat membuka my.telegram.org. Pasang browser untuk melanjutkan.
 setup_api_id | API ID | API ID
 setup_api_hash | API hash | API hash
 setup_format_ok | The format looks right. Telegram checks the values when you sign in. | Formatnya benar. Telegram memeriksa nilainya saat Anda masuk.

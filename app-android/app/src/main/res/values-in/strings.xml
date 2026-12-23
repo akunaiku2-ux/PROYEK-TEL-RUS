@@ -103,6 +103,7 @@
     <string name="setup_title">Akses API Telegram Anda</string>
     <string name="setup_body">Buat aplikasi di my.telegram.org, lalu salin API ID dan API hash ke sini. Ini bukan token bot.</string>
     <string name="setup_open_site">Buka my.telegram.org</string>
+    <string name="setup_browser_unavailable">Tidak ada browser yang dapat membuka my.telegram.org. Pasang browser untuk melanjutkan.</string>
     <string name="setup_api_id">API ID</string>
     <string name="setup_api_hash">API hash</string>
     <string name="setup_format_ok">Formatnya benar. Telegram memeriksa nilainya saat Anda masuk.</string>

@@ -99,7 +99,7 @@ Pembukaan pertama; kemudian dari Tambah akun.
 - Populated: Status tersimpan mengikuti jawaban engine.
 - Selection: Tidak berlaku.
 - Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
-- Error: Pesan per kolom, tanpa mengulang nilai input.
+- Error: Pesan per kolom tanpa mengulang nilai input; Android menampilkan snackbar bila tidak ada browser untuk tautan API.
 - Locked: Tidak berlaku.
 - FloodWait/Cooldown: Tidak berlaku.
 
