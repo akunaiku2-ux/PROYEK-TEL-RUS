@@ -119,9 +119,7 @@ impl TokenBucket {
 /// PRNG xorshift dalam krate, ter-seed dari (id, hitungan flood) → tanpa `rand`.
 #[must_use]
 pub fn jitter_ms(seed: u64, flood_seq: u64) -> u64 {
-    let mut x = seed
-        ^ flood_seq.wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ 0xD1B5_4A32_D192_ED03;
+    let mut x = seed ^ flood_seq.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xD1B5_4A32_D192_ED03;
     if x == 0 {
         x = 0xA24B_AED4_96E5_C8D9;
     }

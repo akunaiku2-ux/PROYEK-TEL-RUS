@@ -125,7 +125,12 @@ impl BotPool {
     }
 
     /// Tambah worker (state `Pending`; id unik — duplikat = error).
-    pub fn add_worker(&mut self, id: &str, preset: RatePreset, now_ms: u64) -> Result<Vec<PoolEvent>, BotPoolError> {
+    pub fn add_worker(
+        &mut self,
+        id: &str,
+        preset: RatePreset,
+        now_ms: u64,
+    ) -> Result<Vec<PoolEvent>, BotPoolError> {
         if self.workers.iter().any(|w| w.id == id) {
             return Err(BotPoolError::UnknownWorker(format!("duplikat: {id}")));
         }
@@ -146,7 +151,12 @@ impl BotPool {
     }
 
     /// Terapkan transisi status — idempoten (state sama = `NoOp`, nol event).
-    pub fn set_state(&mut self, id: &str, to: WorkerState, now_ms: u64) -> Result<Transition, BotPoolError> {
+    pub fn set_state(
+        &mut self,
+        id: &str,
+        to: WorkerState,
+        now_ms: u64,
+    ) -> Result<Transition, BotPoolError> {
         let w = self
             .workers
             .iter_mut()
@@ -227,7 +237,12 @@ impl BotPool {
 
     /// `FLOOD_WAIT_X` (§12): cooldown `X*1000 + jitter(1..=4)*1000`, backoff
     /// lembut bucket, alihkan ke bot sehat lain; semua dingin → countdown event.
-    pub fn on_flood_wait(&mut self, id: &str, seconds: u64, now_ms: u64) -> Result<Vec<PoolEvent>, BotPoolError> {
+    pub fn on_flood_wait(
+        &mut self,
+        id: &str,
+        seconds: u64,
+        now_ms: u64,
+    ) -> Result<Vec<PoolEvent>, BotPoolError> {
         let idx = self
             .workers
             .iter()
@@ -236,9 +251,9 @@ impl BotPool {
         {
             let w = &mut self.workers[idx];
             w.flood_seq = w.flood_seq.wrapping_add(1);
-            let seed = w.id.bytes().fold(0u64, |a, b| {
-                a.wrapping_mul(31).wrapping_add(u64::from(b))
-            });
+            let seed =
+                w.id.bytes()
+                    .fold(0u64, |a, b| a.wrapping_mul(31).wrapping_add(u64::from(b)));
             let jitter = jitter_ms(seed, w.flood_seq);
             w.cooldown_until_ms = now_ms + seconds * 1_000 + jitter;
             w.state = WorkerState::FloodWait;
@@ -248,9 +263,7 @@ impl BotPool {
         let mut events = Vec::new();
         // Alihkan: pilih worker sehat berikutnya (skor, tanpa token — cukup
         // sehat & tak dingin).
-        let failed_over_to = self
-            .pick_worker(now_ms)
-            .map(|p| p.worker);
+        let failed_over_to = self.pick_worker(now_ms).map(|p| p.worker);
         events.push(PoolEvent::FloodWait {
             worker: id.to_string(),
             seconds,
@@ -302,8 +315,7 @@ impl BotPool {
                 continue;
             }
             let tokens = w.bucket.tokens(now_ms);
-            let score = (f64::from(w.in_flight) * 10.0)
-                + (w.ewma_latency_ms / 100.0)
+            let score = (f64::from(w.in_flight) * 10.0) + (w.ewma_latency_ms / 100.0)
                 - (tokens * 2.0)
                 + (i as f64 * 0.001);
             let better = match &best {
@@ -334,7 +346,9 @@ impl BotPool {
         let active = self.active_count();
         if active > 10 && !self.perf_warn_emitted {
             self.perf_warn_emitted = true;
-            return Some(PoolEvent::PerformanceWarning { active_count: active });
+            return Some(PoolEvent::PerformanceWarning {
+                active_count: active,
+            });
         }
         if active <= 10 {
             self.perf_warn_emitted = false;

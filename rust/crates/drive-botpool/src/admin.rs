@@ -179,9 +179,7 @@ impl AdminTracker {
         }
         self.admin_count = server_count;
         self.warn_emitted = server_count >= ADMIN_QUOTA_WARN_AT;
-        vec![AdminEvent::Reconciled {
-            server_count,
-        }]
+        vec![AdminEvent::Reconciled { server_count }]
     }
 }
 
