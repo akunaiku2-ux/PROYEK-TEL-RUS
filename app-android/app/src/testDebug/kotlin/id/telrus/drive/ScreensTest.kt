@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -193,7 +194,9 @@ class FlowTest {
         rule.onNodeWithText(text(R.string.auth_send_code)).assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("+628120000001")
         rule.onNodeWithText(text(R.string.auth_send_code)).assertIsEnabled().performClick()
-        rule.onNodeWithText(text(R.string.auth_code_sent, "+62 *** 0001")).assertIsDisplayed()
+        val codeNotice = rule.onNodeWithText(text(R.string.auth_code_sent, "+62 *** 0001"))
+        codeNotice.assertIsDisplayed()
+        assertEquals(LiveRegionMode.Polite, codeNotice.fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion))
         shot("flow-code")
         rule.onNode(hasSetTextAction()).performTextInput("12345")
         click(text(R.string.auth_check_code))

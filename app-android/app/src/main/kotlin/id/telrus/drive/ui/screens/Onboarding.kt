@@ -32,7 +32,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -183,7 +185,10 @@ private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSub
     var code by remember { mutableStateOf("") }
     val problem = Validate.code(code)
     val submit = { if (problem == null && ready && canSubmit) run(Command.SubmitCode(Secret(code))) }
-    Muted(stringResource(R.string.auth_code_sent, step.phoneMasked))
+    Muted(
+        stringResource(R.string.auth_code_sent, step.phoneMasked),
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
     Input(code, { code = it.filter(Char::isDigit).take(6) }, R.string.auth_code, problem = problem, keyboard = KeyboardType.NumberPassword, onDone = submit)
     EngineButton(Fn.SUBMIT_CODE, R.string.auth_check_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null && ready, onClick = submit)
     if (resendIn > 0) {
