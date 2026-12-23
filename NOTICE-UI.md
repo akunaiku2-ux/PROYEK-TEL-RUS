@@ -48,6 +48,7 @@ in all copies. The software is provided "as is" and the author disclaims all war
 | tokio | MIT |
 | toml | MIT OR Apache-2.0 |
 | tray-icon | MIT OR Apache-2.0 |
+| webbrowser | MIT OR Apache-2.0 |
 | windows-sys | MIT OR Apache-2.0 |
 | winresource | MIT |
 | zeroize | Apache-2.0 OR MIT |
