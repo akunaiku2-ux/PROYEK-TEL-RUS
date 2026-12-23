@@ -26,12 +26,23 @@ impl Db {
         }
         let mut conn = Connection::open(path)?;
         set_key(&conn, key)?;
+        // Probe baca PERTAMA sebelum pragma apa pun: kunci salah → HMAC page1
+        // gagal di sini dan dipetakan generik `WrongKey` (tanpa bocor detail).
+        conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
+            .map_err(|e| match &e {
+                rusqlite::Error::SqliteFailure(f, _)
+                    if matches!(
+                        f.code,
+                        rusqlite::ErrorCode::NotADatabase | rusqlite::ErrorCode::Corrupt
+                    ) =>
+                {
+                    DbError::WrongKey
+                }
+                _ => DbError::Sqlite(e),
+            })?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "busy_timeout", 5000_i32)?;
-        // Probe baca pertama — kunci salah / file bukan SQLCipher → WrongKey.
-        conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
-            .map_err(|_| DbError::WrongKey)?;
         migrate::apply_latest(&mut conn)?;
         Ok(Self {
             conn,
