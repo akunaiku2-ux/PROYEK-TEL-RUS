@@ -474,6 +474,7 @@
     <string name="settings_dynamic">Use wallpaper colors</string>
     <string name="settings_dynamic_note">Needs Android 12 or newer.</string>
     <string name="settings_palette">Accent color</string>
+    <string name="settings_palette_dynamic_note">Turn off wallpaper colors to choose an accent color.</string>
     <string name="palette_petrol">Petrol</string>
     <string name="palette_rust">Rust</string>
     <string name="palette_moss">Moss</string>

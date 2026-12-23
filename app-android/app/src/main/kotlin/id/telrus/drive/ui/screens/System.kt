@@ -340,6 +340,7 @@ private fun Appearance(settings: AppSettings, set: ((AppSettings) -> AppSettings
         set { it.copy(dynamicColor = on) }
     }
     Muted(stringResource(R.string.settings_palette))
+    if (settings.dynamicColor && dynamic) Muted(stringResource(R.string.settings_palette_dynamic_note))
     Choice(Accent.entries.map { it to stringResource(it.label) }, settings.accent, enabled = !(settings.dynamicColor && dynamic)) { value ->
         set { it.copy(accent = value) }
     }

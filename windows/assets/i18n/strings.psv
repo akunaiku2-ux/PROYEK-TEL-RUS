@@ -501,6 +501,7 @@ theme_amoled | Black | Hitam
 settings_dynamic | Use wallpaper colors | Gunakan warna wallpaper
 settings_dynamic_note | Needs Android 12 or newer. | Membutuhkan Android 12 atau lebih baru.
 settings_palette | Accent color | Warna aksen
+settings_palette_dynamic_note | Turn off wallpaper colors to choose an accent color. | Matikan warna wallpaper untuk memilih warna aksen.
 palette_petrol | Petrol | Petrol
 palette_rust | Rust | Karat
 palette_moss | Moss | Lumut

@@ -1055,7 +1055,7 @@ Menu Lainnya atau sidebar.
 ### State
 - Loading: Tidak berlaku.
 - Empty: Tidak berlaku.
-- Populated: Nilai yang tampil adalah nilai tersimpan.
+- Populated: Nilai yang tampil adalah nilai tersimpan; Android menjelaskan bahwa aksen terkunci selama warna wallpaper aktif.
 - Selection: Tidak berlaku.
 - Offline: Banner umum aplikasi. Data terakhir tetap tampil, lalu folder dan transfer dibaca ulang saat jaringan kembali.
 - Error: File pengaturan rusak: kembali ke bawaan, file lama disisihkan (Windows).
