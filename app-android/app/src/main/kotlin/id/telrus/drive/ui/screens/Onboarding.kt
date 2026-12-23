@@ -142,9 +142,9 @@ fun SignInScreen(onBack: () -> Unit, onSetup: () -> Unit, onChannels: () -> Unit
     Screen(stringResource(R.string.auth_title), onBack) {
         Page {
             when (val step = auth.step) {
-                AuthStep.Phone -> item { PhoneStep(wait == 0L, onSetup, run) }
-                is AuthStep.Code -> item { CodeStep(step, auth.resendIn(now), wait == 0L, run) }
-                AuthStep.Password -> item { PasswordStep(wait == 0L, run) }
+                AuthStep.Phone -> item { PhoneStep(wait == 0L, vm.store.provides(Fn.START_PHONE), onSetup, run) }
+                is AuthStep.Code -> item { CodeStep(step, auth.resendIn(now), wait == 0L, vm.store.provides(Fn.SUBMIT_CODE), run) }
+                AuthStep.Password -> item { PasswordStep(wait == 0L, vm.store.provides(Fn.SUBMIT_PASSWORD), run) }
                 is AuthStep.Qr -> item { QrStep(step, auth.qrExpired(now), run) }
                 AuthStep.Done -> item {
                     Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
@@ -165,10 +165,10 @@ fun SignInScreen(onBack: () -> Unit, onSetup: () -> Unit, onChannels: () -> Unit
 }
 
 @Composable
-private fun PhoneStep(ready: Boolean, onSetup: () -> Unit, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun PhoneStep(ready: Boolean, canSubmit: Boolean, onSetup: () -> Unit, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var phone by remember { mutableStateOf("") }
     val number = Validate.phoneNumber(phone)
-    val submit = { if (number != null && ready) run(Command.StartPhone(Secret(number))) }
+    val submit = { if (number != null && ready && canSubmit) run(Command.StartPhone(Secret(number))) }
     Input(
         phone, { phone = it.take(24) }, R.string.auth_phone, problem = Validate.phone(phone), help = R.string.auth_phone_help, keyboard = KeyboardType.Phone,
         onDone = submit,
@@ -179,10 +179,10 @@ private fun PhoneStep(ready: Boolean, onSetup: () -> Unit, run: (Command) -> Uni
 }
 
 @Composable
-private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSubmit: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var code by remember { mutableStateOf("") }
     val problem = Validate.code(code)
-    val submit = { if (problem == null && ready) run(Command.SubmitCode(Secret(code))) }
+    val submit = { if (problem == null && ready && canSubmit) run(Command.SubmitCode(Secret(code))) }
     Muted(stringResource(R.string.auth_code_sent, step.phoneMasked))
     Input(code, { code = it.filter(Char::isDigit).take(6) }, R.string.auth_code, problem = problem, keyboard = KeyboardType.NumberPassword, onDone = submit)
     EngineButton(Fn.SUBMIT_CODE, R.string.auth_check_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null && ready, onClick = submit)
@@ -197,9 +197,9 @@ private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, run: (
 }
 
 @Composable
-private fun PasswordStep(ready: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun PasswordStep(ready: Boolean, canSubmit: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var password by remember { mutableStateOf("") }
-    val submit = { if (password.isNotEmpty() && ready) { run(Command.SubmitPassword(Secret(password))); password = "" } }
+    val submit = { if (password.isNotEmpty() && ready && canSubmit) { run(Command.SubmitPassword(Secret(password))); password = "" } }
     Input(password, { password = it }, R.string.auth_password, help = R.string.auth_password_help, secret = true, onDone = submit)
     EngineButton(Fn.SUBMIT_PASSWORD, R.string.auth_submit_password, Modifier.fillMaxWidth(), Kind.Primary, enabled = password.isNotEmpty() && ready, onClick = submit)
 }

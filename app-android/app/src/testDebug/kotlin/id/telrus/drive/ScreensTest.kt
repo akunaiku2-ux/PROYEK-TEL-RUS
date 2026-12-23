@@ -40,6 +40,7 @@ import id.telrus.drive.core.Command
 import id.telrus.drive.core.CoreEngineGateway
 import id.telrus.drive.core.EngineStore
 import id.telrus.drive.core.ErrorCode
+import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Query
 import id.telrus.drive.core.Reply
 import id.telrus.drive.core.Secret
@@ -234,6 +235,97 @@ class FlowTest {
         assertEquals("+628120000001", (gateway.executed[0] as Command.StartPhone).phone.value)
         assertEquals("12345", (gateway.executed[1] as Command.SubmitCode).code.value)
         assertEquals("secret", (gateway.executed[2] as Command.SubmitPassword).password.value)
+    }
+
+    @Test
+    fun `phone IME does not submit when engine method is unavailable`() {
+        val gateway = FakeGateway(unavailableFunctions = setOf(Fn.START_PHONE))
+        val session = open(Route.SIGN_IN, gateway)
+        val phone = rule.onNodeWithText(session.text(R.string.auth_phone))
+        phone.performClick()
+        phone.performTextInput("123")
+        phone.performImeAction()
+        assertTrue(gateway.executed.isEmpty())
+        phone.performTextReplacement("+628120000001")
+        phone.performImeAction()
+        assertTrue(gateway.executed.isEmpty())
+    }
+
+    @Test
+    fun `code IME does not submit when engine method is unavailable`() {
+        val gateway = FakeGateway(
+            run = { if (it is Command.StartPhone) Reply.CodeSent("+62 *** 0001", 60) else Reply.Done },
+            unavailableFunctions = setOf(Fn.SUBMIT_CODE),
+        )
+        val session = open(Route.SIGN_IN, gateway)
+        val phone = rule.onNodeWithText(session.text(R.string.auth_phone))
+        phone.performClick()
+        phone.performTextInput("+628120000001")
+        phone.performImeAction()
+        val code = rule.onNodeWithText(session.text(R.string.auth_code))
+        code.performClick()
+        code.performTextInput("12345")
+        code.performImeAction()
+        assertEquals(1, gateway.executed.size)
+        assertTrue(gateway.executed.single() is Command.StartPhone)
+    }
+
+    @Test
+    fun `password IME does not submit when engine method is unavailable`() {
+        val gateway = FakeGateway(
+            run = {
+                when (it) {
+                    is Command.StartPhone -> Reply.CodeSent("+62 *** 0001", 60)
+                    is Command.SubmitCode -> Reply.PasswordNeeded
+                    else -> Reply.Done
+                }
+            },
+            unavailableFunctions = setOf(Fn.SUBMIT_PASSWORD),
+        )
+        val session = open(Route.SIGN_IN, gateway)
+        val phone = rule.onNodeWithText(session.text(R.string.auth_phone))
+        phone.performClick()
+        phone.performTextInput("+628120000001")
+        phone.performImeAction()
+        val code = rule.onNodeWithText(session.text(R.string.auth_code))
+        code.performClick()
+        code.performTextInput("12345")
+        code.performImeAction()
+        val password = rule.onNodeWithText(session.text(R.string.auth_password))
+        password.performClick()
+        password.performTextInput("sample-password")
+        password.performImeAction()
+        assertEquals(2, gateway.executed.size)
+        assertTrue(gateway.executed.none { it is Command.SubmitPassword })
+    }
+
+    @Test
+    fun `password IME clears input after submission even when authentication fails`() {
+        val gateway = FakeGateway(run = {
+            when (it) {
+                is Command.StartPhone -> Reply.CodeSent("+62 *** 0001", 60)
+                is Command.SubmitCode -> Reply.PasswordNeeded
+                is Command.SubmitPassword -> failure(ErrorCode.AuthPassword)
+                else -> Reply.Done
+            }
+        })
+        val session = open(Route.SIGN_IN, gateway)
+        val phone = rule.onNodeWithText(session.text(R.string.auth_phone))
+        phone.performClick()
+        phone.performTextInput("+628120000001")
+        phone.performImeAction()
+        val code = rule.onNodeWithText(session.text(R.string.auth_code))
+        code.performClick()
+        code.performTextInput("12345")
+        code.performImeAction()
+        val password = rule.onNodeWithText(session.text(R.string.auth_password))
+        password.performClick()
+        password.performTextInput("sample-password")
+        password.performImeAction()
+        assertEquals("sample-password", (gateway.executed.last() as Command.SubmitPassword).password.value)
+        password.performTextInput("retry")
+        password.performImeAction()
+        assertEquals("retry", (gateway.executed.last() as Command.SubmitPassword).password.value)
     }
 
     @Test
