@@ -107,13 +107,13 @@ async fn vault_config_encrypt_logs() {
     // Vault: locked awal → unlock → status.
     let st = e.get_encryption_status().expect("status");
     assert!(st.locked, "vault belum dibuka");
-    e.unlock_vault("kata-sandi-kuat".into()).expect("unlock");
+    e.unlock_vault("kata-sandi-kuat").expect("unlock");
     let st = e.get_encryption_status().expect("status2");
     assert!(!st.locked);
     e.lock_vault().expect("lock");
     assert!(e.get_encryption_status().expect("s3").locked);
     // Passphrase pendek ditolak.
-    assert!(e.unlock_vault("pendek".into()).is_err());
+    assert!(e.unlock_vault("pendek").is_err());
 
     // Config export → import roundtrip; passphrase salah ditolak.
     let json = r#"{"locale":"id","rate_preset":"fast"}"#;
@@ -166,15 +166,15 @@ async fn preview_lewat_facade() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let e = engine(tmp.path()).await;
     let text = e
-        .preview_document("md".into(), b"# Halo\nisi catatan".to_vec())
+        .preview_document("md", b"# Halo\nisi catatan".to_vec())
         .expect("md");
     assert!(text.contains("Halo"));
     // Tipe tak cocok → error typed (bukan panic).
     assert!(
-        e.preview_document("docx".into(), b"MZ\x90\x00".to_vec())
+        e.preview_document("docx", b"MZ\x90\x00".to_vec())
             .is_err()
     );
-    assert!(e.preview_document("doc9".into(), vec![]).is_err());
+    assert!(e.preview_document("doc9", vec![]).is_err());
     e.shutdown().await;
 }
 
