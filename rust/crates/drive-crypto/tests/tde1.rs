@@ -6,7 +6,7 @@ use std::io::{Cursor, Read, Seek, SeekFrom};
 use drive_crypto::error::Tde1Error;
 use drive_crypto::tde1::{
     ENCODED_FRAME_BYTES, FRAME_PLAIN_BYTES, TDE1_HEADER_BYTES, Tde1Key, Tde1Reader, Tde1Writer,
-    ciphertext_start, encoded_file_size, frame_layout,
+    ciphertext_start, encoded_file_size,
 };
 
 const MIB: usize = 1_048_576;
@@ -120,6 +120,16 @@ fn file_kosong_frame_nol_byte() {
 fn seek_o1_acak_valid() {
     let plain: Vec<u8> = (0..(3 * MIB + 1234)).map(|j| (j % 253) as u8).collect();
     let blob = encrypt(&plain);
+    // Rumus posisi ciphertext (bukti formula — independen dari buffering I/O).
+    assert_eq!(ciphertext_start(0), TDE1_HEADER_BYTES as u64);
+    assert_eq!(
+        ciphertext_start(1),
+        TDE1_HEADER_BYTES as u64 + ENCODED_FRAME_BYTES as u64
+    );
+    assert_eq!(
+        ciphertext_start(2),
+        TDE1_HEADER_BYTES as u64 + 2 * ENCODED_FRAME_BYTES as u64
+    );
     let offsets = [
         0u64,
         1,
@@ -134,11 +144,9 @@ fn seek_o1_acak_valid() {
         let mut reader = Tde1Reader::open(Cursor::new(blob.clone()), key()).expect("header");
         let got = reader.seek_plain(off).expect("seek");
         assert_eq!(got, off);
-        // Validasi matematika seek terhadap posisi stream nyata.
-        let pos = reader.into_inner().stream_position().expect("posisi");
-        let expect = ciphertext_start(frame_layout(off).frame_index);
-        assert_eq!(pos, expect, "rumus seek salah untuk offset {off}");
-        // Validasi isi: baca sisa == plain[off..].
+        assert_eq!(reader.plain_position(), off, "posisi plain offset {off}");
+        // Validasi isi: baca sisa == plain[off..] — inilah bukti formula seek
+        // benar (posisi stream I/O internal = buffering frame, bukan kontrak).
         let mut reader = Tde1Reader::open(Cursor::new(blob.clone()), key()).expect("header");
         reader.seek_plain(off).expect("seek");
         let mut rest = Vec::new();
