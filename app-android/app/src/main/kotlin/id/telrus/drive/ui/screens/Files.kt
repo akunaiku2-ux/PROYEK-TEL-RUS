@@ -193,7 +193,7 @@ private fun SearchField(text: String, onChange: (String) -> Unit) = OutlinedText
     value = text,
     onValueChange = onChange,
     modifier = Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.xs),
-    placeholder = { Text(stringResource(R.string.files_search)) },
+    label = { Text(stringResource(R.string.files_search)) },
     leadingIcon = { Glyph(R.drawable.ic_search) },
     trailingIcon = if (text.isEmpty()) null else ({ GlyphButton(R.drawable.ic_close, R.string.action_clear_field) { onChange("") } }),
     singleLine = true,
