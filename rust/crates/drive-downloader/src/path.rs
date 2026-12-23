@@ -196,6 +196,6 @@ mod tests {
             parse_content_disposition("attachment; filename*=UTF-8''na%20me.txt").as_deref(),
             Some("na me.txt")
         );
-        assert_eq!(parse_content_disposition("inline").is_none(), true);
+        assert!(parse_content_disposition("inline").is_none());
     }
 }

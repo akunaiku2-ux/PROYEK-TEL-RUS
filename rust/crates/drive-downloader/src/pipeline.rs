@@ -131,6 +131,17 @@ impl PipelineState {
     }
 }
 
+impl PipelineState {
+    /// Helper tes: apakah tahap sekarang terminal.
+    #[must_use]
+    pub fn can_transition_to_any(&self) -> bool {
+        !matches!(
+            self.stage,
+            PipelineStage::Indexed | PipelineStage::Cancelled
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,13 +203,3 @@ mod tests {
     }
 }
 
-impl PipelineState {
-    /// Helper tes: apakah tahap sekarang terminal.
-    #[must_use]
-    pub fn can_transition_to_any(&self) -> bool {
-        !matches!(
-            self.stage,
-            PipelineStage::Indexed | PipelineStage::Cancelled
-        )
-    }
-}

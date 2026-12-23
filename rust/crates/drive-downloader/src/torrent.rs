@@ -66,11 +66,10 @@ pub fn parse_magnet(raw: &str) -> Result<MagnetInfo, DownloadError> {
                 }
             }
             "dn" => display_name = Some(v),
-            "tr" => {
-                if !v.is_empty() {
-                    trackers.push(v);
-                }
+            "tr" if !v.is_empty() => {
+                trackers.push(v);
             }
+            "tr" => {}
             _ => {}
         }
     }
@@ -493,12 +492,13 @@ fn percent_decode_simple(s: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        if bytes[i] == b'%' && i + 3 <= bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
+        if bytes[i] == b'%'
+            && i + 3 <= bytes.len()
+            && let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16)
+        {
+            out.push(v);
+            i += 3;
+            continue;
         }
         out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
         i += 1;
