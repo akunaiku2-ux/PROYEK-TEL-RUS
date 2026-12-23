@@ -3,15 +3,20 @@
 
 use drive_sync::{
     AutoFolderKind, ImportSource, ManifestEntry, MergeDecision, OwnWrites, Provenance,
-    RecoveryAction, ScannerCheckpoint, ScannerState, SnapshotHeader, SnapshotStatus,
-    SyncError, Tombstone, WriteOp, auto_folder_path, checksum_hex, merge_entry,
-    ntp_offset_ms, recovery_action, tombstone_blocks,
+    RecoveryAction, ScannerCheckpoint, ScannerState, SnapshotHeader, SnapshotStatus, SyncError,
+    Tombstone, WriteOp, auto_folder_path, checksum_hex, merge_entry, ntp_offset_ms,
+    recovery_action, tombstone_blocks,
 };
 
 /// Caption manifest < 1024 char + roundtrip + tanpa secret (§14.2).
 #[test]
 fn manifest_kompak_tanpa_secret() {
-    let mut e = ManifestEntry::new("file-abc", "rapat-q4.xlsx", 1_765_000_000_000, 1_765_000_001_000);
+    let mut e = ManifestEntry::new(
+        "file-abc",
+        "rapat-q4.xlsx",
+        1_765_000_000_000,
+        1_765_000_001_000,
+    );
     e.s = 12_345;
     e.pc = 3;
     e.pi = 1;
@@ -19,7 +24,11 @@ fn manifest_kompak_tanpa_secret() {
     e.ps = 1_048_576;
     e.b3 = "64".repeat(32);
     let cap = e.to_caption().expect("caption");
-    assert!(cap.chars().count() < 1024, "panjang {}", cap.chars().count());
+    assert!(
+        cap.chars().count() < 1024,
+        "panjang {}",
+        cap.chars().count()
+    );
     let back = ManifestEntry::from_caption(&cap).expect("balik");
     assert_eq!(back, e);
     // Secret apa pun pada nama → ditolak.
@@ -128,7 +137,12 @@ fn scanner_paging_resume_rate() {
     let err = s
         .process_page(vec![scanned(30, "c.txt", Provenance::Exact)], 1_100)
         .expect_err("rate");
-    assert!(matches!(err, SyncError::ScannerRateLimited { retry_after_ms: 200 }));
+    assert!(matches!(
+        err,
+        SyncError::ScannerRateLimited {
+            retry_after_ms: 200
+        }
+    ));
     // Resume dari checkpoint (proses baru).
     let saved = s.checkpoint.clone();
     let mut s2 = ScannerState::resume(saved, 2, 0);

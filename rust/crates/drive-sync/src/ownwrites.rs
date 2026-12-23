@@ -107,7 +107,10 @@ mod tests {
         assert_eq!(ow.origin(&op("dev-b", "op-9")), WriteOrigin::Foreign);
         assert!(!ow.should_skip(&op("dev-a", "op-1")), "pertama kali");
         assert!(ow.should_skip(&op("dev-a", "op-1")), "duplikat id");
-        assert!(!ow.should_skip(&op("dev-b", "op-1")), "asing — beda identitas");
+        assert!(
+            !ow.should_skip(&op("dev-b", "op-1")),
+            "asing — beda identitas"
+        );
         // Payload identik TAPI op_id beda → TETAP diproses (§14.4).
         assert!(!ow.should_skip(&op("dev-a", "op-2")));
         assert_eq!(ow.seen_count(), 2);
@@ -123,6 +126,9 @@ mod tests {
         ow.retain_recent(3);
         assert_eq!(ow.seen_count(), 3);
         assert!(ow.should_skip(&op("me", "o9")), "masih diingat");
-        assert!(!ow.should_skip(&op("me", "o0")), "sudah dilupakan → proses ulang aman (idempoten)");
+        assert!(
+            !ow.should_skip(&op("me", "o0")),
+            "sudah dilupakan → proses ulang aman (idempoten)"
+        );
     }
 }

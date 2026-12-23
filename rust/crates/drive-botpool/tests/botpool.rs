@@ -3,8 +3,8 @@
 //! preset + skor scheduler deterministik.
 
 use drive_botpool::{
-    Acquire, AdminEvent, AdminTracker, BotPool, BotPoolError, PoolEvent, RatePreset,
-    Transition, WorkerState,
+    Acquire, AdminEvent, AdminTracker, BotPool, BotPoolError, PoolEvent, RatePreset, Transition,
+    WorkerState,
 };
 
 /// Churn kecil agar seed berbeda antar tes (deterministik per seed).
@@ -30,9 +30,7 @@ fn chaos_lima_bot_flood_wait_30() {
     }
     assert_eq!(pool.active_count(), 5);
 
-    let events = pool
-        .on_flood_wait("bot-1", 30, now)
-        .expect("flood");
+    let events = pool.on_flood_wait("bot-1", 30, now).expect("flood");
     let fw = events
         .iter()
         .find_map(|e| match e {
@@ -60,9 +58,11 @@ fn chaos_lima_bot_flood_wait_30() {
     let pick = pool.pick_worker(now + 1).expect("masih ada sehat");
     assert_ne!(pick.worker, "bot-1");
     // Semua 4 sehat tidak menghasilkan AllWorkersCooling.
-    assert!(!events
-        .iter()
-        .any(|e| matches!(e, PoolEvent::AllWorkersCooling { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|e| matches!(e, PoolEvent::AllWorkersCooling { .. }))
+    );
 
     // Tick setelah cooldown → pulih.
     let recovered = pool.tick(fw.1 + 1);
@@ -95,12 +95,17 @@ fn semua_dingin_countdown() {
 #[test]
 fn set_state_idempoten() {
     let (mut pool, now) = pool_with::<1>();
-    let t1 = pool.set_state("bot-0", WorkerState::Active, now).expect("a");
+    let t1 = pool
+        .set_state("bot-0", WorkerState::Active, now)
+        .expect("a");
     assert_eq!(t1, Transition::Changed);
-    let t2 = pool.set_state("bot-0", WorkerState::Active, now).expect("b");
+    let t2 = pool
+        .set_state("bot-0", WorkerState::Active, now)
+        .expect("b");
     assert_eq!(t2, Transition::NoOp, "state sama = no-op");
     // Terminal terkunci.
-    pool.set_state("bot-0", WorkerState::Revoked, now).expect("rev");
+    pool.set_state("bot-0", WorkerState::Revoked, now)
+        .expect("rev");
     let err = pool
         .set_state("bot-0", WorkerState::Active, now)
         .expect_err("terminal terkunci");
@@ -150,9 +155,10 @@ fn admin_49_50_dan_50_50() {
         "peringatan tidak dobel: {ev:?}"
     );
     let ev = t.try_promote("b49").expect("promote 50");
-    assert!(ev
-        .iter()
-        .any(|e| matches!(e, AdminEvent::QuotaFull { admin_count: 50 })));
+    assert!(
+        ev.iter()
+            .any(|e| matches!(e, AdminEvent::QuotaFull { admin_count: 50 }))
+    );
     assert_eq!(t.admin_count(), 50);
     let err = t.try_promote("b50").expect_err("50/50 tolak");
     assert_eq!(err, BotPoolError::AdminCapReached);
@@ -185,14 +191,8 @@ fn demote_trigger_dan_antrean() {
 #[test]
 fn cap_ukuran_file_2000_4000() {
     assert_eq!(BotPool::max_worker_file_bytes(), 2000 * 1024 * 1024);
-    assert_eq!(
-        BotPool::max_user_file_bytes(false),
-        2000 * 1024 * 1024
-    );
-    assert_eq!(
-        BotPool::max_user_file_bytes(true),
-        4000 * 1024 * 1024
-    );
+    assert_eq!(BotPool::max_user_file_bytes(false), 2000 * 1024 * 1024);
+    assert_eq!(BotPool::max_user_file_bytes(true), 4000 * 1024 * 1024);
     // Batas worker tidak berubah oleh status premium pemilik.
     assert_eq!(
         BotPool::max_worker_file_bytes(),
@@ -228,8 +228,10 @@ fn skor_scheduler_deterministik() {
     let now = 10_000;
     pool.add_worker("idle", RatePreset::Fast, now).expect("a");
     pool.add_worker("busy", RatePreset::Fast, now).expect("b");
-    pool.set_state("idle", WorkerState::Active, now).expect("ai");
-    pool.set_state("busy", WorkerState::Active, now).expect("bi");
+    pool.set_state("idle", WorkerState::Active, now)
+        .expect("ai");
+    pool.set_state("busy", WorkerState::Active, now)
+        .expect("bi");
     // Buat "busy" sibuk + lambat.
     for _ in 0..3 {
         assert_eq!(pool.try_acquire("busy", now), Acquire::Ok);
@@ -272,10 +274,17 @@ fn peringatan_performa_sekali() {
     ));
     assert!(pool.check_performance().is_none(), "sekali saja");
     // Turun ke 10 → reset; naik lagi → warning baru.
-    pool.set_state("b11", WorkerState::Disabled, now).expect("off");
-    assert!(pool.check_performance().is_none(), "<=10 reset, tanpa event");
+    pool.set_state("b11", WorkerState::Disabled, now)
+        .expect("off");
+    assert!(
+        pool.check_performance().is_none(),
+        "<=10 reset, tanpa event"
+    );
     pool.set_state("b11", WorkerState::Active, now).expect("on");
-    assert!(pool.check_performance().is_some(), "warning baru setelah reset");
+    assert!(
+        pool.check_performance().is_some(),
+        "warning baru setelah reset"
+    );
 }
 
 /// Rekonsiliasi estimator admin dengan angka server (§12).

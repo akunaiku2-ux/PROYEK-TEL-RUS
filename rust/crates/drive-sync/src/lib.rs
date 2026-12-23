@@ -18,9 +18,9 @@ pub mod scanner;
 pub mod snapshot;
 
 pub use error::SyncError;
-pub use manifest::{ManifestEntry, Provenance, MANIFEST_MAX_CHARS, MANIFEST_SCHEMA_VERSION};
+pub use manifest::{MANIFEST_MAX_CHARS, MANIFEST_SCHEMA_VERSION, ManifestEntry, Provenance};
 pub use merge::{
-    MergeDecision, MAX_CLOCK_SKEW_MS, Tombstone, merge_entry, ntp_offset_ms, normalize_ts,
+    MAX_CLOCK_SKEW_MS, MergeDecision, Tombstone, merge_entry, normalize_ts, ntp_offset_ms,
     tombstone_blocks,
 };
 pub use ownwrites::{OwnWrites, WriteOp, WriteOrigin};
@@ -29,6 +29,6 @@ pub use scanner::{
     auto_folder_path, sanitize_segment,
 };
 pub use snapshot::{
-    RecoveryAction, SnapshotHeader, SnapshotStatus, checksum_hex, recovery_action,
-    SNAPSHOT_FORMAT_VERSION,
+    RecoveryAction, SNAPSHOT_FORMAT_VERSION, SnapshotHeader, SnapshotStatus, checksum_hex,
+    recovery_action,
 };

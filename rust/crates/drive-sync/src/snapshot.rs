@@ -147,7 +147,10 @@ mod tests {
         let payload = b"isi-indeks-123";
         let h = SnapshotHeader::from_payload(payload, 3, 100, "dev-a");
         assert_eq!(h.validate(payload), SnapshotStatus::Valid);
-        assert_eq!(recovery_action(h.validate(payload)), RecoveryAction::UseSnapshot);
+        assert_eq!(
+            recovery_action(h.validate(payload)),
+            RecoveryAction::UseSnapshot
+        );
     }
 
     /// Payload berubah → checksum gagal → RebuildViaScan (state lama utuh).
@@ -170,11 +173,11 @@ mod tests {
         let payload = b"x";
         let mut h = SnapshotHeader::from_payload(payload, 1, 0, "d");
         h.version = 99;
-        assert_eq!(
-            h.validate(payload),
-            SnapshotStatus::TooNew { found: 99 }
-        );
+        assert_eq!(h.validate(payload), SnapshotStatus::TooNew { found: 99 });
         let err = h.ensure_valid(payload).expect_err("tolak");
-        assert!(matches!(err, SyncError::SnapshotVersionTooNew { found: 99, .. }));
+        assert!(matches!(
+            err,
+            SyncError::SnapshotVersionTooNew { found: 99, .. }
+        ));
     }
 }

@@ -246,7 +246,13 @@ mod tests {
     fn pagination_checkpoint_dan_finish() {
         let mut s = ScannerState::new(2, 0);
         let p1 = s
-            .process_page(vec![file(10, "a", Provenance::Exact), file(20, "b", Provenance::Exact)], 1_000)
+            .process_page(
+                vec![
+                    file(10, "a", Provenance::Exact),
+                    file(20, "b", Provenance::Exact),
+                ],
+                1_000,
+            )
             .expect("p1");
         assert!(!p1.done);
         assert_eq!(s.checkpoint.last_msg_id, 20);
@@ -283,8 +289,14 @@ mod tests {
     #[test]
     fn resume_tanpa_pengulangan() {
         let mut s1 = ScannerState::new(2, 0);
-        s1.process_page(vec![file(10, "a", Provenance::Exact), file(20, "b", Provenance::Exact)], 1_000)
-            .expect("p1");
+        s1.process_page(
+            vec![
+                file(10, "a", Provenance::Exact),
+                file(20, "b", Provenance::Exact),
+            ],
+            1_000,
+        )
+        .expect("p1");
         let saved = s1.checkpoint.clone();
         let mut s2 = ScannerState::resume(saved, 2, 0);
         assert_eq!(s2.checkpoint.last_msg_id, 20, "posisi terakhir terbawa");
@@ -341,9 +353,7 @@ mod tests {
             "Downloads/Torrents/_.._etc_passwd"
         );
         assert_eq!(
-            auto_folder_path(&AutoFolderKind::DownloadTorrent {
-                name: "...".into()
-            }),
+            auto_folder_path(&AutoFolderKind::DownloadTorrent { name: "...".into() }),
             "Downloads/Torrents/_"
         );
     }

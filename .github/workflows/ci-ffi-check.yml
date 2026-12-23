@@ -147,7 +147,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo check --target x86_64-pc-windows-msvc -p drive-core -p drive-db 2>&1 | tee /tmp/ci-windows-check.log
+          cargo check --target x86_64-pc-windows-msvc -p drive-core -p drive-db 2>&1 | tee ci-windows-check.log
 
       - name: Publish failure log
         if: failure()
@@ -157,7 +157,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          path = "/tmp/ci-windows-check.log"
+          path = "rust/ci-windows-check.log"
           data = open(path, encoding="utf-8", errors="replace").read() if os.path.exists(path) else "(log tidak tersedia)"
           summary = "## windows-core-check — failure log\n```\n" + data[-56000:] + "\n```"
           body = {

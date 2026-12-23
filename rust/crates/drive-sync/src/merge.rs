@@ -79,9 +79,7 @@ pub fn merge_entry(
         MergeDecision::KeepLocal
     } else {
         MergeDecision::ReportConflict {
-            reason: format!(
-                "selisih {delta} ms ≤ skew {MAX_CLOCK_SKEW_MS} dan payload berbeda"
-            ),
+            reason: format!("selisih {delta} ms ≤ skew {MAX_CLOCK_SKEW_MS} dan payload berbeda"),
         }
     }
 }
@@ -171,7 +169,10 @@ mod tests {
         let local = entry(1_000_000, "a");
         let mut remote = entry(1_200_000, "b");
         remote.m = 9;
-        assert_eq!(merge_entry(&local, &remote, 0, 0), MergeDecision::TakeRemote);
+        assert_eq!(
+            merge_entry(&local, &remote, 0, 0),
+            MergeDecision::TakeRemote
+        );
         // Dengan offset NTP (-600_000): remote norm = 600_000 < local →
         // keputusan berBALIK: lokal yang lebih baru (operasi B memang lebih dulu).
         assert_eq!(

@@ -101,7 +101,7 @@ pub struct Pick {
 /// pemanggil (drive-core/drive-sync) via [`Worker`] yang diekspos penuh.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BotPool {
-    workers: Vec<Worker],
+    workers: Vec<Worker>,
     perf_warn_emitted: bool,
 }
 
