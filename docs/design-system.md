@@ -8,7 +8,7 @@ TelRus Drive adalah alat kerja untuk file. Isi layar adalah nama file, status da
 
 ## Warna
 
-Teks normal minimal 4,5:1 terhadap latarnya. `palette.rs` menguji ini untuk setiap tema dan aksen.
+Teks normal minimal 4,5:1 terhadap latarnya. `palette.rs` (Windows) dan `ThemeContrastTest` (Android) menguji peran teks dan aksen statis untuk setiap tema; warna wallpaper dinamis Android berasal dari sistem.
 
 | Peran | Terang | Gelap | Hitam |
 |---|---|---|---|
