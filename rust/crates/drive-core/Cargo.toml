@@ -10,7 +10,6 @@ description = "Facade API publik tunggal (dipakai drive-ffi DAN windows/ secara 
 drive-botpool = { path = "../drive-botpool" }
 drive-crypto = { path = "../drive-crypto" }
 drive-db = { path = "../drive-db" }
-drive-downloader = { path = "../drive-downloader" }
 drive-preview = { path = "../drive-preview" }
 drive-stream = { path = "../drive-stream" }
 drive-sync = { path = "../drive-sync" }

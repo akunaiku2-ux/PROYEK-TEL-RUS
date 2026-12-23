@@ -73,10 +73,11 @@ impl DriveEngine {
         if config.master_key_provider == MasterKeyProvider::Internal {
             let key = load_or_create_master_key(&config.data_dir)?;
             let id = "default".to_string();
-            let opened = drive_db::Db::open_account(&config.data_dir, &id, &key)
-                .map_err(|e| DriveError::Database {
+            let opened = drive_db::Db::open_account(&config.data_dir, &id, &key).map_err(|e| {
+                DriveError::Database {
                     message: e.to_string(),
-                })?;
+                }
+            })?;
             db = Some(opened);
             account_id = Some(id);
         }
@@ -98,10 +99,11 @@ impl DriveEngine {
     pub fn supply_master_key(&self, key: [u8; 32]) -> Result<(), DriveError> {
         self.ensure_running()?;
         let id = "default".to_string();
-        let opened = drive_db::Db::open_account(&self.config.data_dir, &id, &key)
-            .map_err(|e| DriveError::Database {
+        let opened = drive_db::Db::open_account(&self.config.data_dir, &id, &key).map_err(|e| {
+            DriveError::Database {
                 message: e.to_string(),
-            })?;
+            }
+        })?;
         *self.db.lock().unwrap_or_else(|p| p.into_inner()) = Some(opened);
         *self.account_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(id);
         Ok(())
@@ -160,8 +162,7 @@ impl DriveEngine {
             ComponentStatus {
                 name: "mtproto".to_string(),
                 status: "not_wired".to_string(),
-                detail:
-                    "transport DC disambungkan pada milestone integrasi (M4)".to_string(),
+                detail: "transport DC disambungkan pada milestone integrasi (M4)".to_string(),
             },
             ComponentStatus {
                 name: "logger".to_string(),

@@ -106,7 +106,6 @@ pub fn new_id() -> String {
     format!("{:x}{:016x}{:016x}", std::process::id(), nanos, seq)
 }
 
-
 /// Baris `transfer_jobs` untuk daftar UI.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransferJobRow {
@@ -531,9 +530,11 @@ impl Db {
         use rusqlite::OptionalExtension;
         let v = self
             .conn()
-            .query_row("SELECT value FROM app_settings WHERE key = ?1", [key], |r| {
-                r.get::<_, String>(0)
-            })
+            .query_row(
+                "SELECT value FROM app_settings WHERE key = ?1",
+                [key],
+                |r| r.get::<_, String>(0),
+            )
             .optional()?;
         Ok(v)
     }
@@ -572,7 +573,6 @@ impl Db {
         Ok(())
     }
 
-
     /// Daftar job transfer (terbaru dulu).
     pub fn list_transfer_jobs(&mut self) -> Result<Vec<TransferJobRow>, DbError> {
         let mut stmt = self.conn().prepare(
@@ -597,7 +597,6 @@ impl Db {
         Ok(out)
     }
 
-
     /// Daftar tugas unduh (terbaru dulu).
     pub fn list_download_tasks(&mut self) -> Result<Vec<DownloadTaskRow>, DbError> {
         let mut stmt = self.conn().prepare(
@@ -620,7 +619,6 @@ impl Db {
         }
         Ok(out)
     }
-
 
     /// Daftar aturan backup (terbaru dulu).
     pub fn list_backup_rules(&mut self) -> Result<Vec<BackupRuleRow>, DbError> {

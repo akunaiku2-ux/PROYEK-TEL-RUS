@@ -29,10 +29,12 @@ async fn lifecycle_dan_self_check_db_nyata() {
     assert!(report.db_open, "DB SQLCipher harus terbuka");
     assert!(report.ok, "report: {report:?}");
     assert_eq!(report.schema_version, drive_db::SCHEMA_VERSION);
-    assert!(report
-        .components
-        .iter()
-        .any(|c| c.name == "database" && c.status == "ok"));
+    assert!(
+        report
+            .components
+            .iter()
+            .any(|c| c.name == "database" && c.status == "ok")
+    );
     e.shutdown().await;
 }
 
@@ -54,9 +56,7 @@ async fn settings_roundtrip_validasi() {
 async fn folder_file_search() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let e = engine(tmp.path()).await;
-    let id = e
-        .create_folder(None, "Dokumen".into())
-        .expect("folder");
+    let id = e.create_folder(None, "Dokumen".into()).expect("folder");
     let folders = e.list_folders().expect("list");
     assert_eq!(folders.len(), 1);
     assert_eq!(folders[0].name, "Dokumen");
@@ -128,12 +128,13 @@ async fn vault_config_encrypt_logs() {
         .import_config_encrypted(&blob, "kata-sandi-kuat")
         .expect("import");
     assert_eq!(back, json);
-    assert!(e
-        .import_config_encrypted(&blob, "salah-sekali")
-        .is_err());
+    assert!(e.import_config_encrypted(&blob, "salah-sekali").is_err());
 
     // Log: secret tersensor sebelum masuk ring.
-    e.log_internal("info", "login +6281234567890 token=1234567890:AAE3SECRETabcdefGHIJKLMNOP");
+    e.log_internal(
+        "info",
+        "login +6281234567890 token=1234567890:AAE3SECRETabcdefGHIJKLMNOP",
+    );
     let logs = e.get_redacted_logs().expect("logs");
     assert!(!logs.is_empty());
     let all: String = logs.iter().map(|l| l.message.clone()).collect();
@@ -169,9 +170,10 @@ async fn preview_lewat_facade() {
         .expect("md");
     assert!(text.contains("Halo"));
     // Tipe tak cocok → error typed (bukan panic).
-    assert!(e
-        .preview_document("docx".into(), b"MZ\x90\x00".to_vec())
-        .is_err());
+    assert!(
+        e.preview_document("docx".into(), b"MZ\x90\x00".to_vec())
+            .is_err()
+    );
     assert!(e.preview_document("doc9".into(), vec![]).is_err());
     e.shutdown().await;
 }
@@ -182,7 +184,10 @@ async fn auth_transport_jujur_bukan_stub() {
     let e = engine(tmp.path()).await;
     // Validasi input jalan dulu; tanpa transport → Network jujur.
     let err = e.start_phone_login("bukan-nomor".into()).await;
-    assert!(matches!(err, Err(drive_core::DriveError::InvalidArgument { .. })));
+    assert!(matches!(
+        err,
+        Err(drive_core::DriveError::InvalidArgument { .. })
+    ));
     let err = e.start_phone_login("+6281234567890".into()).await;
     assert!(
         matches!(err, Err(drive_core::DriveError::Network { .. })),

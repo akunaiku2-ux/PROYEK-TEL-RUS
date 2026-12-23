@@ -165,8 +165,8 @@ impl DriveEngine {
             }
         })?;
         let key = crate::engine::load_or_create_master_key(&self.config.data_dir)?;
-        let new_db = drive_db::Db::open_account(&self.config.data_dir, &account_id, &key)
-            .map_err(db_msg)?;
+        let new_db =
+            drive_db::Db::open_account(&self.config.data_dir, &account_id, &key).map_err(db_msg)?;
         let old = self
             .db
             .lock()
@@ -220,11 +220,11 @@ impl DriveEngine {
                 message: e.to_string(),
             })?;
             let blob = drive_crypto::TdkbBlob::from_bytes(bytes);
-            keyring
-                .unlock(&blob, passphrase.as_bytes())
-                .map_err(|_| DriveError::KeyUnavailable {
+            keyring.unlock(&blob, passphrase.as_bytes()).map_err(|_| {
+                DriveError::KeyUnavailable {
                     alias: "vault".to_string(),
-                })?;
+                }
+            })?;
         } else {
             keyring.create().map_err(|e| DriveError::KeyUnavailable {
                 alias: format!("buat vault: {e}"),
@@ -297,10 +297,12 @@ impl DriveEngine {
         let tde1_key = drive_crypto::tde1::Tde1Key::from_bytes(cfg_key);
         let mut enc = Vec::new();
         {
-            let mut w = drive_crypto::tde1::Tde1Writer::begin(&mut enc, tde1_key, salt8)
-                .map_err(|e| DriveError::Io {
-                    operation: "enkripsi config".to_string(),
-                    message: e.to_string(),
+            let mut w =
+                drive_crypto::tde1::Tde1Writer::begin(&mut enc, tde1_key, salt8).map_err(|e| {
+                    DriveError::Io {
+                        operation: "enkripsi config".to_string(),
+                        message: e.to_string(),
+                    }
                 })?;
             w.write_plain(json.as_bytes()).map_err(|e| DriveError::Io {
                 operation: "enkripsi config".to_string(),
@@ -312,7 +314,11 @@ impl DriveEngine {
             })?;
         }
         let mut out = Vec::with_capacity(4 + blob.as_bytes().len() + enc.len());
-        out.extend_from_slice(&u32::try_from(blob.as_bytes().len()).unwrap_or(0).to_le_bytes());
+        out.extend_from_slice(
+            &u32::try_from(blob.as_bytes().len())
+                .unwrap_or(0)
+                .to_le_bytes(),
+        );
         out.extend_from_slice(blob.as_bytes());
         out.extend_from_slice(&enc);
         Ok(out)
@@ -364,9 +370,8 @@ impl DriveEngine {
 
     /// Ringkasan penyimpanan.
     pub fn get_storage_breakdown(&self) -> Result<StorageBreakdown, DriveError> {
-        let cache_bytes = self.with_db(|db| {
-            drive_db::cache::cache_total_bytes(db).map_err(db_msg)
-        })?;
+        let cache_bytes =
+            self.with_db(|db| drive_db::cache::cache_total_bytes(db).map_err(db_msg))?;
         let db_bytes = std::fs::metadata(self.config.data_dir.join("accounts"))
             .map(|m| m.len())
             .unwrap_or(0);
@@ -410,7 +415,11 @@ impl DriveEngine {
     }
 
     /// Buat folder baru (group `default` bila belum diatur).
-    pub fn create_folder(&self, parent_id: Option<String>, name: String) -> Result<String, DriveError> {
+    pub fn create_folder(
+        &self,
+        parent_id: Option<String>,
+        name: String,
+    ) -> Result<String, DriveError> {
         if name.is_empty() || name.len() > 255 || name.contains('/') || name.contains("..") {
             return Err(DriveError::InvalidArgument {
                 field: "name".to_string(),
@@ -618,12 +627,8 @@ impl DriveEngine {
 
     /// Status sinkron satu checkpoint.
     pub fn get_sync_status(&self, key: String) -> Result<SyncStatus, DriveError> {
-        let value = self.with_db(|db| {
-            Ok(db
-                .get_sync_state(&key)
-                .map_err(db_msg)?
-                .unwrap_or_default())
-        })?;
+        let value =
+            self.with_db(|db| Ok(db.get_sync_state(&key).map_err(db_msg)?.unwrap_or_default()))?;
         Ok(SyncStatus {
             key,
             value,
@@ -766,7 +771,8 @@ impl DriveEngine {
             });
         }
         self.with_db(|db| {
-            db.set_setting("api_id", &api_id.to_string()).map_err(db_msg)?;
+            db.set_setting("api_id", &api_id.to_string())
+                .map_err(db_msg)?;
             // Disimpan terenkripsi SQLCipher; tidak pernah diekspor keluar.
             db.set_setting("api_hash", &api_hash).map_err(db_msg)
         })?;

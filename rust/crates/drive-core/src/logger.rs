@@ -128,11 +128,7 @@ pub fn redact(input: &str) -> String {
             .bytes()
             .take_while(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
             .count();
-        if len >= 20 {
-            Some(i + 1 + len)
-        } else {
-            None
-        }
+        if len >= 20 { Some(i + 1 + len) } else { None }
     });
 
     // 2. Label bersecret dengan nilai panjang: api_hash, auth_key, passphrase,
@@ -184,7 +180,9 @@ pub fn redact(input: &str) -> String {
     out = replace_matches(&out, |s| {
         let len = s
             .bytes()
-            .take_while(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'_' | b'-'))
+            .take_while(|b| {
+                b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'_' | b'-')
+            })
             .count();
         if len >= 32 {
             let has_digit = s.as_bytes()[..len].iter().any(|b| b.is_ascii_digit());
@@ -221,11 +219,7 @@ where
             }
             _ => {
                 // Salin satu char UTF-8 utuh.
-                let ch_len = rest
-                    .chars()
-                    .next()
-                    .map(|c| c.len_utf8())
-                    .unwrap_or(1);
+                let ch_len = rest.chars().next().map(|c| c.len_utf8()).unwrap_or(1);
                 out.push_str(&rest[..ch_len]);
                 i += ch_len;
             }
@@ -291,7 +285,13 @@ fn redact_percent_encoded(s: &str) -> String {
 /// Sensor sekali tanpa rekursi percent (pemanggilan dalam).
 fn redact_once(s: &str) -> String {
     let mut out = s.to_string();
-    for label in ["api_hash=", "auth_key=", "passphrase=", "token=", "password="] {
+    for label in [
+        "api_hash=",
+        "auth_key=",
+        "passphrase=",
+        "token=",
+        "password=",
+    ] {
         out = redact_after_label(&out, label);
     }
     // Bentuk token/phone langsung.
@@ -392,7 +392,11 @@ mod tests {
         log.log(LogLevel::Debug, "debug-disembunyikan", 2); // di bawah Info
         log.log(LogLevel::Info, "baris2", 3);
         log.log(LogLevel::Info, "baris3", 4);
-        log.log(LogLevel::Info, "baris4 1234567890:AAE3TOKENabcdefGHIJKLMNOP123", 5);
+        log.log(
+            LogLevel::Info,
+            "baris4 1234567890:AAE3TOKENabcdefGHIJKLMNOP123",
+            5,
+        );
         let entries = log.entries();
         assert_eq!(entries.len(), 3, "kapasitas 3");
         assert_eq!(entries[0].message, "baris1 " + REDACTED);
