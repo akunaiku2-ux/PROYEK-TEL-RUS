@@ -40,15 +40,16 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --version 4.1.2
 
-      # §18.2.1: RUSTFLAGS 16 KB + cargo ndk (arm64-v8a).
-      - name: Cross-compile drive-ffi -> aarch64-linux-android (release)
+      # §18.2.1 + ADR 0003: RUSTFLAGS 16 KB + cargo ndk (arm64-v8a) untuk
+      # drive-ffi DAN drive-db (SQLCipher bundled wajib lolos cross-compile).
+      - name: Cross-compile drive-ffi + drive-db -> aarch64-linux-android (release)
         working-directory: rust
         env:
           RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
         run: |
           set -o pipefail
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME}"
-          cargo ndk -t arm64-v8a build -p drive-ffi --release 2>&1 | tee /tmp/ci-android-build.log
+          cargo ndk -t arm64-v8a build -p drive-ffi -p drive-db --release 2>&1 | tee /tmp/ci-android-build.log
 
       # §18.2.2: SELURUH segmen LOAD wajib Align >= 0x4000 — bukan hanya percaya flag linker.
       - name: Assert every LOAD segment has Align >= 16 KB
@@ -139,13 +140,35 @@ jobs:
         with:
           workspaces: rust
 
-      # §18.2.4: cross-check drive-core pada x86_64-pc-windows-msvc.
-      - name: cargo check drive-core for x86_64-pc-windows-msvc
+      # openssl-src (vendored via SQLCipher) butuh Perl lengkap + NASM di MSVC:
+      # Perl bawaan Git-Bash gagal (Locale::Maketext) — pakai Strawberry + NASM.
+      - name: Install Strawberry Perl + NASM (openssl-src vendored)
+        shell: bash
+        run: |
+          choco install strawberryperl -y --no-progress
+          choco install nasm -y --no-progress
+          echo "C:\\Strawberry\\perl\\bin" >> "$GITHUB_PATH"
+          echo "C:\\Strawberry\\c\\bin" >> "$GITHUB_PATH"
+          echo "C:\\Program Files\\NASM" >> "$GITHUB_PATH"
+
+      - name: Verify perl + nasm
+        shell: bash
+        run: |
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          which perl
+          perl -MLocale::Maketext::Simple -e 'print "perl-modul-ok\n"'
+          nasm -v
+
+      # §18.2.4 + ADR 0003: cross-check drive-core DAN drive-db pada
+      # x86_64-pc-windows-msvc (SQLCipher vendored OpenSSL ikut ter-check).
+      - name: cargo check drive-core + drive-db for x86_64-pc-windows-msvc
         working-directory: rust
         shell: bash
         run: |
           set -o pipefail
-          cargo check --target x86_64-pc-windows-msvc -p drive-core 2>&1 | tee /tmp/ci-windows-check.log
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          which perl
+          cargo check --target x86_64-pc-windows-msvc -p drive-core -p drive-db 2>&1 | tee ci-windows-check.log
 
       - name: Publish failure log
         if: failure()
@@ -155,7 +178,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          path = "/tmp/ci-windows-check.log"
+          path = "rust/ci-windows-check.log"
           data = open(path, encoding="utf-8", errors="replace").read() if os.path.exists(path) else "(log tidak tersedia)"
           summary = "## windows-core-check — failure log\n```\n" + data[-56000:] + "\n```"
           body = {

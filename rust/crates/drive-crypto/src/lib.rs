@@ -5,8 +5,29 @@
 //! (create/unlock/lock/backup/restore/change-passphrase), hashing deduplikasi
 //! (SHA-256/BLAKE3), dan zeroize pada seluruh secret.
 //!
-//! Hanya primitif dari crate teraudit (CORE-HC-03): `aes`, `aes-gcm`, `sha1`, `sha2`,
-//! `hmac`, `pbkdf2`, `blake3`, `subtle`, `zeroize`.
+//! Hanya primitif dari crate teraudit (CORE-HC-03): `aes-gcm`, `blake3`, `sha2`,
+//! `pbkdf2`, `zeroize`.
+//!
+//! Empat tujuan enkripsi WAJIB terpisah (§10.1) — jangan pernah memakai satu kunci
+//! untuk semuanya: transport MTProto, konten file TDE1, database SQLCipher, backup
+//! kunci TDKB.
+
+pub mod error;
+pub mod hash;
+pub mod lifecycle;
+pub mod tde1;
+pub mod tdkb;
+
+pub use error::{Tde1Error, TdkbError};
+pub use hash::{blake3_hex, blake3_of, sha256_hex, sha256_of};
+pub use lifecycle::{ContentKey, DriveKeyring, LockState};
+pub use tde1::{
+    FRAME_PLAIN_BYTES, MAX_FILE_BYTES, MAX_FRAME_INDEX, TDE1_HEADER_BYTES, Tde1Key, Tde1Reader,
+    Tde1Writer, frame_layout,
+};
+pub use tdkb::{
+    TDKB_HINT_MAX_BYTES, TDKB_ITER_MAX, TDKB_ITER_MIN, TdkbBlob, unwrap_tdkb, wrap_tdkb,
+};
 
 /// Panjang kunci konten TDE1 (256 bit).
 pub const TDE1_KEY_BYTES: usize = 32;
