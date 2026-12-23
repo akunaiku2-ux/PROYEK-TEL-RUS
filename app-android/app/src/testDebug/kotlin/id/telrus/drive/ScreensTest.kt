@@ -200,7 +200,7 @@ class FlowTest {
             note.assertIsDisplayed()
             accent.assertIsNotEnabled()
         } else {
-            assertTrue(note.fetchSemanticsNodes().isEmpty())
+            assertTrue(note.fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
             accent.assertIsEnabled()
         }
     }
