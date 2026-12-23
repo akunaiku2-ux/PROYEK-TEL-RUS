@@ -65,7 +65,7 @@ fn setup() -> (StreamServer, String, Vec<u8>, Tde1Key) {
     let plain: Vec<u8> = (0..(2 * 1024 * 1024 + 4321))
         .map(|i| (i % 250) as u8)
         .collect();
-    let blob = seal(&plain, key, [7; 8]);
+    let blob = seal(&plain, key.clone(), [7; 8]);
     server
         .register_source("obj1", Box::new(Tde1Source::open(blob, key).expect("open")))
         .expect("register");

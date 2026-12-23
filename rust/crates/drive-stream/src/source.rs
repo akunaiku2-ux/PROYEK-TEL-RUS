@@ -29,7 +29,7 @@ impl Tde1Source {
     /// Buka blob: dekripsi sekali untuk mengukur panjang plain.
     pub fn open(blob: Vec<u8>, key: Tde1Key) -> Result<Self, StreamError> {
         let len = {
-            let mut r = Tde1Reader::open(Cursor::new(blob.clone()), key)
+            let mut r = Tde1Reader::open(Cursor::new(blob.clone()), key.clone())
                 .map_err(|e| StreamError::Io(e.to_string()))?;
             let mut sink = Vec::new();
             std::io::Read::read_to_end(&mut r, &mut sink)
@@ -49,7 +49,7 @@ impl ByteSource for Tde1Source {
         if start >= self.len || buf.is_empty() {
             return Ok(0);
         }
-        let mut r = Tde1Reader::open(Cursor::new(self.blob.clone()), self.key)
+        let mut r = Tde1Reader::open(Cursor::new(self.blob.clone()), self.key.clone())
             .map_err(|e| StreamError::Io(e.to_string()))?;
         r.seek_plain(start)
             .map_err(|e| StreamError::Io(e.to_string()))?;
@@ -85,7 +85,7 @@ impl CompositeTde1Source {
         let mut total = 0u64;
         for blob in blobs {
             let len = {
-                let mut r = Tde1Reader::open(Cursor::new(&blob), key)
+                let mut r = Tde1Reader::open(Cursor::new(&blob), key.clone())
                     .map_err(|e| StreamError::Io(e.to_string()))?;
                 let mut sink = Vec::new();
                 std::io::Read::read_to_end(&mut r, &mut sink)
@@ -94,7 +94,7 @@ impl CompositeTde1Source {
             };
             offsets.push(total);
             total += len;
-            parts.push((blob, key, len));
+            parts.push((blob, key.clone(), len));
         }
         if parts.is_empty() {
             return Err(StreamError::Io("komposit tanpa part".into()));
@@ -136,7 +136,7 @@ impl ByteSource for CompositeTde1Source {
         let mut filled = 0usize;
         while filled < buf.len() {
             let (blob, key, part_len) = self.parts[part_idx].clone();
-            let mut r = Tde1Reader::open(Cursor::new(blob), key)
+            let mut r = Tde1Reader::open(Cursor::new(blob), key.clone())
                 .map_err(|e| StreamError::Io(e.to_string()))?;
             if local < part_len {
                 r.seek_plain(local)
@@ -230,7 +230,7 @@ mod tests {
         let plain: Vec<u8> = (0..(3 * 1024 * 1024 + 999))
             .map(|i| (i % 251) as u8)
             .collect();
-        let blob = seal(&plain, key, [9; 8]);
+        let blob = seal(&plain, key.clone(), [9; 8]);
         let mut src = Tde1Source::open(blob, key).expect("open");
         assert_eq!(src.plain_len(), plain.len() as u64);
         // Baca di 4 titik lintas frame.
@@ -258,9 +258,9 @@ mod tests {
         let p1: Vec<u8> = (0..512_000u32).map(|i| (i % 200) as u8).collect();
         let p2: Vec<u8> = vec![0x33; 700_000];
         let blobs = vec![
-            seal(&p0, key, [1; 8]),
-            seal(&p1, key, [2; 8]),
-            seal(&p2, key, [3; 8]),
+            seal(&p0, key.clone(), [1; 8]),
+            seal(&p1, key.clone(), [2; 8]),
+            seal(&p2, key.clone(), [3; 8]),
         ];
         let mut c = CompositeTde1Source::new(blobs, key).expect("composite");
         let total = (600_000 + 512_000 + 700_000) as u64;

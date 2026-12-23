@@ -140,7 +140,7 @@ fn zero_scratch_pipeline() {
     let key = drive_crypto::tde1::Tde1Key::from_bytes([4; 32]);
     let slices = drive_transfer::encrypt_stream_to_slices(
         std::io::Cursor::new(&plain),
-        key,
+        key.clone(),
         [5; 8],
         512 * 1024,
     )

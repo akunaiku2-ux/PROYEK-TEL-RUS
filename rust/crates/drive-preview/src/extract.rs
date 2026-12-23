@@ -96,7 +96,10 @@ pub fn extract_preview(
         let entry = archive
             .by_index(i)
             .map_err(|e| PreviewError::InvalidZip(e.to_string()))?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|e| PreviewError::InvalidZip(e.to_string()))?
+            .to_string();
         validate_entry_path(&name, &limits)?;
         budget.account(&name, entry.size(), entry.compressed_size())?;
         all_names.push(name);
