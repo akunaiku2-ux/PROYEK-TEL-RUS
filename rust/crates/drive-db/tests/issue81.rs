@@ -121,7 +121,7 @@ fn restore_folder_vs_konflik() {
     let ts = db.list_folder_tombstones().expect("ts").remove(0);
 
     // Nama masih bebas → restore sukses (tombstone habis).
-    db.restore_folder(&ts.id).expect("restore");
+    let restored = db.restore_folder(&ts.id).expect("restore");
     assert!(db.list_folder_tombstones().expect("ts habis").is_empty());
     // Folder hasil restore sudah memakai nama → insert duplikat ditolak.
     let dup = db.upsert_folder(GROUP, None, "Arsip-Lama");
@@ -131,16 +131,13 @@ fn restore_folder_vs_konflik() {
     assert_eq!(root.len(), 1);
     assert_eq!(root[0].id, file_id);
 
-    // Hapus lagi → tombstone baru; buat nama sama via folder lain → restore
-    // kedua kalinya konflik.
-    let restored_id = match db.upsert_folder(GROUP, None, "Arsip-Lama-B") {
-        Ok(id) => id,
-        Err(e) => panic!("{e:?}"),
-    };
-    db.delete_folder(&restored_id, None).expect("hapus kedua");
+    // Hapus hasil restore → tombstone baru (ts2, nama sama).
+    db.delete_folder(&restored, None).expect("hapus kedua");
     let ts2 = db.list_folder_tombstones().expect("ts2").remove(0);
+    // Penuhi nama dengan folder BARU (objek berbeda, bukan kebangkitan row).
     db.upsert_folder(GROUP, None, "Arsip-Lama")
         .expect("penuhi nama");
+    // Restore ts2 → nama sudah dipakai → konflik DILAPORKAN (bukan crash).
     let err = db.restore_folder(&ts2.id).expect_err("wajib konflik");
     assert!(matches!(err, DbError::TombstoneConflict(_)), "{err:?}");
     db.close().expect("tutup");
