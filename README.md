@@ -1,7 +1,7 @@
 # README — PROYEK-TEL-RUS
 
-Engine cloud drive bertenaga Telegram, ditulis 100% dari nol dalam Rust dengan implementasi
-MTProto 2.0 level-1 (tanpa TDLib/grammers/wrapper pihak ketiga). Konsumen:
+Engine cloud drive bertenaga Telegram, ditulis dalam Rust dengan implementasi
+MTProto 2.0. Konsumen:
 
 - `windows/` — aplikasi desktop, memakai `drive-core` langsung (milik `AGENT-UI`).
 - `app-android/` — aplikasi Android, memakai `drive-ffi` via UniFFI (milik `AGENT-UI`).
