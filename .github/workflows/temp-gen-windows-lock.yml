@@ -5,6 +5,8 @@ name: Temp Gen Windows Lock
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["arena/72999a7f-proyek-tel-rus"]
 
 permissions:
   contents: write
