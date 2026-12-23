@@ -67,10 +67,10 @@ fn handle_conn(
     let mut range: Option<(u64, u64)> = None;
     let mut want_head_ok = head_supported;
     for line in lines {
-        if let Some(v) = line.strip_prefix("Range:") {
-            if let Some(r) = parse_range_header(v.trim(), content.len() as u64) {
-                range = Some(r);
-            }
+        if let Some(v) = line.strip_prefix("Range:")
+            && let Some(r) = parse_range_header(v.trim(), content.len() as u64)
+        {
+            range = Some(r);
         }
         let _ = &mut want_head_ok;
     }
@@ -90,29 +90,29 @@ fn handle_conn(
             s.write_all(head.as_bytes())?;
         }
         "GET" => {
-            if range_supported {
-                if let Some((a, b)) = range {
-                    if a >= content.len() as u64 {
-                        let head = format!(
-                            "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nConnection: close\r\n\r\n",
-                            content.len()
-                        );
-                        s.write_all(head.as_bytes())?;
-                        return Ok(());
-                    }
-                    let b = b.min(content.len() as u64 - 1);
-                    let slice = &content[a as usize..=b as usize];
+            if range_supported
+                && let Some((a, b)) = range
+            {
+                if a >= content.len() as u64 {
                     let head = format!(
-                        "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nETag: {etag}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
-                        slice.len(),
-                        a,
-                        b,
+                        "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Range: bytes */{}\r\nConnection: close\r\n\r\n",
                         content.len()
                     );
                     s.write_all(head.as_bytes())?;
-                    s.write_all(slice)?;
                     return Ok(());
                 }
+                let b = b.min(content.len() as u64 - 1);
+                let slice = &content[a as usize..=b as usize];
+                let head = format!(
+                    "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nETag: {etag}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
+                    slice.len(),
+                    a,
+                    b,
+                    content.len()
+                );
+                s.write_all(head.as_bytes())?;
+                s.write_all(slice)?;
+                return Ok(());
             }
             let head = format!(
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nETag: {etag}\r\nAccept-Ranges: {}\r\nConnection: close\r\n\r\n",
