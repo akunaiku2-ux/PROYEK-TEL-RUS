@@ -1,7 +1,10 @@
 package id.telrus.drive
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Looper
+import android.test.mock.MockContext
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,6 +43,7 @@ import id.telrus.drive.core.Channel
 import id.telrus.drive.core.Command
 import id.telrus.drive.core.CoreEngineGateway
 import id.telrus.drive.core.EngineStore
+import id.telrus.drive.core.Effect
 import id.telrus.drive.core.ErrorCode
 import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Query
@@ -55,6 +59,7 @@ import id.telrus.drive.ui.AppShell
 import id.telrus.drive.ui.AppViewModel
 import id.telrus.drive.ui.PreviewTarget
 import id.telrus.drive.ui.Route
+import id.telrus.drive.ui.screens.openApiSite
 import id.telrus.drive.ui.theme.TelRusTheme
 import java.io.File
 import java.time.Duration
@@ -445,6 +450,25 @@ class FlowTest {
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.performSemanticsLong() {
         val action = fetchSemanticsNode().config.getOrNull(SemanticsActions.OnLongClick)?.action
         rule.runOnUiThread { assertTrue("no long press action", action?.invoke() == true) }
+    }
+
+    @Test
+    fun `setup site explains when no browser can open it`() {
+        val session = open(Route.SETUP)
+        val noBrowser = object : MockContext() {
+            override fun startActivity(intent: Intent) {
+                throw ActivityNotFoundException("no handler")
+            }
+        }
+        var fallbackShown = false
+        openApiSite(noBrowser) {
+            fallbackShown = true
+            session.store.notify(Effect.Notify(R.string.setup_browser_unavailable, error = true))
+        }
+
+        assertTrue(fallbackShown)
+        rule.onNodeWithText(session.text(R.string.setup_browser_unavailable)).assertIsDisplayed()
+        session.shot("flow-setup-browser-unavailable")
     }
 
     @Test

@@ -104,6 +104,7 @@
     <string name="setup_title">Your Telegram API access</string>
     <string name="setup_body">Create an app at my.telegram.org, then copy its API ID and API hash here. This is not a bot token.</string>
     <string name="setup_open_site">Open my.telegram.org</string>
+    <string name="setup_browser_unavailable">No browser can open my.telegram.org. Install a browser to continue.</string>
     <string name="setup_api_id">API ID</string>
     <string name="setup_api_hash">API hash</string>
     <string name="setup_format_ok">The format looks right. Telegram checks the values when you sign in.</string>

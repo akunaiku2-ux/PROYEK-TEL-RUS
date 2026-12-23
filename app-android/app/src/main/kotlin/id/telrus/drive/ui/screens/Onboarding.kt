@@ -1,5 +1,6 @@
 package id.telrus.drive.ui.screens
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import id.telrus.drive.R
 import id.telrus.drive.core.AuthStep
 import id.telrus.drive.core.Command
+import id.telrus.drive.core.Effect
 import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Secret
 import id.telrus.drive.core.Validate
@@ -75,6 +77,11 @@ import id.telrus.drive.ui.theme.Space
 import id.telrus.drive.ui.theme.numbers
 import id.telrus.drive.ui.warning
 import kotlinx.coroutines.delay
+
+/** Opens the API setup site and reports when no installed app can handle the link. */
+internal fun openApiSite(context: Context, onUnavailable: () -> Unit) {
+    if (!context.open(myTelegram)) onUnavailable()
+}
 
 @Composable
 fun WelcomeScreen(onSetup: () -> Unit, onLater: () -> Unit) = Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -116,7 +123,11 @@ fun SetupScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     Screen(stringResource(R.string.setup_title), onBack) {
         Page {
             item { Muted(stringResource(R.string.setup_body)) }
-            item { ActionButton(R.string.setup_open_site, icon = R.drawable.ic_open_in_new) { context.open(myTelegram) } }
+            item {
+                ActionButton(R.string.setup_open_site, icon = R.drawable.ic_open_in_new) {
+                    openApiSite(context) { vm.store.notify(Effect.Notify(R.string.setup_browser_unavailable, error = true)) }
+                }
+            }
             item { Input(id, { id = it.filter(Char::isDigit).take(10) }, R.string.setup_api_id, problem = Validate.apiId(id), keyboard = KeyboardType.Number) }
             item { Input(hash, { hash = it.trim().take(64) }, R.string.setup_api_hash, problem = Validate.apiHash(hash), help = R.string.setup_security, secret = true) }
             if (valid) item { StatusLabel(R.drawable.ic_check, stringResource(R.string.setup_format_ok), MaterialTheme.colorScheme.onSurfaceVariant) }
