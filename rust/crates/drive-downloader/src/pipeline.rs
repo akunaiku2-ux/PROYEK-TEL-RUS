@@ -202,4 +202,3 @@ mod tests {
         assert!(p.transition(PipelineStage::Downloading).is_err());
     }
 }
-
