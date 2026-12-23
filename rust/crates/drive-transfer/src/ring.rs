@@ -162,7 +162,7 @@ mod tests {
         let key = Tde1Key::from_bytes([9; 32]);
         let slices = encrypt_stream_to_slices(
             std::io::Cursor::new(&plain),
-            key,
+            key.clone(),
             [1; 8],
             crate::TELEGRAM_PART_BYTES as usize,
         )
