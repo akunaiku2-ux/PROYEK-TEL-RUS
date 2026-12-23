@@ -10,7 +10,7 @@ use super::dialogs::{Dialog, KeyTask};
 use super::*;
 use crate::engine::live::{LiveGateway, config};
 use crate::engine::preview::PreviewGateway;
-use crate::model::{Encryption, RatePreset, UiError};
+use crate::model::{Encryption, RatePreset, Transfer, TransferSource, TransferState, UiError};
 use crate::state::i18n::LanguageChoice;
 
 const WIDE: [f32; 2] = [1120.0, 720.0];
@@ -240,6 +240,30 @@ fn engine_settings_are_shown_and_changed_through_the_engine() {
     b.app().run(Command::SetPreset(RatePreset::Fast));
     b.settle();
     assert_eq!(b.app().store.settings.data.map(|s| s.preset), Some(RatePreset::Fast));
+}
+
+#[test]
+fn empty_transfer_filter_explains_and_returns_to_all_transfers() {
+    let mut b = bench(WIDE, false, |app| app.go(Screen::Transfers));
+    b.app().store.transfers.data = Some(vec![Transfer {
+        id: "upload".into(),
+        source: TransferSource::Upload,
+        name: "sample-upload.bin".into(),
+        state: TransferState::Queued,
+        done: 0,
+        total: Some(100),
+        speed: 0,
+        error: None,
+    }]);
+    b.app().transfer_filter = TransferFilter::Downloads;
+    b.settle();
+
+    assert!(b.sees("No transfers match this filter"));
+    assert!(b.sees("Try another filter or show all transfers."));
+    b.harness.get_by_role_and_label(egui::Role::Button, "Show all transfers").click();
+    b.settle();
+    assert_eq!(b.app().transfer_filter, TransferFilter::All);
+    assert!(b.sees("sample-upload.bin"));
 }
 
 #[test]

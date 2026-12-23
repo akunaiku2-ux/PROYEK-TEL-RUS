@@ -224,6 +224,9 @@ transfer_tab_http | Links | Tautan
 transfer_tab_torrents | Torrents | Torrent
 transfers_empty | No transfers here | Tidak ada transfer di sini
 transfers_empty_body | Uploads and downloads appear here while they run. | Unggahan dan unduhan muncul di sini saat berjalan.
+transfers_filter_empty | No transfers match this filter | Tidak ada transfer yang cocok dengan filter ini
+transfers_filter_empty_body | Try another filter or show all transfers. | Coba filter lain atau tampilkan semua transfer.
+transfers_show_all | Show all transfers | Tampilkan semua transfer
 transfer_pause | Pause | Jeda
 transfer_resume | Resume | Lanjutkan
 transfer_cancel | Cancel transfer | Batalkan transfer

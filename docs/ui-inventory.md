@@ -343,7 +343,7 @@ Tab kedua, notifikasi, atau tautan magnet dari aplikasi lain.
 
 ### State
 - Loading: Data lama tetap tampil.
-- Empty: Kosong total dan kosong karena filter dibedakan.
+- Empty: Kosong total dan kosong karena filter dibedakan; hasil filter kosong menyediakan aksi untuk kembali ke semua transfer (Android dan Windows).
 - Populated: Status: antre, berjalan, dijeda, selesai, gagal, dibatalkan.
 - Selection: Tidak berlaku.
 - Offline: Android: banner. Windows: status mengikuti engine saja.

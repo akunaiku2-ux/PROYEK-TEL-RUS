@@ -211,6 +211,9 @@
     <string name="transfer_tab_torrents">Torrents</string>
     <string name="transfers_empty">No transfers here</string>
     <string name="transfers_empty_body">Uploads and downloads appear here while they run.</string>
+    <string name="transfers_filter_empty">No transfers match this filter</string>
+    <string name="transfers_filter_empty_body">Try another filter or show all transfers.</string>
+    <string name="transfers_show_all">Show all transfers</string>
     <string name="transfer_pause">Pause</string>
     <string name="transfer_resume">Resume</string>
     <string name="transfer_cancel">Cancel transfer</string>

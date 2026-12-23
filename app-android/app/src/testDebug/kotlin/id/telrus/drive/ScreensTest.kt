@@ -45,6 +45,9 @@ import id.telrus.drive.core.Fn
 import id.telrus.drive.core.Query
 import id.telrus.drive.core.Reply
 import id.telrus.drive.core.Secret
+import id.telrus.drive.core.Transfer
+import id.telrus.drive.core.TransferSource
+import id.telrus.drive.core.TransferState
 import id.telrus.drive.core.UniFFIEngineGateway
 import id.telrus.drive.platform.AppSettings
 import id.telrus.drive.platform.ThemeMode
@@ -455,6 +458,21 @@ class FlowTest {
         rule.onNodeWithText("sample-report.pdf").assertIsDisplayed()
         assertTrue(rule.onAllNodesWithText("sample-photo.jpg").fetchSemanticsNodes().isEmpty())
         shot("flow-search")
+    }
+
+    @Test
+    fun `empty transfer filter explains and returns to all transfers`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.Transfers, listOf(Transfer("upload", TransferSource.Upload, "sample-upload.bin", TransferState.Queued, 0, 100)))
+        val session = open(Route.TRANSFERS, gateway)
+
+        rule.onNodeWithText(session.text(R.string.transfer_tab_downloads)).performClick()
+        rule.onNodeWithText(session.text(R.string.transfers_filter_empty)).assertIsDisplayed()
+        rule.onNodeWithText(session.text(R.string.transfers_filter_empty_body)).assertIsDisplayed()
+        session.shot("flow-transfers-filter-empty")
+
+        rule.onNodeWithText(session.text(R.string.transfers_show_all)).performClick()
+        rule.onNodeWithText("sample-upload.bin").assertIsDisplayed()
     }
 
     @Test

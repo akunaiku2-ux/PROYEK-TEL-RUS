@@ -210,6 +210,9 @@
     <string name="transfer_tab_torrents">Torrent</string>
     <string name="transfers_empty">Tidak ada transfer di sini</string>
     <string name="transfers_empty_body">Unggahan dan unduhan muncul di sini saat berjalan.</string>
+    <string name="transfers_filter_empty">Tidak ada transfer yang cocok dengan filter ini</string>
+    <string name="transfers_filter_empty_body">Coba filter lain atau tampilkan semua transfer.</string>
+    <string name="transfers_show_all">Tampilkan semua transfer</string>
     <string name="transfer_pause">Jeda</string>
     <string name="transfer_resume">Lanjutkan</string>
     <string name="transfer_cancel">Batalkan transfer</string>
