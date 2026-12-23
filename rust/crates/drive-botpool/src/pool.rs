@@ -155,7 +155,7 @@ impl BotPool {
         &mut self,
         id: &str,
         to: WorkerState,
-        now_ms: u64,
+        _now_ms: u64,
     ) -> Result<Transition, BotPoolError> {
         let w = self
             .workers
@@ -176,8 +176,6 @@ impl BotPool {
             // Terminal: jangan pernah lagi dipilih.
             w.cooldown_until_ms = u64::MAX;
         } else if to == WorkerState::Active {
-            w.cooldown_until_ms = 0;
-        } else if now_ms > 0 && w.cooldown_until_ms == u64::MAX {
             w.cooldown_until_ms = 0;
         }
         Ok(Transition::Changed)
