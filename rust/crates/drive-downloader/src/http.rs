@@ -88,7 +88,9 @@ pub fn parse_url(raw: &str) -> Result<HttpUrl, DownloadError> {
     } else if let Some(r) = raw.strip_prefix("http://") {
         ("http", r)
     } else {
-        return Err(DownloadError::InvalidUrl(format!("skema tak dikenal: {raw}")));
+        return Err(DownloadError::InvalidUrl(format!(
+            "skema tak dikenal: {raw}"
+        )));
     };
     let (authority, path) = match rest.find('/') {
         Some(i) => (&rest[..i], &rest[i..]),
@@ -98,9 +100,10 @@ pub fn parse_url(raw: &str) -> Result<HttpUrl, DownloadError> {
         return Err(DownloadError::InvalidUrl("host kosong".into()));
     }
     let (host, port) = if let Some(p) = authority.rsplit_once(':') {
-        let port: u16 = p.1.parse().map_err(|_| {
-            DownloadError::InvalidUrl(format!("port tak sah: {}", p.1))
-        })?;
+        let port: u16 = p
+            .1
+            .parse()
+            .map_err(|_| DownloadError::InvalidUrl(format!("port tak sah: {}", p.1)))?;
         (p.0.to_string(), port)
     } else {
         (
@@ -177,7 +180,11 @@ pub fn read_response_head<S: Read>(stream: &mut S) -> Result<ResponseHead, Downl
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(0),
         )
-    } else if head.header("transfer-encoding").map(|v| v.contains("chunked")) == Some(true) {
+    } else if head
+        .header("transfer-encoding")
+        .map(|v| v.contains("chunked"))
+        == Some(true)
+    {
         BodyKind::Chunked
     } else {
         BodyKind::UntilClose
@@ -277,7 +284,11 @@ fn probe_via_get_range(url: &HttpUrl, depth: usize) -> Result<ProbeResult, Downl
 }
 
 /// Ambil rentang [start, end] inklusif via GET Range (206/200).
-pub fn fetch_range(url: &HttpUrl, start: u64, end_inclusive: u64) -> Result<Vec<u8>, DownloadError> {
+pub fn fetch_range(
+    url: &HttpUrl,
+    start: u64,
+    end_inclusive: u64,
+) -> Result<Vec<u8>, DownloadError> {
     let mut stream = connect(&url.host, url.port)?;
     let host_hdr = format_host(url);
     let head = write_request(
@@ -335,7 +346,9 @@ fn redirect(head: &ResponseHead, url: &HttpUrl) -> Result<Option<HttpUrl>, Downl
             ..url.clone()
         }));
     }
-    Err(DownloadError::InvalidUrl(format!("Location tak dikenal: {loc}")))
+    Err(DownloadError::InvalidUrl(format!(
+        "Location tak dikenal: {loc}"
+    )))
 }
 
 fn format_host(url: &HttpUrl) -> String {

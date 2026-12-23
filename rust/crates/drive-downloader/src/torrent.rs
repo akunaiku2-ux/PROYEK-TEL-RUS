@@ -107,11 +107,15 @@ fn normalize_btih(h: &str) -> Result<String, DownloadError> {
             }
         }
         if out.len() != 20 {
-            return Err(DownloadError::InvalidUrl("btih base32 panjang salah".into()));
+            return Err(DownloadError::InvalidUrl(
+                "btih base32 panjang salah".into(),
+            ));
         }
         return Ok(out.iter().map(|b| format!("{b:02x}")).collect());
     }
-    Err(DownloadError::InvalidUrl("btih bukan hex40/base32-32".into()))
+    Err(DownloadError::InvalidUrl(
+        "btih bukan hex40/base32-32".into(),
+    ))
 }
 
 /// Parse `.torrent` bencode minim: announce + info (nama, files, info-hash).
@@ -137,8 +141,8 @@ pub fn parse_torrent(bytes: &[u8]) -> Result<TorrentMeta, DownloadError> {
             _ => {}
         }
     }
-    let (info_start, info_len) = info_raw
-        .ok_or_else(|| DownloadError::Torrent("tanpa key info".into()))?;
+    let (info_start, info_len) =
+        info_raw.ok_or_else(|| DownloadError::Torrent("tanpa key info".into()))?;
     let info_bytes = &bytes[info_start..info_start + info_len];
     let info_hash_hex = {
         use sha1::{Digest, Sha1};
@@ -230,9 +234,7 @@ pub fn select_files(meta: &TorrentMeta, only: &[usize]) -> Vec<&TorrentFile> {
     if only.is_empty() {
         return meta.files.iter().collect();
     }
-    only.iter()
-        .filter_map(|i| meta.files.get(*i))
-        .collect()
+    only.iter().filter_map(|i| meta.files.get(*i)).collect()
 }
 
 /// Kebijakan seeding (§16.6).

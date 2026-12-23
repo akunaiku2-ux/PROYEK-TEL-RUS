@@ -78,15 +78,16 @@ pub fn safe_name(raw: &str) -> Result<SafeName, DownloadError> {
 }
 
 /// Tolak path keluar dari basis (jika pemanggil menggabungkan path).
-pub fn ensure_within(base: &std::path::Path, candidate: &std::path::Path) -> Result<(), DownloadError> {
+pub fn ensure_within(
+    base: &std::path::Path,
+    candidate: &std::path::Path,
+) -> Result<(), DownloadError> {
     use std::path::Component;
     for c in candidate.components() {
         match c {
             Component::Normal(_) | Component::CurDir => {}
             Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
-                return Err(DownloadError::UnsafePath(
-                    candidate.display().to_string(),
-                ));
+                return Err(DownloadError::UnsafePath(candidate.display().to_string()));
             }
         }
     }

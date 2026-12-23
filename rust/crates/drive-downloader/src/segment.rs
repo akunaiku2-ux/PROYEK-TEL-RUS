@@ -86,10 +86,7 @@ pub fn split_longest(segs: &[Segment]) -> Option<Vec<Segment>> {
     if segs.len() >= MAX_SEGMENTS {
         return None;
     }
-    let (idx, longest) = segs
-        .iter()
-        .enumerate()
-        .max_by_key(|(_, s)| s.len())?;
+    let (idx, longest) = segs.iter().enumerate().max_by_key(|(_, s)| s.len())?;
     if longest.len() < 4 {
         return None; // terlalu kecil untuk dibagi berguna
     }

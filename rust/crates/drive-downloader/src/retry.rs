@@ -80,7 +80,9 @@ pub fn jitter_ms(seed: u64, attempt: u32) -> u64 {
 /// Delay backoff untuk percobaan `attempt` (1-based) + jitter.
 #[must_use]
 pub fn backoff_delay_ms(policy: &RetryPolicy, attempt: u32, seed: u64) -> u64 {
-    let exp = policy.base_delay_ms.saturating_mul(1u64 << attempt.min(16).saturating_sub(1));
+    let exp = policy
+        .base_delay_ms
+        .saturating_mul(1u64 << attempt.min(16).saturating_sub(1));
     let capped = exp.min(policy.max_delay_ms);
     let j = jitter_ms(seed, attempt);
     // j ∈ [1000,1499] → faktor 1.000..=1.499 → tambah 0..49.9% kasar.
@@ -115,7 +117,10 @@ mod tests {
             classify(&DownloadError::InvalidUrl("x".into())),
             FailureKind::Permanent
         );
-        assert_eq!(classify(&DownloadError::NotFound(404)), FailureKind::Permanent);
+        assert_eq!(
+            classify(&DownloadError::NotFound(404)),
+            FailureKind::Permanent
+        );
         assert_eq!(
             classify(&DownloadError::Io("timeout".into())),
             FailureKind::Transient
@@ -152,6 +157,9 @@ mod tests {
         assert!(!should_retry(&p, 1, 0, FailureKind::Permanent));
         assert!(should_retry(&p, 1, 0, FailureKind::Transient));
         assert!(!should_retry(&p, 3, 0, FailureKind::Transient), "maks");
-        assert!(!should_retry(&p, 2, p.total_deadline_ms, FailureKind::Transient), "deadline");
+        assert!(
+            !should_retry(&p, 2, p.total_deadline_ms, FailureKind::Transient),
+            "deadline"
+        );
     }
 }

@@ -8,15 +8,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
-use drive_downloader::{
-    DownloadError, MagnetInfo, ResourceValidator, RetryPolicy, SeedingPolicy, Segment,
-    TorrentMeta, classify, plan_segments, probe, validate_segments,
-};
 use drive_downloader::http::{fetch_range, parse_url};
 use drive_downloader::path::{parse_content_disposition, sanitize};
 use drive_downloader::pipeline::{PipelineStage, PipelineState};
 use drive_downloader::retry::{FailureKind, should_retry};
 use drive_downloader::torrent::{parse_magnet, parse_torrent, select_files};
+use drive_downloader::{
+    DownloadError, MagnetInfo, ResourceValidator, RetryPolicy, SeedingPolicy, Segment, TorrentMeta,
+    classify, plan_segments, probe, validate_segments,
+};
 
 /// Server mock HTTP sederhana: konten + header + dukungan Range opsional.
 fn mock_server(
@@ -35,7 +35,14 @@ fn mock_server(
             let hits = hits2.clone();
             let content = content.clone();
             let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
-            let _ = handle_conn(&mut s, &content, etag, head_supported, range_supported, hits);
+            let _ = handle_conn(
+                &mut s,
+                &content,
+                etag,
+                head_supported,
+                range_supported,
+                hits,
+            );
         }
     });
     (port, hits)
@@ -68,7 +75,9 @@ fn handle_conn(
         let _ = &mut want_head_ok;
     }
     if method == "HEAD" && !head_supported {
-        s.write_all(b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
+        s.write_all(
+            b"HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        )?;
         return Ok(());
     }
     match method {
@@ -95,7 +104,10 @@ fn handle_conn(
                     let slice = &content[a as usize..=b as usize];
                     let head = format!(
                         "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nETag: {etag}\r\nAccept-Ranges: bytes\r\nConnection: close\r\n\r\n",
-                        slice.len(), a, b, content.len()
+                        slice.len(),
+                        a,
+                        b,
+                        content.len()
                     );
                     s.write_all(head.as_bytes())?;
                     s.write_all(slice)?;
@@ -181,11 +193,7 @@ fn multi_segment_tanpa_lubang() {
     let mut rebuilt = Vec::with_capacity(content.len());
     for (i, seg) in segs.iter().enumerate() {
         let got = fetch_range(&url, seg.start, seg.end).expect("seg");
-        assert_eq!(
-            got.len() as u64,
-            seg.len(),
-            "segmen {i} panjang salah"
-        );
+        assert_eq!(got.len() as u64, seg.len(), "segmen {i} panjang salah");
         rebuilt.extend_from_slice(&got);
     }
     assert_eq!(rebuilt, content, "rekonstruksi tanpa lubang/overlap");
@@ -276,12 +284,17 @@ fn parse_magnet_lengkap() {
 
     // Base32 (32 char) → hex40.
     let m = parse_magnet("magnet:?xt=urn:btih:AERUKCJL5GQZV7TQQQQQQQQQQQQQQQQQQQQQQQ")
-        .unwrap_or_else(|_| parse_magnet("magnet:?xt=urn:btih:ABCDEFGHIJKLMNOPQRSTUVWXYZ234567").expect("b32"));
+        .unwrap_or_else(|_| {
+            parse_magnet("magnet:?xt=urn:btih:ABCDEFGHIJKLMNOPQRSTUVWXYZ234567").expect("b32")
+        });
     assert_eq!(m.info_hash_hex.len(), 40);
 
     assert!(parse_magnet("magnet:?dn=x").is_err(), "tanpa btih");
     assert!(parse_magnet("http://x").is_err());
-    assert!(parse_magnet("magnet:?xt=urn:btih:XYZ").is_err(), "bukan hex");
+    assert!(
+        parse_magnet("magnet:?xt=urn:btih:XYZ").is_err(),
+        "bukan hex"
+    );
     let _: Option<MagnetInfo> = None;
 }
 
@@ -364,9 +377,12 @@ fn content_disposition_dipakai() {
 fn segmen_contoh_valid() {
     let segs = plan_segments(100, 3);
     validate_segments(&segs, 100).expect("v");
-    assert_eq!(segs, vec![
-        Segment { start: 0, end: 32 },
-        Segment { start: 33, end: 65 },
-        Segment { start: 66, end: 99 },
-    ]);
+    assert_eq!(
+        segs,
+        vec![
+            Segment { start: 0, end: 32 },
+            Segment { start: 33, end: 65 },
+            Segment { start: 66, end: 99 },
+        ]
+    );
 }
