@@ -1,10 +1,10 @@
 package id.telrus.drive
 
 import android.content.ActivityNotFoundException
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Looper
-import android.test.mock.MockContext
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -455,7 +455,7 @@ class FlowTest {
     @Test
     fun `setup site explains when no browser can open it`() {
         val session = open(Route.SETUP)
-        val noBrowser = object : MockContext() {
+        val noBrowser = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
             override fun startActivity(intent: Intent) {
                 throw ActivityNotFoundException("no handler")
             }
