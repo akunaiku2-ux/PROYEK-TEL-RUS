@@ -422,6 +422,23 @@ impl Db {
         Ok(n)
     }
 
+    /// Sisipkan job transfer (FK induk untuk progress part — dipakai M3).
+    pub fn insert_transfer_job(
+        &mut self,
+        id: &str,
+        kind: &str,
+        state: &str,
+    ) -> Result<(), DbError> {
+        let now = now_ms();
+        self.conn().execute(
+            "INSERT INTO transfer_jobs (id, kind, state, total_bytes, done_bytes,
+                                       created_at_ms, updated_at_ms)
+             VALUES (?1, ?2, ?3, 0, 0, ?4, ?4)",
+            params![id, kind, state, now],
+        )?;
+        Ok(())
+    }
+
     // ---- Bitmask resume 512 KiB (transfer_part_progress; ADR 0004 §4.2) ----
 
     /// Tandai blok `block_idx` selesai untuk (job, part) — bitmap digrow sesuai

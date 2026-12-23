@@ -115,6 +115,8 @@ fn delete_folder_all_or_nothing() {
 #[test]
 fn bitmask_resume_part() {
     let (_dir, mut db) = temp_db();
+    db.insert_transfer_job("job1", "upload", "running")
+        .expect("job induk");
     assert!(!db.is_block_done("job1", 0, 0).expect("awal"));
     db.mark_block_done("job1", 0, 0).expect("b0");
     db.mark_block_done("job1", 0, 7).expect("b7");
