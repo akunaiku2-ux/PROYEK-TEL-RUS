@@ -171,7 +171,6 @@ impl BotPool {
         if w.state == to {
             return Ok(Transition::NoOp);
         }
-        let from = w.state;
         w.state = to;
         if to.is_terminal() {
             // Terminal: jangan pernah lagi dipilih.

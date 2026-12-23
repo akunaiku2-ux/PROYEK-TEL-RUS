@@ -76,7 +76,7 @@ impl TokenBucket {
             return;
         }
         let elapsed = now_ms - self.last_refill_ms;
-        let gained = f64::from(elapsed) / self.rate_interval_ms.max(1) as f64;
+        let gained = elapsed as f64 / self.rate_interval_ms.max(1) as f64;
         self.tokens = (self.tokens + gained).min(f64::from(self.burst));
         self.last_refill_ms = now_ms;
     }

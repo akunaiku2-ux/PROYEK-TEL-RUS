@@ -38,7 +38,7 @@ pub struct ScannedFile {
 }
 
 /// Checkpoint scanner (serializable — resume lintas proses §14.6).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScannerCheckpoint {
     /// msg_id terakhir yang diproses (0 = belum mulai).
     pub last_msg_id: i64,
@@ -50,18 +50,6 @@ pub struct ScannerCheckpoint {
     pub page: u64,
     /// Wallclock halaman terakhir (ms) — dasar rate limit; 0 = belum pernah.
     pub last_page_wall_ms: u64,
-}
-
-impl Default for ScannerCheckpoint {
-    fn default() -> Self {
-        Self {
-            last_msg_id: 0,
-            scanned: 0,
-            imported: 0,
-            page: 0,
-            last_page_wall_ms: 0,
-        }
-    }
 }
 
 /// Hasil satu halaman.

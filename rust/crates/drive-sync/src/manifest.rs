@@ -211,7 +211,7 @@ fn looks_like_secret(value: &str) -> bool {
         if let Some(pos) = value.find(label) {
             let tail = &value[pos + label.len()..];
             let v = tail
-                .split(|c: char| c == '&' || c == ' ' || c == ',')
+                .split(['&', ' ', ','])
                 .next()
                 .unwrap_or("");
             if v.len() >= 16 {

@@ -63,7 +63,7 @@ impl OwnWrites {
             return false; // update asing selalu diproses merge — bukan urusan dedup ini
         }
         let key = op.op_id.clone();
-        if self.seen.iter().any(|k| *k == key) {
+        if self.seen.contains(&key) {
             return true;
         }
         self.seen.push(key);

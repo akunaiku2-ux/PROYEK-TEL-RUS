@@ -154,7 +154,9 @@ jobs:
       - name: Verify perl + nasm
         shell: bash
         run: |
-          perl -v | head -3
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          which perl
+          perl -MLocale::Maketext::Simple -e 'print "perl-modul-ok\n"'
           nasm -v
 
       # §18.2.4 + ADR 0003: cross-check drive-core DAN drive-db pada
@@ -164,6 +166,8 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          which perl
           cargo check --target x86_64-pc-windows-msvc -p drive-core -p drive-db 2>&1 | tee ci-windows-check.log
 
       - name: Publish failure log
