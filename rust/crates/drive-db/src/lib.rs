@@ -15,7 +15,7 @@ pub mod schema;
 pub use cache::{cache_clear_category, cache_evict, cache_insert, cache_touch};
 pub use db::Db;
 pub use error::DbError;
-pub use files::NewFile;
+pub use files::{FileRow, NewFile, NewPart, TombstoneRow};
 
 /// Versi skema database saat ini (migrasi wajib monotik naik).
 pub const SCHEMA_VERSION: u32 = 2;

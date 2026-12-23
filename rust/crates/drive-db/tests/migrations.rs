@@ -28,7 +28,7 @@ fn temp_path() -> (tempfile::TempDir, std::path::PathBuf) {
 #[test]
 fn migrasi_fresh_sampai_versi_tertinggi() {
     let (dir, path) = temp_path();
-    let mut db = Db::open(&path, &KEY).expect("buka");
+    let db = Db::open(&path, &KEY).expect("buka");
     db.close().expect("tutup");
     // Verifikasi struktur hasil migrasi ada (postcondition v2).
     let mut db = Db::open(&path, &KEY).expect("buka ulang");
