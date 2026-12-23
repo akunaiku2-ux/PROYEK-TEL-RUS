@@ -473,6 +473,7 @@
     <string name="settings_dynamic">Gunakan warna wallpaper</string>
     <string name="settings_dynamic_note">Membutuhkan Android 12 atau lebih baru.</string>
     <string name="settings_palette">Warna aksen</string>
+    <string name="settings_palette_dynamic_note">Matikan warna wallpaper untuk memilih warna aksen.</string>
     <string name="palette_petrol">Petrol</string>
     <string name="palette_rust">Karat</string>
     <string name="palette_moss">Lumut</string>

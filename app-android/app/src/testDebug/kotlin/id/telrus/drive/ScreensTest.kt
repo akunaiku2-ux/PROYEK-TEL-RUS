@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Build
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -11,6 +12,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -187,6 +189,24 @@ class FlowTest {
     }
 
     private fun click(text: String) = rule.onAllNodesWithText(text).onFirst().performClick()
+
+    @Test
+    fun `wallpaper color setting explains disabled accent choices`() {
+        val session = open(Route.SETTINGS)
+        val dynamic = rule.onNodeWithText(session.text(R.string.settings_dynamic))
+        val accent = rule.onNodeWithText(session.text(R.string.palette_petrol))
+        val note = rule.onAllNodesWithText(session.text(R.string.settings_palette_dynamic_note))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            dynamic.assertIsOff().performClick()
+            rule.waitUntil(5_000) { note.fetchSemanticsNodes().isNotEmpty() }
+            note.assertCountEquals(1)
+            accent.assertIsNotEnabled()
+        } else {
+            dynamic.assertIsNotEnabled()
+            note.assertCountEquals(0)
+            accent.assertIsEnabled()
+        }
+    }
 
     @Test
     fun `adding an account is unavailable when phone auth is not wired`() {
