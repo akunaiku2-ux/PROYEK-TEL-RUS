@@ -170,10 +170,7 @@ async fn preview_lewat_facade() {
         .expect("md");
     assert!(text.contains("Halo"));
     // Tipe tak cocok → error typed (bukan panic).
-    assert!(
-        e.preview_document("docx", b"MZ\x90\x00".to_vec())
-            .is_err()
-    );
+    assert!(e.preview_document("docx", b"MZ\x90\x00".to_vec()).is_err());
     assert!(e.preview_document("doc9", vec![]).is_err());
     e.shutdown().await;
 }
