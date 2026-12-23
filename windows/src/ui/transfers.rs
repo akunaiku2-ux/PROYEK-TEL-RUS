@@ -61,7 +61,18 @@ impl App {
             ui.add_space(space::S);
             let shown: Vec<&Transfer> = items.iter().filter(|t| self.transfer_filter.matches(t)).collect();
             if shown.is_empty() {
-                empty(ui, &p, icons::ARROW_UP_DOWN, self.t("transfers_empty"), self.t("transfers_empty_body"), |_| {});
+                if self.transfer_filter != TransferFilter::All && !items.is_empty() {
+                    let title = self.t("transfers_filter_empty");
+                    let body = self.t("transfers_filter_empty_body");
+                    let show_all = self.t("transfers_show_all");
+                    empty(ui, &p, icons::ARROW_UP_DOWN, title, body, |ui| {
+                        if button(ui, &p, Kind::Quiet, None, show_all, true).clicked() {
+                            self.transfer_filter = TransferFilter::All;
+                        }
+                    });
+                } else {
+                    empty(ui, &p, icons::ARROW_UP_DOWN, self.t("transfers_empty"), self.t("transfers_empty_body"), |_| {});
+                }
             } else {
                 egui::ScrollArea::vertical().id_salt("transfers").auto_shrink([false, false]).show(ui, |ui| {
                     for transfer in shown {

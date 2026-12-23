@@ -120,7 +120,19 @@ fun TransfersScreen() {
                     }
                 }
                 if (shown.isEmpty()) {
-                    item { Message(R.drawable.ic_swap_vert, stringResource(R.string.transfers_empty), stringResource(R.string.transfers_empty_body)) }
+                    item {
+                        if (filter != TransferFilter.All && all.isNotEmpty()) {
+                            Message(
+                                R.drawable.ic_swap_vert,
+                                stringResource(R.string.transfers_filter_empty),
+                                stringResource(R.string.transfers_filter_empty_body),
+                            ) {
+                                ActionButton(R.string.transfers_show_all, kind = Kind.Quiet) { tab = TransferFilter.All.ordinal }
+                            }
+                        } else {
+                            Message(R.drawable.ic_swap_vert, stringResource(R.string.transfers_empty), stringResource(R.string.transfers_empty_body))
+                        }
+                    }
                 }
                 items(shown, key = { "transfer-${it.id}" }) { transfer -> TransferCard(transfer) { cancelling = transfer } }
             }
