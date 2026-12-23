@@ -5,3 +5,11 @@ edition = "2024"
 rust-version = "1.100.1"
 publish = false
 description = "SQLCipher + FTS5, skema ternormalisasi, migrasi, multi-akun."
+
+[dependencies]
+rusqlite = { version = "=0.44.0", features = ["bundled-sqlcipher-vendored-openssl"] }
+sha2 = "=0.11.3"
+thiserror = "=2.0.21"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
