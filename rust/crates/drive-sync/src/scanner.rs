@@ -258,10 +258,13 @@ mod tests {
     #[test]
     fn rate_limit_jujur() {
         let mut s = ScannerState::new(2, 500);
-        s.process_page(vec![file(1, "a", Provenance::Exact)], 10_000)
-            .expect("p1");
+        s.process_page(
+            vec![file(1, "a", Provenance::Exact), file(2, "b", Provenance::Exact)],
+            10_000,
+        )
+        .expect("p1");
         let err = s
-            .process_page(vec![file(2, "b", Provenance::Exact)], 10_200)
+            .process_page(vec![file(3, "c", Provenance::Exact)], 10_200)
             .expect_err("terlalu cepat");
         match err {
             SyncError::ScannerRateLimited { retry_after_ms } => {
@@ -269,7 +272,7 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
-        s.process_page(vec![file(2, "b", Provenance::Exact)], 10_500)
+        s.process_page(vec![file(3, "c", Provenance::Exact)], 10_500)
             .expect("setelah jendela");
     }
 

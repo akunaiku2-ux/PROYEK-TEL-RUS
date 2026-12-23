@@ -164,15 +164,15 @@ mod tests {
         assert_eq!(offset_b, -600_000);
         let normalized = normalize_ts(1_000_000 + 600_000, offset_b);
         assert_eq!(normalized, 1_000_000, "kembali sinkron dengan A");
-        // B tanpa normalisasi: jamnya melenceng600 dtk → remote (1.200.000)
-        // tampak lebih baru → LWW keliru memilih remote.
+        // B tanpa normalisasi: selisih 200 dtk masih ≤ skew → payload beda
+        // dilaporkan sebagai konflik (benar — jangan menebak menang/kalah).
         let local = entry(1_000_000, "a");
         let mut remote = entry(1_200_000, "b");
         remote.m = 9;
-        assert_eq!(
+        assert!(matches!(
             merge_entry(&local, &remote, 0, 0),
-            MergeDecision::TakeRemote
-        );
+            MergeDecision::ReportConflict { .. }
+        ));
         // Dengan offset NTP (-600_000): remote norm = 600_000 < local →
         // keputusan berBALIK: lokal yang lebih baru (operasi B memang lebih dulu).
         assert_eq!(

@@ -237,7 +237,7 @@ mod tests {
     #[test]
     fn secret_ditolak() {
         let mut e = ManifestEntry::new("f", "ok.txt", 0, 0);
-        e.n = "123456789:AAHdqTcvCH1vGWJxfjgyXig6Et".into();
+        e.n = "123456789:AAHdqTcvCH1vGWJxfjgyXig6EtGHIJKLMNO".into();
         assert!(matches!(
             e.validate(),
             Err(SyncError::ManifestInvalid { .. })
