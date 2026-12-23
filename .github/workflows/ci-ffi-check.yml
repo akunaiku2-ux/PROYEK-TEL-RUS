@@ -40,15 +40,16 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --version 4.1.2
 
-      # §18.2.1: RUSTFLAGS 16 KB + cargo ndk (arm64-v8a).
-      - name: Cross-compile drive-ffi -> aarch64-linux-android (release)
+      # §18.2.1 + ADR 0003: RUSTFLAGS 16 KB + cargo ndk (arm64-v8a) untuk
+      # drive-ffi DAN drive-db (SQLCipher bundled wajib lolos cross-compile).
+      - name: Cross-compile drive-ffi + drive-db -> aarch64-linux-android (release)
         working-directory: rust
         env:
           RUSTFLAGS: -C link-arg=-Wl,-z,max-page-size=16384
         run: |
           set -o pipefail
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME}"
-          cargo ndk -t arm64-v8a build -p drive-ffi --release 2>&1 | tee /tmp/ci-android-build.log
+          cargo ndk -t arm64-v8a build -p drive-ffi -p drive-db --release 2>&1 | tee /tmp/ci-android-build.log
 
       # §18.2.2: SELURUH segmen LOAD wajib Align >= 0x4000 — bukan hanya percaya flag linker.
       - name: Assert every LOAD segment has Align >= 16 KB
@@ -139,13 +140,14 @@ jobs:
         with:
           workspaces: rust
 
-      # §18.2.4: cross-check drive-core pada x86_64-pc-windows-msvc.
-      - name: cargo check drive-core for x86_64-pc-windows-msvc
+      # §18.2.4 + ADR 0003: cross-check drive-core DAN drive-db pada
+      # x86_64-pc-windows-msvc (SQLCipher vendored OpenSSL ikut ter-check).
+      - name: cargo check drive-core + drive-db for x86_64-pc-windows-msvc
         working-directory: rust
         shell: bash
         run: |
           set -o pipefail
-          cargo check --target x86_64-pc-windows-msvc -p drive-core 2>&1 | tee /tmp/ci-windows-check.log
+          cargo check --target x86_64-pc-windows-msvc -p drive-core -p drive-db 2>&1 | tee /tmp/ci-windows-check.log
 
       - name: Publish failure log
         if: failure()
