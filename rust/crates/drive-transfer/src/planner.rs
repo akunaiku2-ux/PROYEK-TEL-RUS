@@ -103,7 +103,6 @@ pub struct SlicePlan {
 }
 
 /// Rencana seluruh slice untuk satu file (urutan part stabil).
-#[must_use]
 pub fn plan_slices(
     size_bytes: u64,
     profile: &AccountProfile,
@@ -135,16 +134,15 @@ pub fn plan_slices(
     debug_assert_eq!(
         out.iter()
             .map(|s| s.file_offset + s.len)
-            .last()
+            .next_back()
             .unwrap_or(0),
-        size_bytes.max(0)
+        size_bytes
     );
     Ok(out)
 }
 
 /// Nama part acak (deep §13: opsi aktif ATAU E2EE aktif → hex acak, bukan
 /// nama asli). CSPRNG dari `getrandom` (audit-only crypto crate sendiri).
-#[must_use]
 pub fn random_part_name() -> Result<String, TransferError> {
     let mut buf = [0u8; 16];
     getrandom::fill(&mut buf).map_err(|e| TransferError::Io(e.to_string()))?;
@@ -204,7 +202,7 @@ mod tests {
         let bot = AccountProfile::bot_worker();
         assert_eq!(bot.max_file_bytes, 2000 * 1024 * 1024);
         assert!(ensure_file_size(2000 * 1024 * 1024, &bot).is_ok());
-        let err = ensure_file_size(2000 * 1024 * 1024 + 1, &bot).expect_err();
+        let err = ensure_file_size(2000 * 1024 * 1024 + 1, &bot).expect_err("lewat batas");
         assert!(matches!(err, TransferError::FileTooLarge { .. }));
     }
 

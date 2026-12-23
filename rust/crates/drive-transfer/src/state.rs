@@ -150,7 +150,7 @@ impl TransferMachine {
     pub fn requires_verify_then_commit() -> bool {
         // Dilukis eksplisit oleh tabel: Uploading hanya ke Verifying;
         // Completed hanya dari CommittingMetadata.
-        TransferState::Uploading.can_transition_to(TransferState::Completed) == false
+        !TransferState::Uploading.can_transition_to(TransferState::Completed)
             && TransferState::Uploading.can_transition_to(TransferState::Verifying)
             && TransferState::Verifying.can_transition_to(TransferState::CommittingMetadata)
             && TransferState::CommittingMetadata.can_transition_to(TransferState::Completed)
