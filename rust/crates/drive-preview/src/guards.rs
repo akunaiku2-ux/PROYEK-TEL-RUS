@@ -162,7 +162,9 @@ pub fn validate_xml(bytes: &[u8], limits: &ExtractLimits) -> Result<(), PreviewE
     if head.contains("<!entity") {
         return Err(PreviewError::UnsafeXml("ENTITY dilarang".into()));
     }
-    if head.contains("SYSTEM \"") || head.contains("SYSTEM '") {
+    // `head` sudah lowercase — pola juga wajib lowercase (bug miskin: pola
+    // huruf besar tak pernah cocok → guard SYSTEM mati).
+    if head.contains("system \"") || head.contains("system '") {
         return Err(PreviewError::UnsafeXml("SYSTEM entity dilarang".into()));
     }
     // Kedalaman tag berlebih (64k+) → indikasi rekursi/abuse.
@@ -259,8 +261,13 @@ mod tests {
             b.account("z", 2 * 1024 * 1024, 1024),
             Err(PreviewError::CompressionRatio { .. })
         ));
-        // Total.
-        let mut b = Budget::new(limits);
+        // Total — max_entries dinaikkan agar cek TOTAL yang diuji, bukan
+        // TooManyEntries (entri ke-3).
+        let limits_total = ExtractLimits {
+            max_entries: 10,
+            ..limits
+        };
+        let mut b = Budget::new(limits_total);
         b.account("a", 60, 60).expect("a");
         b.account("b", 40, 40).expect("b");
         assert!(matches!(
