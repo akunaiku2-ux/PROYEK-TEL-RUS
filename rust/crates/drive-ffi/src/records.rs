@@ -7,8 +7,7 @@ use std::path::PathBuf;
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
     AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
-    PartInfo,
-    FolderEntry, LogLine, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 

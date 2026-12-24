@@ -372,7 +372,9 @@ impl Db {
     ) -> Result<(), DbError> {
         if let Some(pid) = new_parent_id {
             if pid == folder_id {
-                return Err(DbError::Conflict("siklus: folder jadi induk dirinya".to_string()));
+                return Err(DbError::Conflict(
+                    "siklus: folder jadi induk dirinya".to_string(),
+                ));
             }
             let exists: Option<i64> = self
                 .conn()
@@ -386,11 +388,15 @@ impl Db {
             let mut guard = 0u32;
             while let Some(cur) = cursor {
                 if cur == folder_id {
-                    return Err(DbError::Conflict("siklus: induk keturunan folder".to_string()));
+                    return Err(DbError::Conflict(
+                        "siklus: induk keturunan folder".to_string(),
+                    ));
                 }
                 guard += 1;
                 if guard > 10_000 {
-                    return Err(DbError::Conflict("profunditas folder tak masuk akal".to_string()));
+                    return Err(DbError::Conflict(
+                        "profunditas folder tak masuk akal".to_string(),
+                    ));
                 }
                 let parent: Option<String> = self
                     .conn()

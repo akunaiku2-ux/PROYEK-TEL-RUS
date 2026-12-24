@@ -5,8 +5,8 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
-    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus,
-    TransferInfo,
+    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
+    FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -558,12 +558,13 @@ impl DriveEngine {
             });
         }
         self.with_db(|db| {
-            let row = db.get_file_full(&file_id).map_err(db_err)?.ok_or(
-                DriveError::NotFound {
+            let row = db
+                .get_file_full(&file_id)
+                .map_err(db_err)?
+                .ok_or(DriveError::NotFound {
                     kind: "file".to_string(),
                     id: file_id.clone(),
-                },
-            )?;
+                })?;
             let parts = db.list_parts(&file_id).map_err(db_err)?;
             Ok(FileInfo {
                 id: row.id,
@@ -623,12 +624,13 @@ impl DriveEngine {
         self.with_db(|db| {
             db.move_folder(&folder_id, new_parent.as_deref())
                 .map_err(db_err)?;
-            let f = db.get_folder(&folder_id).map_err(db_err)?.ok_or(
-                DriveError::NotFound {
+            let f = db
+                .get_folder(&folder_id)
+                .map_err(db_err)?
+                .ok_or(DriveError::NotFound {
                     kind: "folder".to_string(),
                     id: folder_id.clone(),
-                },
-            )?;
+                })?;
             Ok(FolderEntry {
                 id: f.id,
                 parent_id: f.parent_id,
