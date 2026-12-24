@@ -469,6 +469,10 @@ impl DriveEngine {
                     is_trashed: r.is_trashed,
                     mtime_ms: r.mtime_ms,
                     blake3_hash: None,
+                    sha256_hash: None,
+                    is_encrypted: false,
+                    source_origin: None,
+                    parts: Vec::new(),
                 })
                 .collect())
         })
@@ -535,6 +539,10 @@ impl DriveEngine {
                     is_trashed: false,
                     mtime_ms: 0,
                     blake3_hash: None,
+                    sha256_hash: None,
+                    is_encrypted: false,
+                    source_origin: None,
+                    parts: Vec::new(),
                 })
                 .collect())
         })
