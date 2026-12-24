@@ -1,7 +1,7 @@
 //! Resource budget (MP §19.2) — semua batas terdokumentasi & terkunci tes.
 //! Sumber: `docs/security/resource-budget.md`.
 
-use drive_core::{logger::RING_CAPACITY, DriveConfig, DriveEngine, MasterKeyProvider};
+use drive_core::{DriveConfig, DriveEngine, MasterKeyProvider, logger::RING_CAPACITY};
 
 #[test]
 fn batas_bus_event_dan_logger() {

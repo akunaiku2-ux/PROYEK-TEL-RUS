@@ -1,9 +1,9 @@
 //! Fuzz smoke (MP §21.2 — preview extractor: ZIP/XML/gzip guards): acak
 //! deterministik, batas waktu. Kegagalan = Err terkontrol, bukan panic.
 
-use std::time::{Duration, Instant};
-use drive_preview::extract::{extract_preview, DocKind};
+use drive_preview::extract::{DocKind, extract_preview};
 use drive_preview::guards::ExtractLimits;
+use std::time::{Duration, Instant};
 
 struct Rng(u64);
 impl Rng {

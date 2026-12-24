@@ -1,7 +1,7 @@
 //! Fuzz smoke (MP §21.2 — manifest parser): caption acak deterministik.
 
-use std::time::{Duration, Instant};
 use drive_sync::manifest::ManifestEntry;
+use std::time::{Duration, Instant};
 
 struct Rng(u64);
 impl Rng {

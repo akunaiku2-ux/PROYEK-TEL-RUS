@@ -37,5 +37,7 @@ jobs:
               ["gh", "api", "--method", "POST",
                f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
               input=json.dumps(body).encode(), capture_output=True)
-          print(p.stderr.decode()[:300])
+          print("stdout:", p.stdout.decode()[:300])
+          print("stderr:", p.stderr.decode()[:300])
+          print("exit:", p.returncode)
           PY

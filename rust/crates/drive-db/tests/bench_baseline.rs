@@ -36,7 +36,11 @@ fn bench_baseline_db() {
     let t = Instant::now();
     let rows = db.list_folder(None).expect("list");
     let list = t.elapsed();
-    println!("BENCH|db_list_folder|{} rows|{:?} total|-", rows.len(), list);
+    println!(
+        "BENCH|db_list_folder|{} rows|{:?} total|-",
+        rows.len(),
+        list
+    );
 
     let t = Instant::now();
     let hits = db.search_fts("f1").expect("fts");
