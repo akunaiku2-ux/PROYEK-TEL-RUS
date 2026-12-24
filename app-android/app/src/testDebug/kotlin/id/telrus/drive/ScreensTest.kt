@@ -220,10 +220,17 @@ class FlowTest {
     @Test
     fun `new folder dialog focuses its name field`() {
         val session = open(Route.FILES, FakeGateway())
-        // Keep Robolectric's software keyboard hidden so its IME animation does not prevent idling.
-        rule.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
         rule.onNodeWithContentDescription(session.text(R.string.files_new)).performClick()
         rule.onNodeWithText(session.text(R.string.files_new_folder)).performClick()
+        // Robolectric cannot settle the AlertDialog IME animation; hide that window's keyboard, not field focus.
+        val dialog = requireNotNull(ShadowDialog.getLatestDialog())
+        rule.runOnUiThread {
+            dialog.window?.let { window ->
+                window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+                val inputMethod = rule.activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                inputMethod.hideSoftInputFromWindow(window.decorView.windowToken, 0)
+            }
+        }
 
         val nameInput = rule.onNodeWithText(session.text(R.string.files_folder_name)).fetchSemanticsNode()
         assertTrue(nameInput.config.getOrNull(SemanticsProperties.Focused) == true)
