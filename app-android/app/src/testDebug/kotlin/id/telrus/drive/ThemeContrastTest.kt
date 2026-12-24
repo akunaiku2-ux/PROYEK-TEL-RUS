@@ -44,6 +44,12 @@ class ThemeContrastTest {
                         assertContrast("$mode/$accent $role on $surface", foreground, background, 4.5f)
                     }
                 }
+                val status = statusColors(dark)
+                for ((role, foreground) in listOf("success status" to status.success, "warning status" to status.warning)) {
+                    for ((surface, background) in backgrounds) {
+                        assertContrast("$mode/$accent $role on $surface", foreground, background, 4.5f)
+                    }
+                }
                 for ((role, foreground, background) in listOf(
                     Triple("onPrimary", scheme.onPrimary, scheme.primary),
                     Triple("onPrimaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer),
