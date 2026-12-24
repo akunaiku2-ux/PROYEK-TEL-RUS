@@ -17,27 +17,26 @@ jobs:
         run: |
           set -o pipefail
           cargo test -p drive-crypto -p drive-db --test bench_baseline -- --nocapture 2>&1 | tee /tmp/bench.log
-      - name: Publish bench results
+      - name: Publish bench results (commit file)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import os, subprocess, pathlib
           data = open("/tmp/bench.log", encoding="utf-8", errors="replace").read()
           lines = [l for l in data.splitlines() if "BENCH|" in l]
-          summary = "## Benchmark baseline (M5)\n```\n" + "\n".join(lines) + "\n```\n\nEnvironment: GitHub ubuntu-latest, cargo test (debug), dataset deterministik."
-          body = {
-              "name": "bench-results",
-              "head_sha": os.environ["GITHUB_SHA"],
-              "status": "completed",
-              "conclusion": "success",
-              "output": {"title": "Benchmark baseline", "summary": summary[:64000]},
-          }
-          p = subprocess.run(
-              ["gh", "api", "--method", "POST",
-               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
-              input=json.dumps(body).encode(), capture_output=True)
-          print("stdout:", p.stdout.decode()[:300])
-          print("stderr:", p.stderr.decode()[:300])
-          print("exit:", p.returncode)
+          out = pathlib.Path("docs/perf/bench-latest.txt")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(
+              "Environment: GitHub ubuntu-latest, cargo test (debug build), dataset deterministik.\n"
+              + "\n".join(lines) + "\n"
+          )
+          def run(cmd):
+              r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+              print(cmd, "->", r.returncode, r.stdout[-400:], r.stderr[-400:])
+          run("git config user.name 'github-actions[bot]'")
+          run("git config user.email 'github-actions@users.noreply.github.com'")
+          run("git add docs/perf/bench-latest.txt")
+          run("git commit -m 'bench(m5): [CORE] angka baseline dari CI'")
+          run("git push")
           PY
