@@ -15,7 +15,8 @@ use crate::events::EngineEvent;
 use crate::logger::RedactedRingLogger;
 
 /// Kapasitas kanal event (kontrak §0).
-const EVENT_CHANNEL_CAPACITY: usize = 256;
+/// Kapasitas bus event (bounded — §19.2).
+pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 
 /// Komponen yang diperiksa `self_check` (kontrak §13).
 #[derive(Debug, Clone, PartialEq, Eq)]
