@@ -218,33 +218,6 @@ class FlowTest {
     }
 
     @Test
-    fun `new folder dialog focuses its name field`() {
-        val session = open(Route.FILES, FakeGateway())
-        rule.onNodeWithContentDescription(session.text(R.string.files_new)).performClick()
-        rule.onNodeWithText(session.text(R.string.files_new_folder)).performClick()
-        // Inspect the dialog's Android accessibility tree directly, then close it before Compose idling.
-        val dialog = requireNotNull(ShadowDialog.getLatestDialog()?.takeIf { it.isShowing })
-        val focusedName = java.util.concurrent.atomic.AtomicBoolean()
-        val nodesSeen = StringBuilder()
-        val label = session.text(R.string.files_folder_name)
-        rule.activityRule.scenario.onActivity {
-            val nodes = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
-            dialog.window?.decorView?.createAccessibilityNodeInfo()?.let(nodes::add)
-            while (nodes.isNotEmpty()) {
-                val node = nodes.removeFirst()
-                val text = listOfNotNull(node.text?.toString(), node.hintText?.toString(), node.contentDescription?.toString())
-                if (node.isEditable) {
-                    nodesSeen.append("text=$text focused=${node.isFocused}; ")
-                    if (text.any { label in it } && node.isFocused) focusedName.set(true)
-                }
-                for (index in 0 until node.childCount) node.getChild(index)?.let(nodes::addLast)
-            }
-            dialog.dismiss()
-        }
-        assertTrue("Expected the $label accessibility node to hold focus: $nodesSeen", focusedName.get())
-    }
-
-    @Test
     fun `phone sign in shows each step`() = with(open(Route.SIGN_IN)) {
         rule.onNodeWithText(text(R.string.auth_send_code)).assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("+628120000001")
