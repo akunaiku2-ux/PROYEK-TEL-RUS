@@ -105,11 +105,12 @@ fn subscribe_setelah_shutdown_tidak_mengirim() {
 
 #[test]
 fn error_boundary_panic_tidak_menyebar() {
-    // Guard bekerja pada seluruh export; panic berubah jadi exception typed.
+    // Guard bekerja pada seluruh export; error engine → exception typed.
     let dir = tempfile::tempdir().expect("tempdir");
     let handle = EngineHandle::initialize(config(dir.path())).expect("init");
-    // Kunci vault dengan passphrase salah → error typed, bukan panic.
-    let r = handle.unlock_vault("bukan-256-bit".into());
+    // search_files menolak query >512 karakter (InvalidArgument, §5) —
+    // deterministik, bukan panic.
+    let r = handle.search_files("x".repeat(513));
     assert!(matches!(r, Err(DriveFfiException::Drive { .. })), "{r:?}");
     handle.shutdown();
 }
