@@ -222,15 +222,26 @@ class FlowTest {
         val session = open(Route.FILES, FakeGateway())
         rule.onNodeWithContentDescription(session.text(R.string.files_new)).performClick()
         rule.onNodeWithText(session.text(R.string.files_new_folder)).performClick()
-        // Query the Android IME directly and dismiss the dialog before Compose's idle synchronization.
+        // Inspect the dialog's Android accessibility tree directly, then close it before Compose idling.
         val dialog = requireNotNull(ShadowDialog.getLatestDialog()?.takeIf { it.isShowing })
-        val acceptingText = java.util.concurrent.atomic.AtomicBoolean()
-        rule.activityRule.scenario.onActivity { activity ->
-            val inputMethod = activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-            acceptingText.set(inputMethod.isAcceptingText)
+        val focusedName = java.util.concurrent.atomic.AtomicBoolean()
+        val nodesSeen = StringBuilder()
+        val label = session.text(R.string.files_folder_name)
+        rule.activityRule.scenario.onActivity {
+            val nodes = java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo>()
+            dialog.window?.decorView?.createAccessibilityNodeInfo()?.let(nodes::add)
+            while (nodes.isNotEmpty()) {
+                val node = nodes.removeFirst()
+                val text = listOfNotNull(node.text?.toString(), node.hintText?.toString(), node.contentDescription?.toString())
+                if (node.isEditable) {
+                    nodesSeen.append("text=$text focused=${node.isFocused}; ")
+                    if (text.any { label in it } && node.isFocused) focusedName.set(true)
+                }
+                for (index in 0 until node.childCount) node.getChild(index)?.let(nodes::addLast)
+            }
             dialog.dismiss()
         }
-        assertTrue(acceptingText.get())
+        assertTrue("Expected the $label accessibility node to hold focus: $nodesSeen", focusedName.get())
     }
 
     @Test

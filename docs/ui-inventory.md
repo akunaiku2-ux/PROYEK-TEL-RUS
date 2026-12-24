@@ -245,7 +245,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 
 ### Test
 - Unit dan state: Urutan, debounce pencarian, jawaban terlambat dibuang, drive terkunci.
-- UI: `ScreensTest` (4 tampilan dan fokus awal dialog folder diverifikasi lewat koneksi IME) serta `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
+- UI: `ScreensTest` (4 tampilan dan fokus awal dialog folder diverifikasi dari pohon aksesibilitas Android) serta `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
 - Failure path: mode tanpa engine digambar dan diperiksa.
 
 ### Acceptance Criteria
