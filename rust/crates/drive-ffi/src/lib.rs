@@ -6,7 +6,7 @@
 //! listener (`ListenerRegistry`, `Weak` — kontrak §6). Logika bisnis tetap
 //! di `drive-core`.
 //!
-//! Permukaan v0.1.0: `EngineHandle` (initialize/shutdown/self_check),
+//! Permukaan v0.2.0: `EngineHandle` (initialize/shutdown/self_check),
 //! seluruh method sinkron core-api-spec §2–§12 yang terwiring, method async
 //! auth (suspend function Kotlin), keystore Mode A/B, subscribe/unsubscribe
 //! event + throttling progress175 ms.
@@ -30,7 +30,7 @@ pub use records::{
     FfiStreamUrl, FfiSyncStatus, FfiTransferInfo,
 };
 
-/// Versi crate FFI — mengikuti versi kontrak (`core-contract-v0.1.0`).
+/// Versi crate FFI — mengikuti versi kontrak (`core-contract-v0.2.0`).
 pub fn core_version() -> String {
     drive_core::CORE_VERSION.to_string()
 }

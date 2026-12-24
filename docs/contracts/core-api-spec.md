@@ -1,6 +1,6 @@
-# core-api-spec — Kontrak API `drive-core` (v0.1.0)
+# core-api-spec — Kontrak API `drive-core` (v0.2.0)
 
-- **Kontrak aktif:** `core-contract-v0.1.0` · **Tanggal:** 2026-12-22 · **Pemilik:**
+- **Kontrak aktif:** `core-contract-v0.2.0` · **Tanggal:** 2026-12-23 · **Pemilik:**
   AGENT-CORE (perubahan hanya lewat PR `agent:core` + ADR bila breaking).
 - **Konsumen:** `windows/` (path dependency langsung ke `drive-core`) dan `drive-ffi`
   (pembungkus UniFFI untuk `app-android/` — lihat `uniffi-contract.md`).
@@ -19,7 +19,7 @@
 | Snapshot, bukan stream | Event adalah best-effort. Untuk status setelah restart/reconnect, WAJIB memakai query state (`list_transfers`, `list_download_tasks`, `get_sync_status`, `get_encryption_status`, `get_settings`) — stream event bukan satu-satunya sumber kebenaran. |
 | Error | Selalu `Result<T, DriveError>` — tidak pernah panic, tidak pernah swallowed error. Katalog lengkap: `events-and-errors.md`. |
 | Idempotensi | Query idempotent. Mutasi dengan efek jaringan (upload/download/sync/backup) aman dipanggil ulang dengan ID yang sama: panggilan kedua menolak dengan `DriveError::Conflict` bila ID sudah dipakai berbeda konteks. |
-| Kompatibilitas | Setelah tag `core-contract-v0.1.0`: penambahan field/variant baru = minor; penghapusan/penyebutan ulang = breaking → issue `handoff:core-to-ui` + tag kontrak baru (§6.5 Master Prompt). |
+| Kompatibilitas | Setelah tag `core-contract-v0.2.0`: penambahan field/variant baru = minor; penghapusan/penyebutan ulang = breaking → issue `handoff:core-to-ui` + tag kontrak baru (§6.5 Master Prompt). |
 | Secret | Tidak ada method yang mengembalikan auth key, master key, passphrase, token bot mentah, atau handle DB. `get_redacted_logs`/`export_redacted_logs` selalu melewati `RedactedLogger`. |
 
 ### 5.1 Tipe opsi & nilai (field — issue #10)
@@ -279,6 +279,7 @@ engine.shutdown().await;
 
 ## 15. Perubahan kontrak sejak versi sebelumnya
 
+- `v0.2.0` — M4 (2026-12-23): field opsi (§5.1 issue #10), baca-kembali FileInfo + `ErrorCode::Crypto` (issue #9), `get_file_detail`/`move_file`/`move_folder` (issue #12), `PartInfo`.
 - `v0.1.0` — versi pertama (contract freeze, tag `core-contract-v0.1.0`). Belum ada versi
   sebelumnya; setiap penambahan berikutnya dicatat di sini (format: tanggal, jenis perubahan,
   PR/ADR).
