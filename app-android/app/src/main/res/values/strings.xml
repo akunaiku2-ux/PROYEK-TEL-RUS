@@ -63,14 +63,14 @@
     <string name="error_rpc">Telegram rejected the request.</string>
     <string name="error_flood_wait">Too many requests. Telegram asked us to wait.</string>
     <string name="error_database">The local index could not be read. Your files on Telegram are not affected.</string>
-    <string name="error_not_found">This item no longer exists.</string>
+    <string name="error_not_found">This item no longer exists. Refresh the list and try again.</string>
     <string name="error_integrity">The file did not pass its integrity check, so it was not opened.</string>
     <string name="error_key_unavailable">The encryption key is not available on this device. Unlock the drive or restore a key backup.</string>
     <string name="error_io">The file could not be read or written. Check free space and folder access.</string>
     <string name="error_path_blocked">That location is outside the allowed folders.</string>
     <string name="error_cancelled">Cancelled.</string>
     <string name="error_shutdown">The storage engine is shutting down.</string>
-    <string name="error_conflict">An item with that name already exists, or this is already in progress.</string>
+    <string name="error_conflict">An item with that name already exists, or this action is already running. Choose another name or wait for it to finish.</string>
     <string name="error_not_implemented">Not available in this engine version.</string>
     <string name="error_unsupported">This is not supported here.</string>
     <string name="error_internal">Something went wrong inside the app. The code is in Diagnostics.</string>

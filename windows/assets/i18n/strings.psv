@@ -69,14 +69,14 @@ error_dc_migrate | Telegram is moving this request to another data centre. Try a
 error_rpc | Telegram rejected the request. | Telegram menolak permintaan ini.
 error_flood_wait | Too many requests. Telegram asked us to wait. | Terlalu banyak permintaan. Telegram meminta jeda.
 error_database | The local index could not be read. Your files on Telegram are not affected. | Indeks lokal tidak dapat dibaca. File Anda di Telegram tidak terpengaruh.
-error_not_found | This item no longer exists. | Item ini sudah tidak ada.
+error_not_found | This item no longer exists. Refresh the list and try again. | Item ini sudah tidak ada. Perbarui daftar lalu coba lagi.
 error_integrity | The file did not pass its integrity check, so it was not opened. | File tidak lolos pemeriksaan integritas, jadi tidak dibuka.
 error_key_unavailable | The encryption key is not available on this device. Unlock the drive or restore a key backup. | Kunci enkripsi tidak tersedia di perangkat ini. Buka kunci drive atau pulihkan backup kunci.
 error_io | The file could not be read or written. Check free space and folder access. | File tidak dapat dibaca atau ditulis. Periksa ruang kosong dan akses folder.
 error_path_blocked | That location is outside the allowed folders. | Lokasi itu berada di luar folder yang diizinkan.
 error_cancelled | Cancelled. | Dibatalkan.
 error_shutdown | The storage engine is shutting down. | Engine penyimpanan sedang dimatikan.
-error_conflict | An item with that name already exists, or this is already in progress. | Nama itu sudah dipakai, atau proses ini sedang berjalan.
+error_conflict | An item with that name already exists, or this action is already running. Choose another name or wait for it to finish. | Nama itu sudah dipakai atau tindakan ini sedang berjalan. Pilih nama lain atau tunggu sampai selesai.
 error_not_implemented | Not available in this engine version. | Belum tersedia pada versi engine ini.
 error_unsupported | This is not supported here. | Fungsi ini tidak didukung di sini.
 error_internal | Something went wrong inside the app. The code is in Diagnostics. | Terjadi kesalahan di dalam aplikasi. Kodenya ada di Diagnostik.
