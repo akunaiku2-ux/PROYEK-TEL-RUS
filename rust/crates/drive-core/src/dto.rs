@@ -62,10 +62,8 @@ pub struct FolderEntry {
     pub mtime_ms: i64,
 }
 
-/// Info file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 /// Satu part file (urut) — untuk `get_file_detail`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PartInfo {
     /// Urutan part (0-based).
     pub part_index: i64,
@@ -77,6 +75,8 @@ pub struct PartInfo {
     pub plain_size_bytes: i64,
 }
 
+/// Info file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FileInfo {
     /// Id file logis.
     pub id: String,
