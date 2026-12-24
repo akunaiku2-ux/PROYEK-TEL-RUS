@@ -140,7 +140,8 @@ mod tests {
     fn self_check_passes_and_admits_missing_parts() {
         let (ok, report) = self_check();
         assert!(ok, "{report}");
-        assert!(report.contains("database: not_wired"), "{report}");
+        assert!(report.contains("database: ok"), "{report}");
+        assert!(report.contains("mtproto: not_wired"), "{report}");
         assert!(report.contains("result: passed"));
     }
 }
