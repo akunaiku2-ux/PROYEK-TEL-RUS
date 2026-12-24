@@ -1,0 +1,10 @@
+Environment: GitHub ubuntu-latest, cargo test (debug build), dataset deterministik.
+BENCH|blake3|1024KiB|3244.5 MB/s|32
+BENCH|sha256|1024KiB|52.0 MB/s|32
+BENCH|blake3|16384KiB|3393.4 MB/s|32
+BENCH|sha256|16384KiB|52.0 MB/s|32
+BENCH|tde1_encrypt|4096KiB|4.8 MB/s|frame+AES-GCM
+BENCH|tde1_seek_plain|avg4|155.047053ms/seek|-
+BENCH|db_insert|100x|654.268µs/op|-
+BENCH|db_list_folder|100 rows|422.836µs total|-
+BENCH|db_fts_search|11 hits|435.205µs|-
