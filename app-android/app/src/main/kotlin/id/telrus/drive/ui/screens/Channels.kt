@@ -46,6 +46,7 @@ import id.telrus.drive.ui.Toggle
 import id.telrus.drive.ui.rememberFormat
 import id.telrus.drive.ui.success
 import id.telrus.drive.ui.theme.Space
+import id.telrus.drive.ui.theme.numbers
 import kotlin.math.roundToInt
 
 @Composable
@@ -99,10 +100,12 @@ private fun ChannelCard(channel: Channel, onScan: () -> Unit, onRollover: () -> 
         if (channel.primary) StatusLabel(R.drawable.ic_check_circle, stringResource(R.string.channels_primary), success)
     }
     val total = channel.capacityBytes?.takeIf { it > 0 }
-    if (total == null) {
-        Muted(format.bytes(channel.usedBytes))
-    } else {
-        Muted(stringResource(R.string.transfer_progress, format.bytes(channel.usedBytes), format.bytes(total)))
+    Text(
+        if (total == null) format.bytes(channel.usedBytes) else stringResource(R.string.transfer_progress, format.bytes(channel.usedBytes), format.bytes(total)),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium.numbers(),
+    )
+    if (total != null) {
         LinearProgressIndicator(
             { (channel.usedBytes.toFloat() / total).coerceIn(0f, 1f) }, Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             drawStopIndicator = {},
