@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use drive_ffi::{
-    DriveFfiException, EngineHandle, EngineEventListener, FfiDriveConfig, FfiEngineEvent,
+    DriveFfiException, EngineEventListener, EngineHandle, FfiDriveConfig, FfiEngineEvent,
     FfiMasterKeyProvider,
 };
 
@@ -17,7 +17,10 @@ struct Recorder {
 impl EngineEventListener for Recorder {
     fn on_event(&self, event: FfiEngineEvent) {
         let label = format!("{event:?}");
-        self.seen.lock().unwrap_or_else(|p| p.into_inner()).push(label);
+        self.seen
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .push(label);
     }
 }
 
@@ -62,7 +65,11 @@ fn seratus_listener_refcount_nol_setelah_shutdown() {
     // Lepas SEMUA pegangan pemanggil → registry (Weak) tidak menahan refcount.
     held.clear();
     assert_eq!(handle.alive_listeners(), 0, "registry wajib menyimpan Weak");
-    assert_eq!(handle.registered_listeners(), 100, "entri tetap sampai clear");
+    assert_eq!(
+        handle.registered_listeners(),
+        100,
+        "entri tetap sampai clear"
+    );
 
     // Unsubscribe per id (kontrak §6.2).
     handle.unsubscribe_events(ids[0]);

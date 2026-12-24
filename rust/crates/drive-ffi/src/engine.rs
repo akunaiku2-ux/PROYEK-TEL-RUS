@@ -7,6 +7,8 @@ use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use futures::FutureExt;
+
 use drive_core::{DriveEngine, DriveError};
 
 use crate::error::DriveFfiException;
@@ -134,7 +136,10 @@ impl EngineHandle {
     pub fn self_check(&self) -> Result<FfiSelfCheckReport, DriveFfiException> {
         ffi_guard(|| {
             let fut = self.engine.self_check();
-            let report = self.runtime.block_on(fut).map_err(DriveFfiException::from)?;
+            let report = self
+                .runtime
+                .block_on(fut)
+                .map_err(DriveFfiException::from)?;
             Ok(report.into())
         })
     }
@@ -366,7 +371,7 @@ impl EngineHandle {
 
     pub async fn start_phone_login(&self, phone: String) -> Result<(), DriveFfiException> {
         let fut = async { ffi(self.engine.start_phone_login(phone).await) };
-        match std::panic::catch_unwind(AssertUnwindSafe(fut)).await {
+        match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
                 message: panic_message(payload),
@@ -376,7 +381,7 @@ impl EngineHandle {
 
     pub async fn submit_login_code(&self, code: String) -> Result<(), DriveFfiException> {
         let fut = async { ffi(self.engine.submit_login_code(code).await) };
-        match std::panic::catch_unwind(AssertUnwindSafe(fut)).await {
+        match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
                 message: panic_message(payload),
@@ -386,7 +391,7 @@ impl EngineHandle {
 
     pub async fn submit_2fa_password(&self, password: String) -> Result<(), DriveFfiException> {
         let fut = async { ffi(self.engine.submit_2fa_password(password).await) };
-        match std::panic::catch_unwind(AssertUnwindSafe(fut)).await {
+        match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
                 message: panic_message(payload),

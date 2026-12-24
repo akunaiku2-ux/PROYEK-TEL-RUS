@@ -109,7 +109,11 @@ mod tests {
     fn flood_wait_membawa_retry_after() {
         let e = DriveFfiException::from(DriveError::FloodWait { seconds: 42 });
         match e {
-            DriveFfiException::Drive { code, retry_after_secs, message } => {
+            DriveFfiException::Drive {
+                code,
+                retry_after_secs,
+                message,
+            } => {
                 assert_eq!(code, FfiErrorCode::FloodWait);
                 assert_eq!(retry_after_secs, Some(42));
                 assert!(!message.contains("secret"));
@@ -122,7 +126,11 @@ mod tests {
     fn error_biasa_tanpa_retry() {
         let e = DriveFfiException::from(DriveError::Timeout);
         match e {
-            DriveFfiException::Drive { code, retry_after_secs, .. } => {
+            DriveFfiException::Drive {
+                code,
+                retry_after_secs,
+                ..
+            } => {
                 assert_eq!(code, FfiErrorCode::Network);
                 assert_eq!(retry_after_secs, None);
             }

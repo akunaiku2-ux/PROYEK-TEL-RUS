@@ -8,6 +8,7 @@ description = "Pembungkus UniFFI khusus Android (cdylib + uniffi-bindgen)."
 
 [dependencies]
 drive-core = { path = "../drive-core", version = "0.1.0" }
+futures = "0.3.34"
 thiserror = "2.0.21"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "sync"] }
 uniffi = "0.33.0"

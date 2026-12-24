@@ -5,7 +5,9 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use drive_core::events::{AuthState, CacheCategory, EngineEvent, SecurityWarningKind, TransferKind};
+use drive_core::events::{
+    AuthState, CacheCategory, EngineEvent, SecurityWarningKind, TransferKind,
+};
 
 use crate::error::FfiErrorCode;
 
@@ -98,10 +100,17 @@ impl From<CacheCategory> for FfiCacheCategory {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiEngineEvent {
     // ---- Lifecycle ----
-    EngineStarted { account_id: String },
+    EngineStarted {
+        account_id: String,
+    },
     EngineShutdown,
-    AuthStateChanged { account_id: String, state: FfiAuthState },
-    AccountChanged { account_id: String },
+    AuthStateChanged {
+        account_id: String,
+        state: FfiAuthState,
+    },
+    AccountChanged {
+        account_id: String,
+    },
     SettingsChanged,
     // ---- Transfer ----
     TransferStarted {
@@ -117,15 +126,24 @@ pub enum FfiEngineEvent {
         total_bytes: u64,
         bytes_per_sec: u64,
     },
-    TransferPaused { transfer_id: String },
-    TransferResumed { transfer_id: String },
-    TransferCompleted { transfer_id: String, file_id: String },
+    TransferPaused {
+        transfer_id: String,
+    },
+    TransferResumed {
+        transfer_id: String,
+    },
+    TransferCompleted {
+        transfer_id: String,
+        file_id: String,
+    },
     TransferFailed {
         transfer_id: String,
         code: FfiErrorCode,
         message: String,
     },
-    TransferCancelled { transfer_id: String },
+    TransferCancelled {
+        transfer_id: String,
+    },
     // ---- Downloader ----
     DownloadTaskStarted {
         task_id: String,
@@ -138,38 +156,86 @@ pub enum FfiEngineEvent {
         total_bytes: Option<u64>,
         bytes_per_sec: u64,
     },
-    DownloadTaskCompleted { task_id: String, dest_path: String },
+    DownloadTaskCompleted {
+        task_id: String,
+        dest_path: String,
+    },
     DownloadTaskFailed {
         task_id: String,
         code: FfiErrorCode,
         message: String,
     },
-    DownloadTaskCancelled { task_id: String },
+    DownloadTaskCancelled {
+        task_id: String,
+    },
     // ---- Sync ----
-    SyncStarted { channel_id: String },
-    SyncProgress { channel_id: String, scanned: u64, imported: u64 },
-    SyncCompleted { channel_id: String, imported: u64, removed: u64 },
+    SyncStarted {
+        channel_id: String,
+    },
+    SyncProgress {
+        channel_id: String,
+        scanned: u64,
+        imported: u64,
+    },
+    SyncCompleted {
+        channel_id: String,
+        imported: u64,
+        removed: u64,
+    },
     SyncFailed {
         channel_id: String,
         code: FfiErrorCode,
         message: String,
     },
     // ---- Bot pool & channel ----
-    ChannelChanged { channel_id: String },
-    RolloverOccurred { from_channel_id: String, to_channel_id: String },
-    BotPoolChanged { channel_id: String, healthy: u32, total: u32 },
-    BotPromoted { bot_id: i64 },
-    BotDemoted { bot_id: i64 },
-    AdminQuotaWarning { channel_id: String, used: u32, limit: u32 },
+    ChannelChanged {
+        channel_id: String,
+    },
+    RolloverOccurred {
+        from_channel_id: String,
+        to_channel_id: String,
+    },
+    BotPoolChanged {
+        channel_id: String,
+        healthy: u32,
+        total: u32,
+    },
+    BotPromoted {
+        channel_id: String,
+        bot_id: i64,
+    },
+    BotDemoted {
+        channel_id: String,
+        bot_id: i64,
+    },
+    AdminQuotaWarning {
+        channel_id: String,
+        used: u32,
+        limit: u32,
+    },
     // ---- Enkripsi & keamanan ----
-    EncryptionStateChanged { enabled: bool, locked: bool },
+    EncryptionStateChanged {
+        enabled: bool,
+        locked: bool,
+    },
     KeyBackupCreated,
     KeyBackupRestored,
-    SecurityWarning { kind: FfiSecurityWarningKind, detail: String },
+    SecurityWarning {
+        kind: FfiSecurityWarningKind,
+        detail: String,
+    },
     // ---- Streaming & cache ----
-    StreamTokenCreated { file_id: String, expires_at_unix: i64 },
-    StreamTokenRevoked { file_id: String },
-    CacheCleared { category: FfiCacheCategory, freed_bytes: u64 },
+    StreamTokenCreated {
+        file_id: String,
+        expires_at_unix: i64,
+    },
+    StreamTokenRevoked {
+        file_id: String,
+    },
+    CacheCleared {
+        category: FfiCacheCategory,
+        freed_bytes: u64,
+    },
     FileTreeChanged,
 }
 
@@ -178,106 +244,176 @@ impl From<EngineEvent> for FfiEngineEvent {
         match e {
             EngineEvent::EngineStarted { account_id } => Self::EngineStarted { account_id },
             EngineEvent::EngineShutdown => Self::EngineShutdown,
-            EngineEvent::AuthStateChanged { account_id, state } => {
-                Self::AuthStateChanged { account_id, state: state.into() }
-            }
+            EngineEvent::AuthStateChanged { account_id, state } => Self::AuthStateChanged {
+                account_id,
+                state: state.into(),
+            },
             EngineEvent::AccountChanged { account_id } => Self::AccountChanged { account_id },
             EngineEvent::SettingsChanged => Self::SettingsChanged,
-            EngineEvent::TransferStarted { transfer_id, kind, name, total_bytes, file_id } => {
-                Self::TransferStarted {
-                    transfer_id,
-                    kind: kind.into(),
-                    name,
-                    total_bytes,
-                    file_id,
-                }
-            }
+            EngineEvent::TransferStarted {
+                transfer_id,
+                kind,
+                name,
+                total_bytes,
+                file_id,
+            } => Self::TransferStarted {
+                transfer_id,
+                kind: kind.into(),
+                name,
+                total_bytes,
+                file_id,
+            },
             EngineEvent::TransferProgress {
                 transfer_id,
                 transferred_bytes,
                 total_bytes,
                 bytes_per_sec,
-            } => {
-                Self::TransferProgress {
-                    transfer_id,
-                    transferred_bytes,
-                    total_bytes,
-                    bytes_per_sec,
-                }
-            }
+            } => Self::TransferProgress {
+                transfer_id,
+                transferred_bytes,
+                total_bytes,
+                bytes_per_sec,
+            },
             EngineEvent::TransferPaused { transfer_id } => Self::TransferPaused { transfer_id },
             EngineEvent::TransferResumed { transfer_id } => Self::TransferResumed { transfer_id },
-            EngineEvent::TransferCompleted { transfer_id, file_id } => {
-                Self::TransferCompleted { transfer_id, file_id }
-            }
-            EngineEvent::TransferFailed { transfer_id, code, message } => {
-                Self::TransferFailed { transfer_id, code: code.into(), message }
-            }
+            EngineEvent::TransferCompleted {
+                transfer_id,
+                file_id,
+            } => Self::TransferCompleted {
+                transfer_id,
+                file_id,
+            },
+            EngineEvent::TransferFailed {
+                transfer_id,
+                code,
+                message,
+            } => Self::TransferFailed {
+                transfer_id,
+                code: code.into(),
+                message,
+            },
             EngineEvent::TransferCancelled { transfer_id } => {
                 Self::TransferCancelled { transfer_id }
             }
-            EngineEvent::DownloadTaskStarted { task_id, name, total_bytes } => {
-                Self::DownloadTaskStarted { task_id, name, total_bytes }
-            }
+            EngineEvent::DownloadTaskStarted {
+                task_id,
+                name,
+                total_bytes,
+            } => Self::DownloadTaskStarted {
+                task_id,
+                name,
+                total_bytes,
+            },
             EngineEvent::DownloadTaskProgress {
                 task_id,
                 downloaded_bytes,
                 total_bytes,
                 bytes_per_sec,
-            } => {
-                Self::DownloadTaskProgress {
-                    task_id,
-                    downloaded_bytes,
-                    total_bytes,
-                    bytes_per_sec,
-                }
-            }
+            } => Self::DownloadTaskProgress {
+                task_id,
+                downloaded_bytes,
+                total_bytes,
+                bytes_per_sec,
+            },
             EngineEvent::DownloadTaskCompleted { task_id, dest_path } => {
                 Self::DownloadTaskCompleted { task_id, dest_path }
             }
-            EngineEvent::DownloadTaskFailed { task_id, code, message } => {
-                Self::DownloadTaskFailed { task_id, code: code.into(), message }
-            }
+            EngineEvent::DownloadTaskFailed {
+                task_id,
+                code,
+                message,
+            } => Self::DownloadTaskFailed {
+                task_id,
+                code: code.into(),
+                message,
+            },
             EngineEvent::DownloadTaskCancelled { task_id } => {
                 Self::DownloadTaskCancelled { task_id }
             }
             EngineEvent::SyncStarted { channel_id } => Self::SyncStarted { channel_id },
-            EngineEvent::SyncProgress { channel_id, scanned, imported } => {
-                Self::SyncProgress { channel_id, scanned, imported }
-            }
-            EngineEvent::SyncCompleted { channel_id, imported, removed } => {
-                Self::SyncCompleted { channel_id, imported, removed }
-            }
-            EngineEvent::SyncFailed { channel_id, code, message } => {
-                Self::SyncFailed { channel_id, code: code.into(), message }
-            }
+            EngineEvent::SyncProgress {
+                channel_id,
+                scanned,
+                imported,
+            } => Self::SyncProgress {
+                channel_id,
+                scanned,
+                imported,
+            },
+            EngineEvent::SyncCompleted {
+                channel_id,
+                imported,
+                removed,
+            } => Self::SyncCompleted {
+                channel_id,
+                imported,
+                removed,
+            },
+            EngineEvent::SyncFailed {
+                channel_id,
+                code,
+                message,
+            } => Self::SyncFailed {
+                channel_id,
+                code: code.into(),
+                message,
+            },
             EngineEvent::ChannelChanged { channel_id } => Self::ChannelChanged { channel_id },
-            EngineEvent::RolloverOccurred { from_channel_id, to_channel_id } => {
-                Self::RolloverOccurred { from_channel_id, to_channel_id }
+            EngineEvent::RolloverOccurred {
+                from_channel_id,
+                to_channel_id,
+            } => Self::RolloverOccurred {
+                from_channel_id,
+                to_channel_id,
+            },
+            EngineEvent::BotPoolChanged {
+                channel_id,
+                healthy,
+                total,
+            } => Self::BotPoolChanged {
+                channel_id,
+                healthy,
+                total,
+            },
+            EngineEvent::BotPromoted { channel_id, bot_id } => {
+                Self::BotPromoted { channel_id, bot_id }
             }
-            EngineEvent::BotPoolChanged { channel_id, healthy, total } => {
-                Self::BotPoolChanged { channel_id, healthy, total }
+            EngineEvent::BotDemoted { channel_id, bot_id } => {
+                Self::BotDemoted { channel_id, bot_id }
             }
-            EngineEvent::BotPromoted { bot_id } => Self::BotPromoted { bot_id },
-            EngineEvent::BotDemoted { bot_id } => Self::BotDemoted { bot_id },
-            EngineEvent::AdminQuotaWarning { channel_id, used, limit } => {
-                Self::AdminQuotaWarning { channel_id, used, limit }
-            }
+            EngineEvent::AdminQuotaWarning {
+                channel_id,
+                used,
+                limit,
+            } => Self::AdminQuotaWarning {
+                channel_id,
+                used,
+                limit,
+            },
             EngineEvent::EncryptionStateChanged { enabled, locked } => {
                 Self::EncryptionStateChanged { enabled, locked }
             }
             EngineEvent::KeyBackupCreated => Self::KeyBackupCreated,
             EngineEvent::KeyBackupRestored => Self::KeyBackupRestored,
-            EngineEvent::SecurityWarning { kind, detail } => {
-                Self::SecurityWarning { kind: kind.into(), detail }
-            }
-            EngineEvent::StreamTokenCreated { file_id, expires_at_unix } => {
-                Self::StreamTokenCreated { file_id, expires_at_unix }
-            }
+            EngineEvent::SecurityWarning { kind, detail } => Self::SecurityWarning {
+                kind: kind.into(),
+                detail,
+            },
+            EngineEvent::StreamTokenCreated {
+                file_id,
+                expires_at_unix,
+            } => Self::StreamTokenCreated {
+                file_id,
+                expires_at_unix,
+            },
             EngineEvent::StreamTokenRevoked { file_id } => Self::StreamTokenRevoked { file_id },
-            EngineEvent::CacheCleared { category, freed_bytes } => {
-                Self::CacheCleared { category: category.into(), freed_bytes }
-            }
+            EngineEvent::CacheCleared {
+                category,
+                freed_bytes,
+            } => Self::CacheCleared {
+                category: category.into(),
+                freed_bytes,
+            },
             EngineEvent::FileTreeChanged => Self::FileTreeChanged,
         }
     }

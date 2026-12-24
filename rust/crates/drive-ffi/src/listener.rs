@@ -12,7 +12,7 @@ use crate::events::FfiEngineEvent;
 
 /// Listener event engine dari sisi Kotlin (callback interface UniFFI).
 #[uniffi::export(callback_interface)]
-pub trait EngineEventListener {
+pub trait EngineEventListener: Send + Sync {
     fn on_event(&self, event: FfiEngineEvent);
 }
 
@@ -37,7 +37,10 @@ impl ListenerRegistry {
 
     /// Lepas satu listener (idempotent — kontrak §6.2).
     pub(crate) fn unsubscribe(&self, id: u64) {
-        self.map.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+        self.map
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&id);
     }
 
     /// Lepas SEMUA listener (dipanggil `shutdown()` — kontrak §6.4).
@@ -97,7 +100,10 @@ mod tests {
             if self.panic_on.as_deref() == Some("all") {
                 panic!("listener uji");
             }
-            self.seen.lock().unwrap_or_else(|p| p.into_inner()).push(label);
+            self.seen
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .push(label);
         }
     }
 
