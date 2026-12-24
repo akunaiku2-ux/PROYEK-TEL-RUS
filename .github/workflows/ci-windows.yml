@@ -138,10 +138,8 @@ jobs:
           if have != want: sys.exit("package content differs")
           exe = (root / "telrus-drive.exe").read_bytes()
           low = exe.lower()
-          forbidden = [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]
-          for text in forbidden:
+          for text in [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]:
               if text in low: sys.exit(f"found {text!r} in the program")
-          print(f"release binary checks passed ({len(forbidden)} forbidden strings checked)")
           PY
             echo "== imported libraries"
             vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | tail -1)
