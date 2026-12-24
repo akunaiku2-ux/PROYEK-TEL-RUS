@@ -26,6 +26,7 @@ pub use listener::EngineEventListener;
 pub use records::{
     FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiComponentStatus, FfiDownloadTaskInfo,
     FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo, FfiFolderEntry,
+    FfiPartInfo,
     FfiLogLine, FfiMasterKeyProvider, FfiSelfCheckReport, FfiStorageBreakdown, FfiStreamUrl,
     FfiSyncStatus, FfiTransferInfo,
 };

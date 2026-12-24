@@ -64,6 +64,19 @@ pub struct FolderEntry {
 
 /// Info file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Satu part file (urut) — untuk `get_file_detail`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartInfo {
+    /// Urutan part (0-based).
+    pub part_index: i64,
+    /// Channel penyimpan (rollover: boleh berbeda antar part).
+    pub channel_id: Option<String>,
+    /// Offset plain awal (byte).
+    pub plain_offset: i64,
+    /// Ukuran plain part (byte).
+    pub plain_size_bytes: i64,
+}
+
 pub struct FileInfo {
     /// Id file logis.
     pub id: String,
@@ -81,6 +94,14 @@ pub struct FileInfo {
     pub mtime_ms: i64,
     /// Hash BLAKE3 hex (bila ada).
     pub blake3_hash: Option<String>,
+    /// Hash SHA-256 hex (bila ada) — checksum verifikasi upload.
+    pub sha256_hash: Option<String>,
+    /// Terenkripsi (TDE1)?
+    pub is_encrypted: bool,
+    /// Asal sumber (`imported_channel`, dst).
+    pub source_origin: Option<String>,
+    /// Daftar part (urut) — hanya pada `get_file_detail`; kosong pada daftar.
+    pub parts: Vec<PartInfo>,
 }
 
 /// Status transfer (kontrak §1).

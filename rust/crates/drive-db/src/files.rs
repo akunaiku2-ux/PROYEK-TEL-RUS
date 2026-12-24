@@ -25,6 +25,46 @@ pub struct FileRow {
     pub mtime_ms: i64,
 }
 
+/// Baris `logical_files` LENGKAP untuk `get_file_detail` (kontrak §5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileRowFull {
+    /// Id file logis.
+    pub id: String,
+    /// Folder induk (NULL = root).
+    pub folder_id: Option<String>,
+    /// Nama tampilan.
+    pub name: String,
+    /// Ukuran plain total (byte).
+    pub size_bytes: i64,
+    /// Terenkripsi?
+    pub is_encrypted: bool,
+    /// Hash BLAKE3 hex (bila ada).
+    pub blake3_hash: Option<String>,
+    /// Hash SHA-256 hex (bila ada).
+    pub sha256_hash: Option<String>,
+    /// Jumlah part tercatat.
+    pub part_count: i64,
+    /// Asal sumber (`imported_channel`, dst).
+    pub source_origin: Option<String>,
+    /// Status sampah.
+    pub is_trashed: bool,
+    /// Waktu ubah terakhir (ms).
+    pub mtime_ms: i64,
+}
+
+/// Baris `file_parts` untuk daftar part pada detail file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartRow {
+    /// Urutan part (0-based).
+    pub part_index: i64,
+    /// Channel penyimpan (rollover dapat berbeda antar part).
+    pub channel_id: Option<String>,
+    /// Offset plain awal (byte).
+    pub plain_offset: i64,
+    /// Ukuran plain part (byte).
+    pub plain_size_bytes: i64,
+}
+
 /// Baris `folder_tombstones`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TombstoneRow {
@@ -249,6 +289,128 @@ impl Db {
         )?;
         if n != 1 {
             return Err(DbError::NotFound("file"));
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Ambil metadata LENGKAP satu file (kontrak `get_file_detail`).
+    pub fn get_file_full(&mut self, file_id: &str) -> Result<Option<FileRowFull>, DbError> {
+        let row = self
+            .conn()
+            .query_row(
+                "SELECT id, folder_id, name, size_bytes, is_encrypted, blake3_hash,
+                        sha256_hash, part_count, source_origin, is_trashed, mtime_ms
+                 FROM logical_files WHERE id = ?1",
+                [file_id],
+                |r| {
+                    Ok(FileRowFull {
+                        id: r.get(0)?,
+                        folder_id: r.get(1)?,
+                        name: r.get(2)?,
+                        size_bytes: r.get(3)?,
+                        is_encrypted: r.get::<_, i64>(4)? != 0,
+                        blake3_hash: r.get(5)?,
+                        sha256_hash: r.get(6)?,
+                        part_count: r.get(7)?,
+                        source_origin: r.get(8)?,
+                        is_trashed: r.get::<_, i64>(9)? != 0,
+                        mtime_ms: r.get(10)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(row)
+    }
+
+    /// Daftar part sebuah file terurut `part_index`.
+    pub fn list_parts(&mut self, file_id: &str) -> Result<Vec<PartRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT part_index, channel_id, plain_offset, plain_size_bytes
+             FROM file_parts WHERE logical_file_id = ?1 ORDER BY part_index",
+        )?;
+        let rows = stmt
+            .query_map([file_id], |r| {
+                Ok(PartRow {
+                    part_index: r.get(0)?,
+                    channel_id: r.get(1)?,
+                    plain_offset: r.get(2)?,
+                    plain_size_bytes: r.get(3)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Ambil satu folder (validasi + hasil `move_folder`).
+    pub fn get_folder(&mut self, folder_id: &str) -> Result<Option<FolderRow>, DbError> {
+        let row = self
+            .conn()
+            .query_row(
+                "SELECT id, parent_id, name, mtime_ms FROM folders WHERE id = ?1",
+                [folder_id],
+                |r| {
+                    Ok(FolderRow {
+                        id: r.get(0)?,
+                        parent_id: r.get(1)?,
+                        name: r.get(2)?,
+                        mtime_ms: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(row)
+    }
+
+    /// Pindahkan folder — Cek induk ada + DETEKSI SIKLUS (new_parent tak
+    /// boleh folder itu sendiri maupun keturunannya). File anak tetap
+    /// menempel pada folder (part & seluruh isi ikut secara struktural).
+    pub fn move_folder(
+        &mut self,
+        folder_id: &str,
+        new_parent_id: Option<&str>,
+    ) -> Result<(), DbError> {
+        if let Some(pid) = new_parent_id {
+            if pid == folder_id {
+                return Err(DbError::Conflict("siklus: folder jadi induk dirinya".to_string()));
+            }
+            let exists: Option<i64> = self
+                .conn()
+                .query_row("SELECT 1 FROM folders WHERE id = ?1", [pid], |_| Ok(1))
+                .optional()?;
+            if exists.is_none() {
+                return Err(DbError::NotFound("folder induk"));
+            }
+            // Naik dari new_parent ke atas; bila menemui folder_id → siklus.
+            let mut cursor: Option<String> = Some(pid.to_string());
+            let mut guard = 0u32;
+            while let Some(cur) = cursor {
+                if cur == folder_id {
+                    return Err(DbError::Conflict("siklus: induk keturunan folder".to_string()));
+                }
+                guard += 1;
+                if guard > 10_000 {
+                    return Err(DbError::Conflict("profunditas folder tak masuk akal".to_string()));
+                }
+                let parent: Option<String> = self
+                    .conn()
+                    .query_row(
+                        "SELECT parent_id FROM folders WHERE id = ?1",
+                        [cur.as_str()],
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .flatten();
+                cursor = parent;
+            }
+        }
+        let tx = self.conn_mut().transaction()?;
+        let n = tx.execute(
+            "UPDATE folders SET parent_id = ?2, mtime_ms = ?3 WHERE id = ?1",
+            params![folder_id, new_parent_id, now_ms()],
+        )?;
+        if n != 1 {
+            return Err(DbError::NotFound("folder"));
         }
         tx.commit()?;
         Ok(())
