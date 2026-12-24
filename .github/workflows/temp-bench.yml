@@ -1,0 +1,41 @@
+# TEMPORER (M5) — jalankan benchmark baseline, publikasikan angka sebagai
+# check-run `bench-results` (log mentah Actions tak terunduh dari sandbox).
+# DIHAPUS sebelum merge.
+name: temp-bench
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/72999a7f-proyek-tel-rus]
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Benchmarks (debug, sesuai environment CI)
+        working-directory: rust
+        run: |
+          set -o pipefail
+          cargo test -p drive-crypto -p drive-db --test bench_baseline -- --nocapture 2>&1 | tee /tmp/bench.log
+      - name: Publish bench results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          data = open("/tmp/bench.log", encoding="utf-8", errors="replace").read()
+          lines = [l for l in data.splitlines() if "BENCH|" in l]
+          summary = "## Benchmark baseline (M5)\n```\n" + "\n".join(lines) + "\n```\n\nEnvironment: GitHub ubuntu-latest, cargo test (debug), dataset deterministik."
+          body = {
+              "name": "bench-results",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "success",
+              "output": {"title": "Benchmark baseline", "summary": summary[:64000]},
+          }
+          p = subprocess.run(
+              ["gh", "api", "--method", "POST",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+              input=json.dumps(body).encode(), capture_output=True)
+          print(p.stderr.decode()[:300])
+          PY
