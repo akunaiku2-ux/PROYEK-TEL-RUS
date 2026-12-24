@@ -94,10 +94,7 @@ impl PipelineState {
     /// Pindah tahap — aturan ketat §16.7.
     pub fn transition(&mut self, to: PipelineStage) -> Result<(), DownloadError> {
         // E2EE aktif: WAJIB lewat Encrypting sebelum Uploading (§16.7).
-        if to == PipelineStage::Uploading
-            && self.e2ee
-            && self.stage != PipelineStage::Encrypting
-        {
+        if to == PipelineStage::Uploading && self.e2ee && self.stage != PipelineStage::Encrypting {
             return Err(DownloadError::EncryptionFailed);
         }
         if !self.stage.can_transition_to(to) {
