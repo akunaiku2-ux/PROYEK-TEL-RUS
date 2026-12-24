@@ -130,8 +130,10 @@ fn token_dan_path_status() {
     server.revoke_token(&token);
     // token aktif baru pasca-revoke.
     let good = server.issue_token("obj1").expect("good");
+    // Token valid untuk "ghost" (sumber tak terdaftar →404 di bawah).
+    let ghost_tok = server.issue_token("ghost").expect("ghost token");
     std::thread::spawn(move || {
-        for _ in 0..4 {
+        for _ in 0..5 {
             let _ = server.serve_one();
         }
     });
@@ -151,8 +153,13 @@ fn token_dan_path_status() {
     let (st, ..) = http(port, "/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz/obj1", "", 0);
     assert_eq!(st, 403);
 
-    // Object tidak dikenal (token valid) → 404.
+    // Token terikat obj1 → path ghost gagal verify →403 (ikatan token-path;
+    // jangan bocorkan keberadaan objek).
     let (st, ..) = http(port, &format!("/{good}/ghost"), "", 0);
+    assert_eq!(st, 403);
+
+    // Token valid UNTUK ghost tetapi sumber tak terdaftar →404.
+    let (st, ..) = http(port, &format!("/{ghost_tok}/ghost"), "", 0);
     assert_eq!(st, 404);
 }
 
@@ -195,19 +202,20 @@ fn range_416_dan_seek_frame() {
 fn broken_pipe_bukan_fatal() {
     let (server, token, plain, _key) = setup();
     let port = server.local_addr().port();
-    let handle = std::thread::spawn(move || {
-        // Satu koneksi: minta penuh lalu TUTUP sebelum baca habis.
-        let mut s = TcpStream::connect(("127.0.0.1", port)).expect("connect");
-        let req = format!("GET /{token}/obj1 HTTP/1.1\r\nHost: x\r\n\r\n");
-        s.write_all(req.as_bytes()).expect("tulis");
-        // Baca sedikit lalu tutup paksa.
-        let mut buf = [0u8; 16];
-        let _ = s.read(&mut buf);
-        drop(s);
-        // Server: serve_one harus tetap sukses (klien disconnect ditangani).
+    // Server dilayani di thread TERPISAH agar klien tidak pernah menunggu
+    // response yang belum diproses (baca sekuensial = deadlock).
+    let srv = std::thread::spawn(move || {
         let _ = server.serve_one();
     });
-    handle.join().expect("server tak crash");
+    let mut s = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+    let req = format!("GET /{token}/obj1 HTTP/1.1\r\nHost: x\r\n\r\n");
+    s.write_all(req.as_bytes()).expect("tulis");
+    // Baca sedikit lalu tutup paksa — sisa tulisan server → broken pipe.
+    let mut buf = [0u8; 16];
+    let _ = s.read(&mut buf);
+    drop(s);
+    // serve_one harus tetap sukses (klien disconnect ditangani, bukan fatal).
+    srv.join().expect("server tak crash");
     let _ = plain;
 }
 
