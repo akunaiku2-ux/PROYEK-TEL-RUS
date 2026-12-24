@@ -96,6 +96,7 @@ import id.telrus.drive.core.textRes
 import id.telrus.drive.ui.theme.LocalReduceMotion
 import id.telrus.drive.ui.theme.LocalStatusColors
 import id.telrus.drive.ui.theme.Space
+import id.telrus.drive.ui.theme.numbers
 import kotlinx.coroutines.delay
 
 @Composable
@@ -236,7 +237,7 @@ fun Fact(@StringRes name: Int, value: String, modifier: Modifier = Modifier) = R
     modifier.fillMaxWidth().padding(vertical = 6.dp).semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(Space.l),
 ) {
     Text(stringResource(name), Modifier.weight(0.42f), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodyMedium)
+    Text(value, Modifier.weight(0.58f), style = MaterialTheme.typography.bodyMedium.numbers())
 }
 
 @Composable

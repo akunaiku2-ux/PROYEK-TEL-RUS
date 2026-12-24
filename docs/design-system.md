@@ -32,7 +32,7 @@ Tema hitam memakai latar hitam murni, dengan permukaan yang tetap dapat dibedaka
 
 ## Huruf
 
-Plus Jakarta Sans di kedua platform. Judul 600, label 500, isi 400. Angka yang berubah memakai lebar tetap: `tnum` di Android, dan turunan font dengan angka tabular sebagai bawaan di Windows karena egui tidak menerapkan fitur OpenType.
+Plus Jakarta Sans di kedua platform. Judul 600, label 500, isi 400. Angka yang berubah memakai lebar tetap: `tnum` di Android, dan turunan font dengan angka tabular sebagai bawaan di Windows karena egui tidak menerapkan fitur OpenType. Android menerapkan `tnum` pada kapasitas channel, metadata file/penyimpanan, dan komponen pasangan label-nilai.
 
 ## Jarak dan bentuk
 
