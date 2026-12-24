@@ -54,7 +54,9 @@ import id.telrus.drive.core.Secret
 import id.telrus.drive.core.Transfer
 import id.telrus.drive.core.TransferSource
 import id.telrus.drive.core.TransferState
+import id.telrus.drive.core.UiError
 import id.telrus.drive.core.UniFFIEngineGateway
+import id.telrus.drive.core.textRes
 import id.telrus.drive.platform.AppSettings
 import id.telrus.drive.platform.ThemeMode
 import id.telrus.drive.ui.AppShell
@@ -582,6 +584,25 @@ class FlowTest {
         gateway.answer(Query.Proxies, emptyList())
         click(session.text(R.string.action_retry))
         rule.onNodeWithText(session.text(R.string.proxy_empty)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `not-found notice shows the localized recovery instruction`() = with(open(Route.PROXY)) {
+        val errorText = UiError(ErrorCode.NotFound).textRes
+        store.notify(Effect.Notify(errorText, error = true))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(errorText)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(text(errorText)).assertIsDisplayed()
+        shot("flow-error-not-found")
+        Unit
+    }
+
+    @Test
+    fun `conflict notice shows the localized recovery instruction`() = with(open(Route.PROXY)) {
+        val errorText = UiError(ErrorCode.Conflict).textRes
+        store.notify(Effect.Notify(errorText, error = true))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(errorText)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(text(errorText)).assertIsDisplayed()
+        Unit
     }
 
     @Test
