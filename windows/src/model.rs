@@ -46,6 +46,7 @@ impl UiError {
     }
 
     pub fn text_key(&self) -> &'static str {
+        #[allow(clippy::match_wildcard_for_single_variants)]
         match self.code {
             ErrorCode::InvalidArgument => "error_invalid_argument",
             ErrorCode::AuthRequired => "error_auth_required",
@@ -69,7 +70,8 @@ impl UiError {
             ErrorCode::Conflict => "error_conflict",
             ErrorCode::NotImplemented => "error_not_implemented",
             ErrorCode::Unsupported => "error_unsupported",
-            ErrorCode::Internal => "error_internal",
+            // Future core error codes remain safe and non-sensitive in the UI.
+            _ => "error_internal",
         }
     }
 
@@ -687,6 +689,11 @@ mod tests {
         assert_eq!(error.retry_after, Some(42));
         assert_eq!(error.text_key(), "error_flood_wait");
         assert_eq!(UiError::from(DriveError::FloodWait { seconds: -1 }).retry_after, None);
+    }
+
+    #[test]
+    fn internal_errors_use_generic_copy() {
+        assert_eq!(UiError::new(ErrorCode::Internal).text_key(), "error_internal");
     }
 
     #[test]
