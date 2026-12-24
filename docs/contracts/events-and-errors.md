@@ -82,6 +82,8 @@ pub enum DriveError {
     NotFound { kind: String, id: String },
 
     // ---------- 8. Cryptography / integrity ----------
+    #[error("crypto error: {reason}")]
+    Crypto { reason: String },
     #[error("integrity check failed: {context}")]
     IntegrityCheckFailed { context: String },
     #[error("key unavailable: {alias}")]

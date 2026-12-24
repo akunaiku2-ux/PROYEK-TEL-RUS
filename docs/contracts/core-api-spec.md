@@ -22,6 +22,28 @@
 | Kompatibilitas | Setelah tag `core-contract-v0.1.0`: penambahan field/variant baru = minor; penghapusan/penyebutan ulang = breaking → issue `handoff:core-to-ui` + tag kontrak baru (§6.5 Master Prompt). |
 | Secret | Tidak ada method yang mengembalikan auth key, master key, passphrase, token bot mentah, atau handle DB. `get_redacted_logs`/`export_redacted_logs` selalu melewati `RedactedLogger`. |
 
+### 5.1 Tipe opsi & nilai (field — issue #10)
+
+Semua field di bawah adalah kontrak; `None` = tidak diketahui/tanpa batas
+(bukan nol). Nilai `headers` TIDAK PERNAH muncul di log (diredaksi §12).
+
+| Tipe | Field | Keterangan |
+|---|---|---|
+| `HttpDownloadOptions` | `segments: u8` (default 4, maks 16) · `sha256: Option<String>` (hex64, verifikasi akhir) · `headers: Vec<(String, String)>` (disensor di log; tak ikut saat redirect lintas-host) · `upload_after: bool` (unggah hasil setelah unduh) | untuk `enqueue_http_download` |
+| `TorrentOptions` | `file_indices: Vec<u32>` (kosong = semua berkas) · `upload_after: bool` · `seed_ratio_limit: Option<f32>` · `seed_time_limit_secs: Option<u64>` · `disable_upload: bool` (mengikuti setting bila `None` tak tersedia) | untuk `enqueue_torrent_download` |
+| `UploadOptions` | `mime: Option<String>` · `encrypt: bool` (TDE1 bila vault terbuka) · `part_size_bytes: u32` (default 2 MiB) · `expected_sha256: Option<String>` · `overwrite: bool` | untuk `enqueue_upload_*` |
+| `RateLimit` | `bytes_per_sec: u64` (`0` = tanpa batas hanya lewat `None` pada pemiliknya) · `burst_bytes: u64` | untuk `update_download_speed_limits` |
+| `LogLine` | `at_ms: i64` · `level: String` (`error`/`warn`/`info`/`debug`) · `message: String` (**tersensor**: HP, token, api_hash, auth key, stream token, header `Authorization`/`Cookie`) | untuk `get_redacted_logs` |
+| `PartInfo` | `part_index: i64` · `channel_id: Option<String>` (rollover antar part) · `plain_offset: i64` · `plain_size_bytes: i64` | daftar pada `get_file_detail` |
+
+### 5.2 Field baca-kembali (issue #9)
+
+| Tipe | Field tambahan | Nilai |
+|---|---|---|
+| `FileInfo` | `sha256_hash: Option<String>` · `is_encrypted: bool` · `source_origin: Option<String>` · `parts: Vec<PartInfo>` | `None` bila belum dihitung |
+| `ErrorCode` | `Crypto` | varian `DriveError::Crypto { reason }` — dipakai tabel error enkripsi (§7) |
+
+
 ## 1. Tipe data publik
 
 ```rust
