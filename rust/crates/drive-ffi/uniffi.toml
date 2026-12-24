@@ -1,0 +1,10 @@
+# Konfigurasi binding Kotlin (dibaca uniffi-bindgen dari root crate ini).
+# android_cleaner = true → template ObjectCleanerHelperAndroid: guard
+# Build.VERSION + @RequiresApi, JNA fallback — tanpa java.lang.ref.Cleaner.create()
+# mentah yang membuat lint NewApi gagal (minSdk 26 < API33).
+# Sumber: uniffi-rs docs/manual/src/kotlin/configuration.md.
+[bindings.kotlin]
+android_cleaner = true
+# minSdk 26 < 28: hindari java.lang.ref.Reference.reachabilityFence (API28)
+# pada object template — pakai workaround volatile (docs: java_8_compatible).
+java_8_compatible = true

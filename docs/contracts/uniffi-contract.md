@@ -77,17 +77,21 @@ pub enum DriveFfiException {
     #[error("{code}: {message}")]
     Drive {
         code: FfiErrorCode,        // enum stabil (lihat events-and-errors.md §Kode i18n)
-        message: String,           // sudah diredaksi — TANPA secret
+        detail: String,            // sudah diredaksi — TANPA secret (bukan `message`:
+                                   // menabrak Throwable.message di Kotlin)
         retry_after_secs: Option<i64>, // hanya untuk FloodWait/RateLimited
     },
-    #[error("panic: {message}")]
-    Panic { message: String },     // hasil catch_unwind di batas FFI
+    #[error("panic: {detail}")]
+    Panic { detail: String },      // hasil catch_unwind di batas FFI
 }
 ```
 
 - Semua panic di boundary FFI ditangkap (`std::panic::catch_unwind`) dan dikonversi ke
   `Panic` — TIDAK pernah crash proses Kotlin dari sisi Rust.
 - `code` + `retry_after_secs` cukup untuk UI membuat pesan i18n tanpa mem-parse string.
+- Field memakai `detail` (bukan `message`): generator Kotlin uniffi memberi nama
+  `val message` pada exception class dan menabrak `Throwable.message`
+  (conflicting declaration) — dinamai `detail` sejak awal implementasi FFI.
 
 ## 6. Lifecycle listener & anti-`Arc`-leak (WAJIB)
 

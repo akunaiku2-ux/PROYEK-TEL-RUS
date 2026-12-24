@@ -106,6 +106,69 @@ pub fn new_id() -> String {
     format!("{:x}{:016x}{:016x}", std::process::id(), nanos, seq)
 }
 
+/// Baris `transfer_jobs` untuk daftar UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferJobRow {
+    /// Id job.
+    pub id: String,
+    /// Jenis (`upload`/`download`).
+    pub kind: String,
+    /// State mesin.
+    pub state: String,
+    /// File logis terkait.
+    pub file_id: Option<String>,
+    /// Total byte.
+    pub total_bytes: i64,
+    /// Selesai byte.
+    pub done_bytes: i64,
+    /// Error terakhir.
+    pub last_error: Option<String>,
+}
+
+/// Baris `download_tasks` untuk daftar UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DownloadTaskRow {
+    /// Id tugas.
+    pub id: String,
+    /// Sumber (`http`/`torrent`/`magnet`).
+    pub source_kind: String,
+    /// URL/sumber asli.
+    pub url: String,
+    /// State pipeline.
+    pub state: String,
+    /// Total byte.
+    pub total_bytes: i64,
+    /// Checksum diharapkan.
+    pub checksum_sha256: Option<String>,
+}
+
+/// Daftar aturan backup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupRuleRow {
+    /// Id aturan.
+    pub id: String,
+    /// Nama.
+    pub name: String,
+    /// Sumber path.
+    pub source_path: String,
+    /// Jadwal.
+    pub schedule: Option<String>,
+    /// Aktif?
+    pub is_enabled: bool,
+}
+/// Baris folder untuk daftar UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderRow {
+    /// Id folder.
+    pub id: String,
+    /// Induk.
+    pub parent_id: Option<String>,
+    /// Nama.
+    pub name: String,
+    /// Waktu ubah.
+    pub mtime_ms: i64,
+}
+
 impl Db {
     /// Sisipkan file logis (part_count = 0).
     pub fn insert_file(&mut self, f: &NewFile<'_>) -> Result<String, DbError> {
@@ -320,6 +383,27 @@ impl Db {
         Ok(out)
     }
 
+    /// Daftar folder dalam satu kelompok channel (urut nama).
+    pub fn list_folders_in_group(&mut self, group: &str) -> Result<Vec<FolderRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, parent_id, name, mtime_ms FROM folders
+             WHERE channel_group_id = ?1 ORDER BY name, id",
+        )?;
+        let rows = stmt.query_map([group], |r| {
+            Ok(FolderRow {
+                id: r.get(0)?,
+                parent_id: r.get(1)?,
+                name: r.get(2)?,
+                mtime_ms: r.get(3)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
     /// Cari FTS5 — token dibungkus aman (anti syntax error dari input bebas).
     pub fn search_fts(&mut self, query: &str) -> Result<Vec<(String, String)>, DbError> {
         let expr = fts_query(query);
@@ -437,6 +521,125 @@ impl Db {
             params![id, kind, state, now],
         )?;
         Ok(())
+    }
+
+    // ---- KV aplikasi (settings/sync_state) — dipakai facade drive-core ----
+
+    /// Baca `app_settings`.
+    pub fn get_setting(&mut self, key: &str) -> Result<Option<String>, DbError> {
+        use rusqlite::OptionalExtension;
+        let v = self
+            .conn()
+            .query_row(
+                "SELECT value FROM app_settings WHERE key = ?1",
+                [key],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        Ok(v)
+    }
+
+    /// Tulis `app_settings` (upsert).
+    pub fn set_setting(&mut self, key: &str, value: &str) -> Result<(), DbError> {
+        let now = now_ms();
+        self.conn().execute(
+            "INSERT INTO app_settings (key, value, updated_ms) VALUES (?1, ?2, ?3)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms",
+            params![key, value, now],
+        )?;
+        Ok(())
+    }
+
+    /// Baca `sync_state` (checkpoint sinkron).
+    pub fn get_sync_state(&mut self, key: &str) -> Result<Option<String>, DbError> {
+        use rusqlite::OptionalExtension;
+        let v = self
+            .conn()
+            .query_row("SELECT value FROM sync_state WHERE key = ?1", [key], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()?;
+        Ok(v)
+    }
+
+    /// Tulis `sync_state`.
+    pub fn set_sync_state(&mut self, key: &str, value: &str) -> Result<(), DbError> {
+        let now = now_ms();
+        self.conn().execute(
+            "INSERT INTO sync_state (key, value, updated_ms) VALUES (?1, ?2, ?3)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms",
+            params![key, value, now],
+        )?;
+        Ok(())
+    }
+
+    /// Daftar job transfer (terbaru dulu).
+    pub fn list_transfer_jobs(&mut self) -> Result<Vec<TransferJobRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, kind, state, file_id, total_bytes, done_bytes, last_error
+             FROM transfer_jobs ORDER BY created_at_ms DESC, id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TransferJobRow {
+                id: r.get(0)?,
+                kind: r.get(1)?,
+                state: r.get(2)?,
+                file_id: r.get(3)?,
+                total_bytes: r.get(4)?,
+                done_bytes: r.get(5)?,
+                last_error: r.get(6)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Daftar tugas unduh (terbaru dulu).
+    pub fn list_download_tasks(&mut self) -> Result<Vec<DownloadTaskRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, source_kind, url, state, total_bytes, checksum_sha256
+             FROM download_tasks ORDER BY created_at_ms DESC, id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(DownloadTaskRow {
+                id: r.get(0)?,
+                source_kind: r.get(1)?,
+                url: r.get(2)?,
+                state: r.get(3)?,
+                total_bytes: r.get(4)?,
+                checksum_sha256: r.get(5)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Daftar aturan backup (terbaru dulu).
+    pub fn list_backup_rules(&mut self) -> Result<Vec<BackupRuleRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, name, source_path, schedule, is_enabled
+             FROM backup_rules ORDER BY rowid DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(BackupRuleRow {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                source_path: r.get(2)?,
+                schedule: r.get(3)?,
+                is_enabled: r.get::<_, i32>(4)? != 0,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
     }
 
     // ---- Bitmask resume 512 KiB (transfer_part_progress; ADR 0004 §4.2) ----

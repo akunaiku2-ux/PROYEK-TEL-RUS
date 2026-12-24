@@ -1,22 +1,22 @@
-//! `drive-preview` — ekstraksi preview terbatas dan utilitas nama file.
+//! `drive-preview` — ekstrak preview ZIP/XML Office/ODF/EPUB dengan guard
+//! §17.1 (jumlah entry, total expanded, ukuran entry, rasio kompresi,
+//! kedalaman, waktu, ukuran gambar, entity expansion, path traversal,
+//! kecocokan tipe) + matcher pengecualian globset.
 //!
-//! Tanggung jawab (Master Prompt §17.1): thumbnail/dokumen Office & EPUB (parser
-//! ZIP+XML dengan anti zip-bomb), catatan `.md`, serta normalisasi nama file dan
-//! globset pengecualian — semuanya bounded dan tanpa eksekusi konten.
+//! Preview HANYA kenyamanan: tidak ada makro, skrip, embedded object, atau
+//! konten aktif yang dieksekusi/dirender.
 
-/// Batas ukuran sumber preview yang dibuka (byte).
-pub const MAX_PREVIEW_SOURCE_BYTES: u64 = 16 * 1024 * 1024;
+pub mod error;
+pub mod extract;
+pub mod glob_ex;
+pub mod guards;
 
-/// Batas total hasil dekompresi saat membaca arsip preview (byte) — anti zip-bomb.
-pub const MAX_PREVIEW_UNCOMPRESSED_BYTES: u64 = 64 * 1024 * 1024;
-
-/// Panjang maksimum teks hasil `read_file_text_preview` (byte, kontrak §8).
-pub const MAX_TEXT_PREVIEW_BYTES: u32 = 1024 * 1024;
-
-// Invarian konstanta dikunci saat KOMPILASI (const assertion):
-// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
-// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
-const _: () = {
-    assert!(MAX_PREVIEW_UNCOMPRESSED_BYTES >= MAX_PREVIEW_SOURCE_BYTES);
-    assert!(MAX_TEXT_PREVIEW_BYTES == 1024 * 1024);
+pub use error::PreviewError;
+pub use extract::{DocKind, PreviewText, extract_preview};
+pub use glob_ex::ExclusionSet;
+pub use guards::{
+    Budget, ExpectedType, ExtractLimits, validate_entry_path, validate_type_magic, validate_xml,
 };
+
+/// Batas karakter teks preview (re-export).
+pub use extract::MAX_PREVIEW_CHARS;

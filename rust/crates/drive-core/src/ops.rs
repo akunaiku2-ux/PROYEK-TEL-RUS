@@ -1,0 +1,782 @@
+//! Operasi facade (kontrak `core-api-spec.md` §2–§13) — setiap method
+//! melewati `ensure_running` + validasi + error mapping typed; TANPA stub
+//! `NotImplementedYet` (transport jaringan memakai `Network` jujur).
+
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use crate::dto::{
+    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
+    FolderEntry, LogLine, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+};
+use crate::engine::DriveEngine;
+use crate::error::DriveError;
+use crate::logger::LogLevel;
+
+/// Batas token stream (TTL §15.5).
+const STREAM_TOKEN_TTL: Duration = Duration::from_secs(15 * 60);
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn db_msg(e: impl std::fmt::Display) -> DriveError {
+    DriveError::Database {
+        message: e.to_string(),
+    }
+}
+
+impl DriveEngine {
+    // ---------- Logs (§17.4, kontrak §12) ----------
+
+    /// Ambil log tersensor (ring).
+    pub fn get_redacted_logs(&self) -> Result<Vec<LogLine>, DriveError> {
+        self.ensure_running()?;
+        let guard = self.logger.lock().unwrap_or_else(|p| p.into_inner());
+        Ok(guard
+            .entries()
+            .into_iter()
+            .map(|e| LogLine {
+                at_ms: e.at_ms as i64,
+                level: format!("{:?}", e.level).to_lowercase(),
+                message: e.message,
+            })
+            .collect())
+    }
+
+    /// Catat baris log INTERNAL engine (langsung disensor).
+    pub fn log_internal(&self, level: &str, message: &str) {
+        let lvl = match level {
+            "debug" => LogLevel::Debug,
+            "warn" => LogLevel::Warn,
+            "error" => LogLevel::Error,
+            _ => LogLevel::Info,
+        };
+        let guard = self.logger.lock().unwrap_or_else(|p| p.into_inner());
+        guard.log(lvl, message, now_ms() as u64);
+    }
+
+    // ---------- Settings (kontrak §11) ----------
+
+    /// Baca pengaturan (defaults bila belum ada).
+    pub fn get_settings(&self) -> Result<EngineSettings, DriveError> {
+        let (rate, quota, auto, locale, level) = self.with_db(|db| {
+            let rate = db
+                .get_setting("rate_preset")
+                .map_err(db_msg)?
+                .unwrap_or_else(|| "balanced".to_string());
+            let quota = db
+                .get_setting("cache_quota_bytes")
+                .map_err(db_msg)?
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(256 * 1024 * 1024);
+            let auto = db
+                .get_setting("auto_sync")
+                .map_err(db_msg)?
+                .map(|v| v == "1")
+                .unwrap_or(true);
+            let locale = db
+                .get_setting("locale")
+                .map_err(db_msg)?
+                .unwrap_or_else(|| "id".to_string());
+            let level = db
+                .get_setting("log_level")
+                .map_err(db_msg)?
+                .unwrap_or_else(|| "info".to_string());
+            Ok((rate, quota, auto, locale, level))
+        })?;
+        Ok(EngineSettings {
+            rate_preset: rate,
+            cache_quota_bytes: quota,
+            auto_sync: auto,
+            locale,
+            log_level: level,
+        })
+    }
+
+    /// Tulis satu setelan (validasi kunci dikenal).
+    pub fn set_setting(&self, key: &str, value: &str) -> Result<(), DriveError> {
+        const KNOWN: &[&str] = &[
+            "rate_preset",
+            "cache_quota_bytes",
+            "auto_sync",
+            "locale",
+            "log_level",
+        ];
+        if !KNOWN.contains(&key) {
+            return Err(DriveError::InvalidArgument {
+                field: "key".to_string(),
+                reason: format!("setelan tak dikenal: {key}"),
+            });
+        }
+        if key == "rate_preset" && !["gentle", "balanced", "fast"].contains(&value) {
+            return Err(DriveError::InvalidArgument {
+                field: "value".to_string(),
+                reason: "rate_preset harus gentle|balanced|fast".to_string(),
+            });
+        }
+        self.with_db(|db| db.set_setting(key, value).map_err(db_msg))?;
+        self.log_internal("info", &format!("setting {key} diubah"));
+        Ok(())
+    }
+
+    // ---------- Akun (kontrak §2) ----------
+
+    /// Daftar akun dari folder `data_dir/accounts/*`.
+    pub fn list_accounts(&self) -> Result<Vec<AccountInfo>, DriveError> {
+        self.ensure_running()?;
+        let base = self.config.data_dir.join("accounts");
+        let mut out = Vec::new();
+        if let Ok(rd) = std::fs::read_dir(&base) {
+            for e in rd.flatten() {
+                if !e.path().is_dir() {
+                    continue;
+                }
+                let account_id = e.file_name().to_string_lossy().to_string();
+                let active = self
+                    .account_id
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .as_deref()
+                    == Some(account_id.as_str());
+                out.push(AccountInfo {
+                    phone_masked: "****".to_string(),
+                    user_id: 0,
+                    is_primary: active,
+                    dc_id: 2,
+                    account_id,
+                });
+            }
+        }
+        out.sort_by(|a, b| a.account_id.cmp(&b.account_id));
+        Ok(out)
+    }
+
+    /// Ganti akun aktif (tutup DB lama, buka baru — kunci diambil ulang dari
+    /// file master Internal).
+    pub fn switch_account(&self, account_id: String) -> Result<AccountInfo, DriveError> {
+        self.ensure_running()?;
+        drive_db::db::validate_account_id(&account_id).map_err(|e| {
+            DriveError::InvalidArgument {
+                field: "account_id".to_string(),
+                reason: e.to_string(),
+            }
+        })?;
+        let key = crate::engine::load_or_create_master_key(&self.config.data_dir)?;
+        let new_db =
+            drive_db::Db::open_account(&self.config.data_dir, &account_id, &key).map_err(db_msg)?;
+        let old = self
+            .db
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .replace(new_db);
+        drop(old); // checkpoint lama saat drop
+        *self.account_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(account_id.clone());
+        Ok(AccountInfo {
+            account_id,
+            phone_masked: "****".to_string(),
+            user_id: 0,
+            is_primary: true,
+            dc_id: 2,
+        })
+    }
+
+    // ---------- Vault / enkripsi (kontrak §3) ----------
+
+    /// Status enkripsi vault.
+    pub fn get_encryption_status(&self) -> Result<EncryptionStatus, DriveError> {
+        self.ensure_running()?;
+        let locked = self
+            .keyring
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_none();
+        let backup_exists = self.config.data_dir.join("backup.tdkb").exists();
+        Ok(EncryptionStatus {
+            enabled: true,
+            locked,
+            backup_exists,
+            kdf: "TdkbPbkdf2Sha256600k".to_string(),
+        })
+    }
+
+    /// Buka vault dengan passphrase (PBKDF2-SHA256600k via drive-crypto);
+    /// pertama kali → buat keyring + simpan blob TDKB (`vault.tdkb`).
+    pub fn unlock_vault(&self, passphrase: &str) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        if passphrase.len() < 8 {
+            return Err(DriveError::InvalidArgument {
+                field: "passphrase".to_string(),
+                reason: "minimal 8 karakter".to_string(),
+            });
+        }
+        let path = self.config.data_dir.join("vault.tdkb");
+        let mut keyring = drive_crypto::DriveKeyring::new_locked();
+        if path.exists() {
+            let bytes = std::fs::read(&path).map_err(|e| DriveError::Io {
+                operation: "baca vault".to_string(),
+                message: e.to_string(),
+            })?;
+            let blob = drive_crypto::TdkbBlob::from_bytes(bytes);
+            keyring.unlock(&blob, passphrase.as_bytes()).map_err(|_| {
+                DriveError::KeyUnavailable {
+                    alias: "vault".to_string(),
+                }
+            })?;
+        } else {
+            keyring.create().map_err(|e| DriveError::KeyUnavailable {
+                alias: format!("buat vault: {e}"),
+            })?;
+            let mut salt = [0u8; 16];
+            getrandom::fill(&mut salt).map_err(|e| DriveError::Io {
+                operation: "salt vault".to_string(),
+                message: e.to_string(),
+            })?;
+            let blob = keyring
+                .backup(passphrase.as_bytes(), 600_000, "telrus-vault", salt)
+                .map_err(|e| DriveError::KeyUnavailable {
+                    alias: format!("backup vault: {e}"),
+                })?;
+            std::fs::write(&path, blob.as_bytes()).map_err(|e| DriveError::Io {
+                operation: "tulis vault".to_string(),
+                message: e.to_string(),
+            })?;
+        }
+        *self.keyring.lock().unwrap_or_else(|p| p.into_inner()) = Some(keyring);
+        self.log_internal("info", "vault terbuka");
+        Ok(())
+    }
+
+    /// Kunci vault (memori dibersihkan keyring).
+    pub fn lock_vault(&self) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        *self.keyring.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        Ok(())
+    }
+
+    /// Ekspor config terenkripsi: kunci config acak → dibungkus TDKB
+    /// (passphrase, PBKDF2600k) → payload dienkripsi TDE1.
+    /// Format: `u32le panjang_blob ‖ blob_tdkb ‖ tde1(json)`.
+    pub fn export_config_encrypted(
+        &self,
+        json: &str,
+        passphrase: &str,
+    ) -> Result<Vec<u8>, DriveError> {
+        self.ensure_running()?;
+        if passphrase.len() < 8 {
+            return Err(DriveError::InvalidArgument {
+                field: "passphrase".to_string(),
+                reason: "minimal 8 karakter".to_string(),
+            });
+        }
+        let mut cfg_key = [0u8; 32];
+        let mut salt16 = [0u8; 16];
+        let mut salt8 = [0u8; 8];
+        getrandom::fill(&mut cfg_key).map_err(|e| DriveError::Io {
+            operation: "entropy config".to_string(),
+            message: e.to_string(),
+        })?;
+        getrandom::fill(&mut salt16).map_err(|e| DriveError::Io {
+            operation: "salt config".to_string(),
+            message: e.to_string(),
+        })?;
+        salt8.copy_from_slice(&salt16[..8]);
+        let blob = drive_crypto::wrap_tdkb(
+            passphrase.as_bytes(),
+            &cfg_key,
+            600_000,
+            "telrus-config-v1",
+            salt16,
+        )
+        .map_err(|e| DriveError::InvalidArgument {
+            field: "passphrase".to_string(),
+            reason: e.to_string(),
+        })?;
+        let tde1_key = drive_crypto::tde1::Tde1Key::from_bytes(cfg_key);
+        let mut enc = Vec::new();
+        {
+            let mut w =
+                drive_crypto::tde1::Tde1Writer::begin(&mut enc, tde1_key, salt8).map_err(|e| {
+                    DriveError::Io {
+                        operation: "enkripsi config".to_string(),
+                        message: e.to_string(),
+                    }
+                })?;
+            w.write_plain(json.as_bytes()).map_err(|e| DriveError::Io {
+                operation: "enkripsi config".to_string(),
+                message: e.to_string(),
+            })?;
+            w.finish().map_err(|e| DriveError::Io {
+                operation: "enkripsi config".to_string(),
+                message: e.to_string(),
+            })?;
+        }
+        let mut out = Vec::with_capacity(4 + blob.as_bytes().len() + enc.len());
+        out.extend_from_slice(
+            &u32::try_from(blob.as_bytes().len())
+                .unwrap_or(0)
+                .to_le_bytes(),
+        );
+        out.extend_from_slice(blob.as_bytes());
+        out.extend_from_slice(&enc);
+        Ok(out)
+    }
+
+    /// Impor config terenkripsi — passphrase salah → `IntegrityCheckFailed`.
+    pub fn import_config_encrypted(
+        &self,
+        data: &[u8],
+        passphrase: &str,
+    ) -> Result<String, DriveError> {
+        self.ensure_running()?;
+        if data.len() < 4 {
+            return Err(DriveError::UnsupportedFormat {
+                format: "config blob terlalu pendek".to_string(),
+            });
+        }
+        let len = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+        if data.len() < 4 + len + 13 {
+            return Err(DriveError::UnsupportedFormat {
+                format: "config blob tidak utuh".to_string(),
+            });
+        }
+        let blob = drive_crypto::TdkbBlob::from_bytes(data[4..4 + len].to_vec());
+        let cfg_key = drive_crypto::unwrap_tdkb(passphrase.as_bytes(), &blob).map_err(|_| {
+            DriveError::IntegrityCheckFailed {
+                context: "passphrase salah / blob rusak".to_string(),
+            }
+        })?;
+        let tde1_key = drive_crypto::tde1::Tde1Key::from_bytes(cfg_key);
+        let mut reader = drive_crypto::tde1::Tde1Reader::open(
+            std::io::Cursor::new(data[4 + len..].to_vec()),
+            tde1_key,
+        )
+        .map_err(|_| DriveError::IntegrityCheckFailed {
+            context: "payload config rusak".to_string(),
+        })?;
+        let mut plain = Vec::new();
+        std::io::Read::read_to_end(&mut reader, &mut plain).map_err(|e| DriveError::Io {
+            operation: "dekripsi config".to_string(),
+            message: e.to_string(),
+        })?;
+        String::from_utf8(plain).map_err(|_| DriveError::UnsupportedFormat {
+            format: "config bukan UTF-8".to_string(),
+        })
+    }
+
+    // ---------- Cache / storage (kontrak §11) ----------
+
+    /// Ringkasan penyimpanan.
+    pub fn get_storage_breakdown(&self) -> Result<StorageBreakdown, DriveError> {
+        let cache_bytes =
+            self.with_db(|db| drive_db::cache::cache_total_bytes(db).map_err(db_msg))?;
+        let db_bytes = std::fs::metadata(self.config.data_dir.join("accounts"))
+            .map(|m| m.len())
+            .unwrap_or(0);
+        Ok(StorageBreakdown {
+            db_bytes,
+            cache_bytes: cache_bytes.max(0) as u64,
+            pinned_bytes: 0,
+        })
+    }
+
+    /// Bersihkan satu kategori cache (pinned selamat).
+    pub fn clear_cache_category(&self, category: &str) -> Result<u64, DriveError> {
+        self.with_db(|db| drive_db::cache_clear_category(db, category).map_err(db_msg))
+    }
+
+    /// Evict LRU sampai kuota (pinned selamat; `CacheQuotaUnreachable` jujur).
+    pub fn evict_cache_to_quota(&self, quota_bytes: u64) -> Result<Vec<String>, DriveError> {
+        self.with_db(|db| drive_db::cache_evict(db, quota_bytes as i64).map_err(db_msg))
+    }
+
+    // ---------- Folder & file (kontrak §4) ----------
+
+    /// Daftar folder (kelompok `channel_group_id` atau `default`).
+    pub fn list_folders(&self) -> Result<Vec<FolderEntry>, DriveError> {
+        self.with_db(|db| {
+            let group = db
+                .get_setting("channel_group_id")
+                .map_err(db_msg)?
+                .unwrap_or_else(|| "default".to_string());
+            let rows = db.list_folders_in_group(&group).map_err(db_msg)?;
+            Ok(rows
+                .into_iter()
+                .map(|r| FolderEntry {
+                    id: r.id,
+                    parent_id: r.parent_id,
+                    name: r.name,
+                    mtime_ms: r.mtime_ms,
+                })
+                .collect())
+        })
+    }
+
+    /// Buat folder baru (group `default` bila belum diatur).
+    pub fn create_folder(
+        &self,
+        parent_id: Option<String>,
+        name: String,
+    ) -> Result<String, DriveError> {
+        if name.is_empty() || name.len() > 255 || name.contains('/') || name.contains("..") {
+            return Err(DriveError::InvalidArgument {
+                field: "name".to_string(),
+                reason: "1..255 char tanpa / atau ..".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            let group = db
+                .get_setting("channel_group_id")
+                .map_err(db_msg)?
+                .unwrap_or_else(|| "default".to_string());
+            db.upsert_folder(&group, parent_id.as_deref(), &name)
+                .map_err(db_msg)
+        })
+    }
+
+    /// Hapus folder (tombstone — file tidak hilang, §14.3).
+    pub fn delete_folder(&self, folder_id: String) -> Result<(), DriveError> {
+        self.with_db(|db| db.delete_folder(&folder_id, None).map_err(db_msg))
+    }
+
+    /// Daftar file (root bila `folder_id=None`).
+    pub fn list_files(&self, folder_id: Option<String>) -> Result<Vec<FileInfo>, DriveError> {
+        self.with_db(|db| {
+            let rows = db.list_folder(folder_id.as_deref()).map_err(db_msg)?;
+            Ok(rows
+                .into_iter()
+                .map(|r| FileInfo {
+                    id: r.id,
+                    folder_id: None,
+                    name: r.name,
+                    size_bytes: r.size_bytes,
+                    part_count: r.part_count,
+                    is_trashed: r.is_trashed,
+                    mtime_ms: r.mtime_ms,
+                    blake3_hash: None,
+                })
+                .collect())
+        })
+    }
+
+    /// Impor entri file manual (scanner §14.6) — metadata yang tak diketahui
+    /// diisi jujur (ukuran nyata bila diketahui, hash `None`).
+    pub fn import_local_file(
+        &self,
+        folder_id: Option<String>,
+        name: String,
+        size_bytes: i64,
+    ) -> Result<String, DriveError> {
+        if name.is_empty() || name.len() > 4096 {
+            return Err(DriveError::InvalidArgument {
+                field: "name".to_string(),
+                reason: "1..4096 karakter".to_string(),
+            });
+        }
+        if size_bytes < 0 {
+            return Err(DriveError::InvalidArgument {
+                field: "size_bytes".to_string(),
+                reason: "negatif".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            let id = db
+                .insert_file(&drive_db::NewFile {
+                    name: &name,
+                    folder_id: folder_id.as_deref(),
+                    size_bytes,
+                    original_mime: None,
+                    is_encrypted: false,
+                    enc_salt_hex: None,
+                    blake3_hash: None,
+                    sha256_hash: None,
+                    source_origin: Some("imported_channel"),
+                    manifest_msg_id: None,
+                    mtime_ms: now_ms(),
+                })
+                .map_err(db_msg)?;
+            Ok(id)
+        })
+    }
+
+    /// Cari file via FTS5.
+    pub fn search_files(&self, query: String) -> Result<Vec<FileInfo>, DriveError> {
+        if query.chars().count() > 512 {
+            return Err(DriveError::InvalidArgument {
+                field: "query".to_string(),
+                reason: "maks512 karakter".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            let hits = db.search_fts(&query).map_err(db_msg)?;
+            Ok(hits
+                .into_iter()
+                .map(|(id, name)| FileInfo {
+                    id,
+                    folder_id: None,
+                    name,
+                    size_bytes: 0,
+                    part_count: 0,
+                    is_trashed: false,
+                    mtime_ms: 0,
+                    blake3_hash: None,
+                })
+                .collect())
+        })
+    }
+
+    // ---------- Bot (kontrak §5) ----------
+
+    /// Daftar worker bot dari pool.
+    pub fn list_bots(&self) -> Result<Vec<BotInfo>, DriveError> {
+        self.ensure_running()?;
+        let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        Ok(pool
+            .workers()
+            .iter()
+            .map(|w| BotInfo {
+                bot_id: w.id.clone(),
+                username: None,
+                state: w.state.as_str().to_string(),
+                admin_count: 0,
+                rate_preset: format!("{:?}", w.preset).to_lowercase(),
+            })
+            .collect())
+    }
+
+    /// Tambah worker bot (state Pending) + evaluasi admin cap (§12).
+    pub fn bot_add(&self, bot_id: String, rate_preset: String) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        if bot_id.is_empty() || bot_id.len() > 64 {
+            return Err(DriveError::InvalidArgument {
+                field: "bot_id".to_string(),
+                reason: "1..64 karakter".to_string(),
+            });
+        }
+        let preset = match rate_preset.as_str() {
+            "gentle" => drive_botpool::RatePreset::Gentle,
+            "balanced" => drive_botpool::RatePreset::Balanced,
+            "fast" => drive_botpool::RatePreset::Fast,
+            other => {
+                return Err(DriveError::InvalidArgument {
+                    field: "rate_preset".to_string(),
+                    reason: format!("tak dikenal: {other}"),
+                });
+            }
+        };
+        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        pool.add_worker(&bot_id, preset, now_ms() as u64)
+            .map_err(|e| DriveError::InvalidState {
+                reason: e.to_string(),
+            })?;
+        Ok(())
+    }
+
+    /// Hapus worker bot dari pool (demote DB diselaraskan M4).
+    pub fn bot_remove(&self, bot_id: String) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        pool.remove_worker(&bot_id)
+            .map_err(|_| DriveError::NotFound {
+                kind: "bot".to_string(),
+                id: bot_id,
+            })?;
+        Ok(())
+    }
+
+    // ---------- Transfer / unduh / sync / backup (query §6–§8, §10) ----------
+
+    /// Daftar transfer.
+    pub fn list_transfers(&self) -> Result<Vec<TransferInfo>, DriveError> {
+        self.with_db(|db| {
+            let rows = db.list_transfer_jobs().map_err(db_msg)?;
+            Ok(rows
+                .into_iter()
+                .map(|r| TransferInfo {
+                    transfer_id: r.id,
+                    kind: r.kind,
+                    state: r.state,
+                    transferred_bytes: r.done_bytes.max(0) as u64,
+                    total_bytes: r.total_bytes.max(0) as u64,
+                    file_id: r.file_id,
+                    last_error: r.last_error,
+                })
+                .collect())
+        })
+    }
+
+    /// Daftar tugas unduh.
+    pub fn list_download_tasks(&self) -> Result<Vec<DownloadTaskInfo>, DriveError> {
+        self.with_db(|db| {
+            let rows = db.list_download_tasks().map_err(db_msg)?;
+            Ok(rows
+                .into_iter()
+                .map(|r| DownloadTaskInfo {
+                    task_id: r.id,
+                    source: r.source_kind,
+                    url: r.url,
+                    state: r.state,
+                    total_bytes: r.total_bytes,
+                    sha256: r.checksum_sha256,
+                })
+                .collect())
+        })
+    }
+
+    /// Status sinkron satu checkpoint.
+    pub fn get_sync_status(&self, key: String) -> Result<SyncStatus, DriveError> {
+        let value =
+            self.with_db(|db| Ok(db.get_sync_state(&key).map_err(db_msg)?.unwrap_or_default()))?;
+        Ok(SyncStatus {
+            key,
+            value,
+            updated_ms: now_ms(),
+        })
+    }
+
+    /// Daftar aturan backup.
+    pub fn list_backup_rules(&self) -> Result<Vec<BackupRule>, DriveError> {
+        self.with_db(|db| {
+            let rows = db.list_backup_rules().map_err(db_msg)?;
+            Ok(rows
+                .into_iter()
+                .map(|r| BackupRule {
+                    id: r.id,
+                    name: r.name,
+                    source_path: r.source_path,
+                    schedule: r.schedule,
+                    is_enabled: r.is_enabled,
+                })
+                .collect())
+        })
+    }
+
+    // ---------- Preview (kontrak §9) ----------
+
+    /// Ekstrak teks preview dengan guard §17.1 (tanpa eksekusi konten).
+    pub fn preview_document(&self, kind: &str, bytes: Vec<u8>) -> Result<String, DriveError> {
+        use drive_preview::{DocKind, ExtractLimits, extract_preview};
+        let k = match kind {
+            "docx" => DocKind::Docx,
+            "xlsx" => DocKind::Xlsx,
+            "pptx" => DocKind::Pptx,
+            "odf" => DocKind::Odf,
+            "epub" => DocKind::Epub,
+            "md" => DocKind::Markdown,
+            other => {
+                return Err(DriveError::InvalidArgument {
+                    field: "kind".to_string(),
+                    reason: format!("tak dikenal: {other}"),
+                });
+            }
+        };
+        let out = extract_preview(&bytes, k, ExtractLimits::default()).map_err(|e| {
+            DriveError::IntegrityCheckFailed {
+                context: e.to_string(),
+            }
+        })?;
+        Ok(out.text)
+    }
+
+    // ---------- Stream (kontrak §9) ----------
+
+    /// Terbitkan URL stream loopback untuk object (token TTL15 mnt; token
+    /// TIDAK PERNAH masuk log — hanya suffix4 di output).
+    pub fn open_stream_url(&self, object_id: String) -> Result<StreamUrl, DriveError> {
+        self.ensure_running()?;
+        if object_id.is_empty() || object_id.len() > 128 {
+            return Err(DriveError::InvalidArgument {
+                field: "object_id".to_string(),
+                reason: "1..128 karakter".to_string(),
+            });
+        }
+        let mut guard = self.stream.lock().unwrap_or_else(|p| p.into_inner());
+        let server = match guard.as_ref() {
+            Some(s) => s,
+            None => {
+                let s = drive_stream::StreamServer::bind().map_err(|e| DriveError::Io {
+                    operation: "bind stream".to_string(),
+                    message: e.to_string(),
+                })?;
+                guard.insert(s)
+            }
+        };
+        let token = server
+            .issue_token_with_ttl(&object_id, STREAM_TOKEN_TTL)
+            .map_err(|e| DriveError::Io {
+                operation: "terbit token".to_string(),
+                message: e.to_string(),
+            })?;
+        let suffix4 = token[token.len() - 4..].to_string();
+        let addr = server.local_addr();
+        Ok(StreamUrl {
+            url: format!("http://{addr}/{token}/{object_id}"),
+            expires_at: now_ms() + STREAM_TOKEN_TTL.as_millis() as i64,
+            token_suffix4: suffix4,
+        })
+    }
+
+    // ---------- Auth (kontrak §2) — transport jujur ----------
+
+    fn transport_guard(&self) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        Err(DriveError::Network {
+            message: "transport MTProto belum tersambung ke DC".to_string(),
+        })
+    }
+
+    /// Login telepon — memerlukan transport tersambung.
+    pub async fn start_phone_login(&self, phone: String) -> Result<(), DriveError> {
+        if !phone.starts_with('+') || phone.len() < 9 {
+            return Err(DriveError::InvalidArgument {
+                field: "phone".to_string(),
+                reason: "format E.164 (+...)".to_string(),
+            });
+        }
+        self.transport_guard()
+    }
+
+    /// Submit kode login — memerlukan transport tersambung.
+    pub async fn submit_login_code(&self, code: String) -> Result<(), DriveError> {
+        if code.is_empty() || code.len() > 32 {
+            return Err(DriveError::InvalidArgument {
+                field: "code".to_string(),
+                reason: "1..32 karakter".to_string(),
+            });
+        }
+        self.transport_guard()
+    }
+
+    /// Password2FA — memerlukan transport (password TIDAK pernah di-log).
+    pub async fn submit_2fa_password(&self, password: String) -> Result<(), DriveError> {
+        if password.is_empty() {
+            return Err(DriveError::InvalidArgument {
+                field: "password".to_string(),
+                reason: "wajib".to_string(),
+            });
+        }
+        self.transport_guard()
+    }
+
+    /// Simpan API credentials — hanya dari konfigurasi/env (kontrak §2);
+    /// `api_hash` TIDAK PERNAH dibaca keluar.
+    pub fn set_api_credentials(&self, api_id: i32, api_hash: String) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        if api_id <= 0 || api_hash.len() < 16 {
+            return Err(DriveError::InvalidArgument {
+                field: "api_hash".to_string(),
+                reason: "api_id >0 dan api_hash >=16 char".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            db.set_setting("api_id", &api_id.to_string())
+                .map_err(db_msg)?;
+            // Disimpan terenkripsi SQLCipher; tidak pernah diekspor keluar.
+            db.set_setting("api_hash", &api_hash).map_err(db_msg)
+        })?;
+        self.log_internal("info", "api credentials disimpan (terenkripsi DB)");
+        Ok(())
+    }
+}

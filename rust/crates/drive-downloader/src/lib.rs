@@ -1,24 +1,33 @@
-//! `drive-downloader` — pengunduh HTTP segmented dan BitTorrent/magnet native.
-//!
-//! Tanggung jawab (Master Prompt §16): downloader HTTP murni Rust (multi-segment,
-//! dynamic split, ETag/If-Range, resume, verifikasi SHA-256) setara aria2 tanpa bin
-//! eksternal, dan BitTorrent/magnet via `librqbit` dengan anti path-traversal `../`
-//! pada penamaan file.
+//! `drive-downloader` — unduh HTTP multi-segment + BitTorrent (Master
+//! Prompt §16, deep §16): klien HTTP clean-room dengan probe HEAD/GET-Range,
+//! validator resume (ETag/Last-Modified), planner 1–16 segmen tanpa
+//! overlap/lubang, retry terklasifikasi, sanitasi path, pipeline
+//! unduh→verifikasi→enkripsi→unggah yang dapat dipulihkan, dan engine
+//! **librqbit 9.1.0** (`default-features = false` — nol WebUI/JS/NPM).
 
-/// Jumlah koneksi segmen default per tugas HTTP.
-pub const DEFAULT_MAX_CONNECTIONS: usize = 8;
+pub mod error;
+pub mod http;
+pub mod path;
+pub mod pipeline;
+pub mod retry;
+pub mod segment;
+pub mod torrent;
 
-/// Batas ukuran metainfo `.torrent` yang diterima (byte) — anti memori berlebih.
-pub const MAX_METAINFO_BYTES: u64 = 16 * 1024 * 1024;
+pub use error::DownloadError;
+pub use http::{HttpUrl, ProbeResult, fetch_range, parse_url, probe};
+pub use path::{SafeName, ensure_within, parse_content_disposition, safe_name, sanitize};
+pub use pipeline::{PipelineStage, PipelineState};
+pub use retry::{FailureKind, RetryPolicy, backoff_delay_ms, classify, should_retry};
+pub use segment::{MAX_SEGMENTS, ResourceValidator, Segment, plan_segments, validate_segments};
+pub use torrent::{
+    AddOutcome, MagnetInfo, SeedingPolicy, TorrentEngine, TorrentMeta, parse_magnet, parse_torrent,
+    select_files,
+};
 
-/// Batas koneksi global downloader (bounded resources §19.2).
-pub const MAX_GLOBAL_CONNECTIONS: usize = 64;
+/// Versi kontrak modul (dokumen §16).
+pub const DOWNLOADER_CONTRACT_VERSION: &str = "1";
 
-// Invarian konstanta dikunci saat KOMPILASI (const assertion):
-// gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
-// bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
+// Invarian dikunci saat kompilasi.
 const _: () = {
-    assert!(DEFAULT_MAX_CONNECTIONS > 0);
-    assert!(DEFAULT_MAX_CONNECTIONS <= MAX_GLOBAL_CONNECTIONS);
-    assert!(MAX_METAINFO_BYTES == 16 * 1024 * 1024);
+    assert!(MAX_SEGMENTS == 16);
 };

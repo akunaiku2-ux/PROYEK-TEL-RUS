@@ -4,4 +4,12 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100.1"
 publish = false
-description = "Server HTTP/1.1 Range loopback (127.0.0.1:0) dengan token 32-hex dan seek TDE1."
+description = "Server loopback HTTP/1.1 Range untuk stream lokal: token CSPRNG + TTL, TDE1 seek lintas frame/part."
+
+[dependencies]
+drive-crypto = { path = "../drive-crypto" }
+getrandom = "=0.4.4"
+thiserror = "=2.0.21"
+
+[dev-dependencies]
+tempfile = "=3.27.0"

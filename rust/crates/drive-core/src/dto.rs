@@ -1,0 +1,207 @@
+//! DTO publik kontrak `core-api-spec.md` §1 — serializable untuk FFI/UI.
+
+use serde::{Deserialize, Serialize};
+
+/// Info akun (kontrak §1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountInfo {
+    /// Id akun.
+    pub account_id: String,
+    /// Nomor tersensor (tidak pernah penuh).
+    pub phone_masked: String,
+    /// User id Telegram.
+    pub user_id: i64,
+    /// Akun utama?
+    pub is_primary: bool,
+    /// DC.
+    pub dc_id: i32,
+}
+
+/// Info channel storage.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChannelInfo {
+    /// Id channel.
+    pub channel_id: String,
+    /// Judul.
+    pub title: String,
+    /// Primer?
+    pub is_primary: bool,
+    /// Kapasitas byte.
+    pub capacity_bytes: u64,
+    /// Terpakai.
+    pub used_bytes: u64,
+    /// Batas part.
+    pub part_limit: u32,
+}
+
+/// Info bot worker.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BotInfo {
+    /// Id worker.
+    pub bot_id: String,
+    /// Username (tanpa @).
+    pub username: Option<String>,
+    /// State stabil.
+    pub state: String,
+    /// Estimasi admin channel.
+    pub admin_count: u32,
+    /// Preset rate.
+    pub rate_preset: String,
+}
+
+/// Entri folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FolderEntry {
+    /// Id folder.
+    pub id: String,
+    /// Induk (None = root).
+    pub parent_id: Option<String>,
+    /// Nama.
+    pub name: String,
+    /// Waktu ubah (ms).
+    pub mtime_ms: i64,
+}
+
+/// Info file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileInfo {
+    /// Id file logis.
+    pub id: String,
+    /// Folder induk.
+    pub folder_id: Option<String>,
+    /// Nama.
+    pub name: String,
+    /// Ukuran byte.
+    pub size_bytes: i64,
+    /// Jumlah part.
+    pub part_count: i64,
+    /// Trashed?
+    pub is_trashed: bool,
+    /// Waktu ubah.
+    pub mtime_ms: i64,
+    /// Hash BLAKE3 hex (bila ada).
+    pub blake3_hash: Option<String>,
+}
+
+/// Status transfer (kontrak §1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferInfo {
+    /// Id transfer.
+    pub transfer_id: String,
+    /// Jenis.
+    pub kind: String,
+    /// State.
+    pub state: String,
+    /// Terkirim byte.
+    pub transferred_bytes: u64,
+    /// Total byte.
+    pub total_bytes: u64,
+    /// File terkait.
+    pub file_id: Option<String>,
+    /// Error terakhir.
+    pub last_error: Option<String>,
+}
+
+/// Status tugas unduh.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DownloadTaskInfo {
+    /// Id tugas.
+    pub task_id: String,
+    /// Sumber.
+    pub source: String,
+    /// URL/sumber.
+    pub url: String,
+    /// State.
+    pub state: String,
+    /// Total byte.
+    pub total_bytes: i64,
+    /// Checksum diharapkan.
+    pub sha256: Option<String>,
+}
+
+/// Status sinkron per checkpoint.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SyncStatus {
+    /// Checkpoint key.
+    pub key: String,
+    /// Nilai tersimpan.
+    pub value: String,
+    /// Diperbarui (ms).
+    pub updated_ms: i64,
+}
+
+/// Status enkripsi vault.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EncryptionStatus {
+    /// Vault terbuka?
+    pub enabled: bool,
+    /// Terkunci?
+    pub locked: bool,
+    /// Backup TDKB ada?
+    pub backup_exists: bool,
+    /// KDF.
+    pub kdf: String,
+}
+
+/// Rincian penyimpanan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StorageBreakdown {
+    /// Ukuran DB (byte).
+    pub db_bytes: u64,
+    /// Total cache.
+    pub cache_bytes: u64,
+    /// Cache terpin.
+    pub pinned_bytes: u64,
+}
+
+/// URL stream loopback.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamUrl {
+    /// URL (token di path — TIDAK pernah masuk log).
+    pub url: String,
+    /// Kedaluwarsa (ms epoch).
+    pub expires_at: i64,
+    ///4 karakter terakhir token (untuk display aman).
+    pub token_suffix4: String,
+}
+
+/// Satu baris log tersensor.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LogLine {
+    /// Waktu ms.
+    pub at_ms: i64,
+    /// Level.
+    pub level: String,
+    /// Pesan (sudah disensor).
+    pub message: String,
+}
+
+/// Aturan backup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BackupRule {
+    /// Id aturan.
+    pub id: String,
+    /// Nama.
+    pub name: String,
+    /// Sumber.
+    pub source_path: String,
+    /// Jadwal.
+    pub schedule: Option<String>,
+    /// Aktif?
+    pub is_enabled: bool,
+}
+
+/// Pengaturan engine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EngineSettings {
+    /// Preset rate bot.
+    pub rate_preset: String,
+    /// Kuota cache byte.
+    pub cache_quota_bytes: u64,
+    /// Auto sync?
+    pub auto_sync: bool,
+    /// Locale.
+    pub locale: String,
+    /// Level log.
+    pub log_level: String,
+}

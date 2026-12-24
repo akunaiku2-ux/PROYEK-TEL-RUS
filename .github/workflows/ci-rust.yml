@@ -48,8 +48,12 @@ jobs:
           set -o pipefail
           cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee /tmp/ci-clippy.log
 
+      # timeout: bila ada suite menggantung, step dipaksa mati agar log
+      # parsial (tee) tetap terbit dan dipublikasikan publisher — diagnosis
+      # dapat berjalan tanpa menunggu timeout job default.
       - name: cargo test (workspace)
         working-directory: rust
+        timeout-minutes: 20
         run: |
           set -o pipefail
           cargo test --workspace 2>&1 | tee /tmp/ci-test.log

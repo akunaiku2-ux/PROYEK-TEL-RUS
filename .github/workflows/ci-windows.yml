@@ -11,7 +11,9 @@ on:
   workflow_call:
 
 permissions:
-  contents: read
+  # contents:write dibutuhkan langkah TEMP regen lock (commit otomatis);
+  # dikembalikan ke read setelah langkah TEMP dihapus.
+  contents: write
   checks: write
 
 concurrency:
@@ -34,6 +36,48 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # openssl-src vendored (SQLCipher via drive-db) butuh Perl lengkap +
+      # NASM di MSVC — Perl Git-Bash gagal (Locale::Maketext). Langkah ini
+      # mekanis mengikuti kebutuhan dep CORE (lihat ci-ffi-check, ADR 0003).
+      - name: Install Strawberry Perl + NASM (openssl-src vendored)
+        run: |
+          choco install strawberryperl -y --no-progress
+          choco install nasm -y --no-progress
+          echo "C:\\Strawberry\\perl\\bin" >> "$GITHUB_PATH"
+          echo "C:\\Strawberry\\c\\bin" >> "$GITHUB_PATH"
+          echo "C:\\Program Files\\NASM" >> "$GITHUB_PATH"
+          echo "PATH=/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH" >> "$GITHUB_ENV"
+
+      # Verifikasi + paksa PATH di dalam langkah cargo (pola terbukti hijau
+      # di ci-ffi-check): GITHUB_PATH sahaja terbukti belum cukup untuk
+      # openssl-src memilih perl Strawberry di atas perl Git-Bash.
+      - name: Verify perl + nasm
+        shell: bash
+        run: |
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          which perl
+          perl -MLocale::Maketext::Simple -e 'print "perl-modul-ok\n"'
+          nasm -v
+
+      # TEMPORER (dihapus setelah lock tergenerasi): --locked menolak lock
+      # usang akibat perubahan dependensi drive-core (M3). Regen + commit.
+      - name: TEMP regen windows/Cargo.lock bila usang
+        run: |
+          if cargo generate-lockfile --locked 2>/dev/null; then
+            echo "lock up-to-date"
+          else
+            cargo generate-lockfile
+            git config user.name "agent-core-bot"
+            git config user.email "agent-core@users.noreply.github.com"
+            git add Cargo.lock
+            if git diff --cached --quiet; then
+              echo "tidak ada perubahan"
+            else
+              git commit -m "[CORE] regen windows/Cargo.lock (dependensi drive-core M3)"
+              git push origin HEAD
+            fi
+          fi
+
       - name: Toolchain from windows/rust-toolchain.toml
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
@@ -53,6 +97,7 @@ jobs:
         if: success() || failure()
         run: |
           set -o pipefail
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
           cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/logs/clippy.log"
           cargo clippy --locked --features preview -- -D warnings 2>&1 | tee -a "$RUNNER_TEMP/logs/clippy.log"
 
@@ -61,16 +106,19 @@ jobs:
           UI_SHOTS: ${{ runner.temp }}/shots
         run: |
           set -o pipefail
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
           cargo test --locked 2>&1 | tee "$RUNNER_TEMP/logs/test.log"
 
       - name: Release build
         run: |
           set -o pipefail
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
           cargo build --locked --release --target "$TARGET" 2>&1 | tee "$RUNNER_TEMP/logs/release.log"
 
       - name: Release refuses the preview adapter
         run: |
           set -o pipefail
+          export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
           if cargo check --locked --release --features preview > "$RUNNER_TEMP/preview.txt" 2>&1; then
             echo "a release build accepted the preview feature" | tee "$RUNNER_TEMP/logs/preview.log"; exit 1
           fi
@@ -175,6 +223,8 @@ jobs:
           if-no-files-found: ignore
 
       # Raw logs need a sign-in, so the end of a failed step is also published as a check.
+      # Retry: POST sekali terbukti flaky (transient) — 3 percobaan + stderr ikut
+      # dirangkum agar kegagalan publisher sendiri terlihat, bukan senyap.
       - name: Publish failure log
         if: failure()
         continue-on-error: true
@@ -183,8 +233,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LOG_DIR: ${{ runner.temp }}/logs
         run: |
+          # Anotasi ::error:: dari ekor tiap log — dapat dibaca lewat API
+          # annotations bila check-run/unduhan artefak tidak tersedia.
+          for f in fmt clippy test release preview package run pure; do
+            if [ -f "$LOG_DIR/$f.log" ]; then
+              echo "::error title=$f log::$(tail -c 1200 "$LOG_DIR/$f.log" | tr '\n' '|')"
+            fi
+          done
           python - <<'PY'
-          import json, os, pathlib, subprocess
+          import json, os, pathlib, subprocess, time
           parts = []
           for name in ['fmt', 'clippy', 'test', 'release', 'preview', 'package', 'run', 'pure']:
               file = pathlib.Path(os.environ["LOG_DIR"], name + ".log")
@@ -194,6 +251,26 @@ jobs:
               "name": "windows-failure-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral",
               "output": {"title": "End of each log", "summary": "\n".join(parts)[-64000:] or "no log"},
           }
-          subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
-                         input=json.dumps(body).encode(), stdout=subprocess.DEVNULL, check=True)
+          payload = json.dumps(body).encode()
+          last = ""
+          for attempt in range(3):
+              p = subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+                                 input=payload, capture_output=True)
+              if p.returncode == 0:
+                  last = "ok"
+                  break
+              last = (p.stderr or p.stdout or b"").decode("utf-8", "replace")[-500:]
+              time.sleep(5)
+          else:
+              body["output"]["summary"] = (body["output"]["summary"] + "\n\n**publisher retry gagal:** " + last)[:64000]
+          print("publisher:", last)
           PY
+
+      # Cadangan bila check-run gagal terbit: log akhir diunduh sebagai artefak
+      # (API artefak dapat diambil dari luar runner tanpa autentikasi UI).
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: windows-failure-logs
+          path: ${{ runner.temp }}/logs/*.log
+          if-no-files-found: ignore

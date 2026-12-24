@@ -17,3 +17,11 @@ members = [
     "crates/drive-core",
     "crates/drive-ffi",
 ]
+
+
+# RUSTSEC-2026-0293 (ringbuf0.4.8 double-free): librqbit-utp0.7.0 di
+# crates.io masih menuntut `ringbuf ^0.4.7`; perbaikan upstream (ringbuf
+# >=0.5.2) sudah di git HEAD tetapi BELUM dirilis. Pin git rev agar
+# resolusi memakai utp dengan ringbuf0.5.2 tanpa mengubah API librqbit.
+[patch.crates-io]
+librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp", rev = "06e1c53c8df6edb2830d6aab64a6d4bed8479908" }
