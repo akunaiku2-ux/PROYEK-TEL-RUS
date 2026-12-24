@@ -222,18 +222,15 @@ class FlowTest {
         val session = open(Route.FILES, FakeGateway())
         rule.onNodeWithContentDescription(session.text(R.string.files_new)).performClick()
         rule.onNodeWithText(session.text(R.string.files_new_folder)).performClick()
-        // Robolectric cannot settle the AlertDialog IME animation; hide that window's keyboard, not field focus.
-        val dialog = requireNotNull(ShadowDialog.getLatestDialog())
-        rule.runOnUiThread {
-            dialog.window?.let { window ->
-                window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
-                val inputMethod = rule.activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-                inputMethod.hideSoftInputFromWindow(window.decorView.windowToken, 0)
-            }
+        // Query the Android IME directly and dismiss the dialog before Compose's idle synchronization.
+        val dialog = requireNotNull(ShadowDialog.getLatestDialog()?.takeIf { it.isShowing })
+        val acceptingText = java.util.concurrent.atomic.AtomicBoolean()
+        rule.activityRule.scenario.onActivity { activity ->
+            val inputMethod = activity.getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            acceptingText.set(inputMethod.isAcceptingText)
+            dialog.dismiss()
         }
-
-        val nameInput = rule.onNodeWithText(session.text(R.string.files_folder_name)).fetchSemanticsNode()
-        assertTrue(nameInput.config.getOrNull(SemanticsProperties.Focused) == true)
+        assertTrue(acceptingText.get())
     }
 
     @Test
