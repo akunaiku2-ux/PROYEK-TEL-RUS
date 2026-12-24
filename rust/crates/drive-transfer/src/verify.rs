@@ -135,6 +135,9 @@ mod tests {
         let e = evidence_ok();
         assert_eq!(verify_upload(&e), VerifyOutcome::Ok);
         let mut m = TransferMachine::new();
+        // Jalur legal §13.1: Queued → Preparing → ReadingSource → Uploading.
+        m.transition(TransferState::Preparing).expect("prep");
+        m.transition(TransferState::ReadingSource).expect("read");
         m.transition(TransferState::Uploading).expect("up");
         m.transition(TransferState::Verifying).expect("ver");
         apply_outcome(&VerifyOutcome::Ok, &mut m).expect("commit");
@@ -165,6 +168,9 @@ mod tests {
 
         // Mesin: gagal → state Failed; lompat Completed tetap tertutup.
         let mut m = TransferMachine::new();
+        // Jalur legal §13.1: Queued → Preparing → ReadingSource → Uploading.
+        m.transition(TransferState::Preparing).expect("prep");
+        m.transition(TransferState::ReadingSource).expect("read");
         m.transition(TransferState::Uploading).expect("up");
         m.transition(TransferState::Verifying).expect("ver");
         let err =
