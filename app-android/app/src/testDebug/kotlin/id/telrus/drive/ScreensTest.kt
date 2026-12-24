@@ -218,6 +218,18 @@ class FlowTest {
     }
 
     @Test
+    fun `new folder dialog focuses its name field`() {
+        val session = open(Route.FILES, FakeGateway())
+        // Keep Robolectric's software keyboard hidden so its IME animation does not prevent idling.
+        rule.activity.window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        rule.onNodeWithContentDescription(session.text(R.string.files_new)).performClick()
+        rule.onNodeWithText(session.text(R.string.files_new_folder)).performClick()
+
+        val nameInput = rule.onNodeWithText(session.text(R.string.files_folder_name)).fetchSemanticsNode()
+        assertTrue(nameInput.config.getOrNull(SemanticsProperties.Focused) == true)
+    }
+
+    @Test
     fun `phone sign in shows each step`() = with(open(Route.SIGN_IN)) {
         rule.onNodeWithText(text(R.string.auth_send_code)).assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("+628120000001")
