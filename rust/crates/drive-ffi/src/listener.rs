@@ -10,8 +10,13 @@ use std::sync::{Arc, Mutex, Weak};
 
 use crate::events::FfiEngineEvent;
 
-/// Listener event engine dari sisi Kotlin (callback interface UniFFI).
-#[uniffi::export(callback_interface)]
+/// Listener event engine dari sisi Kotlin (foreign trait UniFFI).
+///
+/// `#[uniffi::export(rust, foreign)]` — padanan modern `callback_interface`
+/// (yang deprecated dan hanya menerima `Box<dyn Trait>`); foreign trait
+/// mendukung `Arc<dyn Trait>` sehingga registry `Weak` kontrak §6.3 dapat
+/// bekerja. Kotlin mengimplementasi interface ini; Rust juga (uji).
+#[uniffi::export(rust, foreign)]
 pub trait EngineEventListener: Send + Sync {
     fn on_event(&self, event: FfiEngineEvent);
 }
@@ -111,7 +116,7 @@ mod tests {
     fn weak_tidak_mempertahankan_listener() {
         let reg = ListenerRegistry::default();
         let listener: Arc<dyn EngineEventListener> = Arc::new(Recorder::default());
-        let id = reg.subscribe(listener);
+        let id = reg.subscribe(Arc::clone(&listener));
         assert_eq!(reg.len(), 1);
         assert_eq!(reg.alive(), 1);
         // Pemegang tunggal dibuang → listener mati walau belum unsubscribe.

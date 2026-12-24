@@ -9,7 +9,7 @@ use drive_core::dto::{
     AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
     FolderEntry, LogLine, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
-use drive_core::engine::{ComponentStatus, SelfCheckReport};
+use drive_core::engine::SelfCheckReport;
 
 use crate::error::DriveFfiException;
 
