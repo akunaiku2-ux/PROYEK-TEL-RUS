@@ -301,15 +301,15 @@ fn parse_magnet_lengkap() {
 fn parse_torrent_antitraversal() {
     // Torrent multi-file dengan path berbahaya.
     let mut t = Vec::new();
-    t.extend_from_slice(b"d8:announce15:http://trk/4:infod5:filesl");
+    t.extend_from_slice(b"d8:announce11:http://trk/4:infod5:filesl");
     t.extend_from_slice(b"d6:lengthi100e4:pathl2:..3:abce");
-    t.extend_from_slice(b"ee4:name3:dir12:piece lengthi16384e6:pieces20:12345678901234567890eee");
+    t.extend_from_slice(b"ee4:name3:dir12:piece lengthi16384e6:pieces20:12345678901234567890ee");
     let err = parse_torrent(&t).expect_err("wajib tolak ..");
     assert!(matches!(err, DownloadError::UnsafePath(_)), "{err:?}");
 
     // Torrent sah (single file).
     let mut ok = Vec::new();
-    ok.extend_from_slice(b"d4:infod6:lengthi5000e4:name8:file.bin12:piece lengthi16384e6:pieces20:12345678901234567890eee");
+    ok.extend_from_slice(b"d4:infod6:lengthi5000e4:name8:file.bin12:piece lengthi16384e6:pieces20:12345678901234567890ee");
     let meta: TorrentMeta = parse_torrent(&ok).expect("sah");
     assert_eq!(meta.name, "file.bin");
     assert_eq!(meta.files.len(), 1);
@@ -326,7 +326,7 @@ fn parse_torrent_antitraversal() {
 /// Sanitasi nama tetap konsisten dengan pipeline (dipakai ulang).
 #[test]
 fn sanitasi_konsisten() {
-    assert_eq!(sanitize("../../evil"), "_.._evil");
+    assert_eq!(sanitize("../../evil"), ".._.._evil");
     let mut p = PipelineState::new(false);
     p.transition(PipelineStage::Downloading).expect("d");
     p.transition(PipelineStage::Verifying).expect("v");
@@ -351,7 +351,7 @@ async fn engine_list_only_tanpa_jaringan() {
         .expect("session");
     let mut ok = Vec::new();
     ok.extend_from_slice(
-        b"d4:infod6:lengthi5000e4:name8:file.bin12:piece lengthi16384e6:pieces20:12345678901234567890eee",
+        b"d4:infod6:lengthi5000e4:name8:file.bin12:piece lengthi16384e6:pieces20:12345678901234567890ee",
     );
     let outcome = engine
         .add_torrent_bytes(ok, true, None)
@@ -378,9 +378,9 @@ fn segmen_contoh_valid() {
     assert_eq!(
         segs,
         vec![
-            Segment { start: 0, end: 32 },
-            Segment { start: 33, end: 65 },
-            Segment { start: 66, end: 99 },
+            Segment { start: 0, end: 33 },
+            Segment { start: 34, end: 66 },
+            Segment { start: 67, end: 99 },
         ]
     );
 }

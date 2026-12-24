@@ -233,6 +233,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LOG_DIR: ${{ runner.temp }}/logs
         run: |
+          # Anotasi ::error:: dari ekor tiap log — dapat dibaca lewat API
+          # annotations bila check-run/unduhan artefak tidak tersedia.
+          for f in fmt clippy test release preview package run pure; do
+            if [ -f "$LOG_DIR/$f.log" ]; then
+              echo "::error title=$f log::$(tail -c 1200 "$LOG_DIR/$f.log" | tr '\n' '|')"
+            fi
+          done
           python - <<'PY'
           import json, os, pathlib, subprocess, time
           parts = []

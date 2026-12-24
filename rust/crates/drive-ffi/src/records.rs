@@ -1,0 +1,198 @@
+//! Record FFI: mirror tipe data `drive-core` untuk UniFFI (kontrak §2
+//! `core-api-spec.md`). `drive-core` TIDAK bergantung uniffi — konversi
+//! dilakukan di lapisan ini (arsitektur konsumen windows/ & app-android/).
+
+use std::path::PathBuf;
+
+use drive_core::config::{DriveConfig, MasterKeyProvider};
+use drive_core::dto::{
+    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
+    FolderEntry, LogLine, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+};
+use drive_core::engine::{ComponentStatus, SelfCheckReport};
+
+use crate::error::DriveFfiException;
+
+/// Penyedia kunci master (mirror `MasterKeyProvider`, kontrak keystore §8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiMasterKeyProvider {
+    Internal,
+    External,
+}
+
+/// Konfigurasi engine (mirror `DriveConfig`; path sebagai String untuk FFI).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiDriveConfig {
+    pub data_dir: String,
+    pub cache_dir: String,
+    pub device_name: String,
+    pub app_version: String,
+    pub is_portable: bool,
+    pub master_key_provider: FfiMasterKeyProvider,
+}
+
+impl FfiDriveConfig {
+    /// Menuju konfigurasi engine; validasi penuh tetap di `DriveEngine::initialize`.
+    pub(crate) fn into_core(self) -> DriveConfig {
+        DriveConfig {
+            data_dir: PathBuf::from(self.data_dir),
+            cache_dir: PathBuf::from(self.cache_dir),
+            device_name: self.device_name,
+            app_version: self.app_version,
+            is_portable: self.is_portable,
+            master_key_provider: match self.master_key_provider {
+                FfiMasterKeyProvider::Internal => MasterKeyProvider::Internal,
+                FfiMasterKeyProvider::External => MasterKeyProvider::External,
+            },
+        }
+    }
+}
+
+/// Satu komponen pada laporan `self_check` (kontrak §13).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiComponentStatus {
+    pub name: String,
+    pub status: String,
+    pub detail: String,
+}
+
+/// Hasil smoke test (mirror `SelfCheckReport`, kontrak §13).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiSelfCheckReport {
+    pub ok: bool,
+    pub engine_version: String,
+    pub schema_version: u32,
+    pub data_dir_writable: bool,
+    pub cache_dir_writable: bool,
+    pub db_open: bool,
+    pub components: Vec<FfiComponentStatus>,
+}
+
+impl From<SelfCheckReport> for FfiSelfCheckReport {
+    fn from(r: SelfCheckReport) -> Self {
+        Self {
+            ok: r.ok,
+            engine_version: r.engine_version,
+            schema_version: r.schema_version,
+            data_dir_writable: r.data_dir_writable,
+            cache_dir_writable: r.cache_dir_writable,
+            db_open: r.db_open,
+            components: r
+                .components
+                .into_iter()
+                .map(|c| FfiComponentStatus {
+                    name: c.name,
+                    status: c.status,
+                    detail: c.detail,
+                })
+                .collect(),
+        }
+    }
+}
+
+macro_rules! mirror_record {
+    ($ffi:ident, $core:ty, $( $field:ident : $ty:ty ),+ $(,)?) => {
+        #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+        pub struct $ffi {
+            $( pub $field: $ty ),+
+        }
+
+        impl From<$core> for $ffi {
+            fn from(v: $core) -> Self {
+                Self { $( $field: v.$field ),+ }
+            }
+        }
+    };
+}
+
+mirror_record!(FfiAccountInfo, AccountInfo,
+    account_id: String, phone_masked: String, user_id: i64, is_primary: bool, dc_id: i32);
+
+mirror_record!(FfiBotInfo, BotInfo,
+    bot_id: String, username: Option<String>, state: String, admin_count: u32, rate_preset: String);
+
+mirror_record!(FfiFolderEntry, FolderEntry,
+    id: String, parent_id: Option<String>, name: String, mtime_ms: i64);
+
+mirror_record!(FfiFileInfo, FileInfo,
+    id: String, folder_id: Option<String>, name: String, size_bytes: i64, part_count: i64,
+    is_trashed: bool, mtime_ms: i64, blake3_hash: Option<String>);
+
+mirror_record!(FfiTransferInfo, TransferInfo,
+    transfer_id: String, kind: String, state: String, transferred_bytes: u64, total_bytes: u64,
+    file_id: Option<String>, last_error: Option<String>);
+
+mirror_record!(FfiDownloadTaskInfo, DownloadTaskInfo,
+    task_id: String, source: String, url: String, state: String, total_bytes: i64,
+    sha256: Option<String>);
+
+mirror_record!(FfiSyncStatus, SyncStatus,
+    key: String, value: String, updated_ms: i64);
+
+mirror_record!(FfiEncryptionStatus, EncryptionStatus,
+    enabled: bool, locked: bool, backup_exists: bool, kdf: String);
+
+mirror_record!(FfiStorageBreakdown, StorageBreakdown,
+    db_bytes: u64, cache_bytes: u64, pinned_bytes: u64);
+
+mirror_record!(FfiStreamUrl, StreamUrl,
+    url: String, expires_at: i64, token_suffix4: String);
+
+mirror_record!(FfiLogLine, LogLine,
+    at_ms: i64, level: String, message: String);
+
+mirror_record!(FfiBackupRule, BackupRule,
+    id: String, name: String, source_path: String, schedule: Option<String>, is_enabled: bool);
+
+mirror_record!(FfiEngineSettings, EngineSettings,
+    rate_preset: String, cache_quota_bytes: u64, auto_sync: bool, locale: String,
+    log_level: String);
+
+/// Validasi kunci master32-byte (Mode B keystore, kontrak §8).
+pub(crate) fn key32(bytes: Vec<u8>) -> Result<[u8; 32], DriveFfiException> {
+    <[u8; 32]>::try_from(bytes.as_slice()).map_err(|_| DriveFfiException::Drive {
+        code: crate::error::FfiErrorCode::InvalidArgument,
+        message: "master key harus32 byte".to_string(),
+        retry_after_secs: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_inti_memetakan_path() {
+        let ffi = FfiDriveConfig {
+            data_dir: "/tmp/data".into(),
+            cache_dir: "/tmp/cache".into(),
+            device_name: "uji".into(),
+            app_version: "0.1.0".into(),
+            is_portable: false,
+            master_key_provider: FfiMasterKeyProvider::External,
+        };
+        let core = ffi.into_core();
+        assert_eq!(core.data_dir, PathBuf::from("/tmp/data"));
+        assert_eq!(core.master_key_provider, MasterKeyProvider::External);
+    }
+
+    #[test]
+    fn key32_menolak_panjang_salah() {
+        assert!(key32(vec![0; 16]).is_err());
+        assert!(key32(vec![0; 32]).is_ok());
+    }
+
+    #[test]
+    fn mirror_dto_identik() {
+        let core = AccountInfo {
+            account_id: "a".into(),
+            phone_masked: "+62***".into(),
+            user_id: 7,
+            is_primary: true,
+            dc_id: 2,
+        };
+        let ffi = FfiAccountInfo::from(core.clone());
+        assert_eq!(ffi.account_id, core.account_id);
+        assert_eq!(ffi.user_id, core.user_id);
+    }
+}
