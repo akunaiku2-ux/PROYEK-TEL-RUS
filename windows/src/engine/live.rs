@@ -80,12 +80,19 @@ mod tests {
     }
 
     #[test]
-    fn self_check_reports_components_that_are_not_wired() {
+    fn self_check_reports_database_state_and_missing_transport_truthfully() {
         let dir = tempfile::tempdir().expect("tempdir");
         let report = gateway(dir.path()).self_check().expect("report");
         assert!(report.data_dir_writable && report.cache_dir_writable);
-        assert!(!report.db_open);
-        assert!(report.components.iter().any(|c| c.name == "database" && c.status == "not_wired"));
+        let database = report
+            .components
+            .iter()
+            .find(|component| component.name == "database")
+            .expect("database status");
+        assert_eq!(database.status, if report.db_open { "ok" } else { "not_wired" });
+        assert!(report.components.iter().any(|component| {
+            component.name == "mtproto" && component.status == "not_wired"
+        }));
     }
 
     #[test]

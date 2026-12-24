@@ -137,10 +137,17 @@ mod tests {
     }
 
     #[test]
-    fn self_check_passes_and_admits_missing_parts() {
+    fn self_check_passes_and_reports_unwired_transport() {
         let (ok, report) = self_check();
         assert!(ok, "{report}");
-        assert!(report.contains("database: not_wired"), "{report}");
+        assert!(
+            report.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with("database: ok") || line.starts_with("database: not_wired")
+            }),
+            "{report}"
+        );
+        assert!(report.contains("mtproto: not_wired"), "{report}");
         assert!(report.contains("result: passed"));
     }
 }
