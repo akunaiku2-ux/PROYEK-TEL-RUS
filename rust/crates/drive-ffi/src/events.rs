@@ -442,10 +442,10 @@ impl ProgressThrottle {
         let Some(key) = progress_key(ev) else {
             return true;
         };
-        if let Some(prev) = self.last.get(&key) {
-            if now.saturating_duration_since(*prev) < PROGRESS_THROTTLE {
-                return false;
-            }
+        if let Some(prev) = self.last.get(&key)
+            && now.saturating_duration_since(*prev) < PROGRESS_THROTTLE
+        {
+            return false;
         }
         self.last.insert(key, now);
         true

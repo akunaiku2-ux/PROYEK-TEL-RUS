@@ -131,7 +131,8 @@ Aturan tambahan:
 
 ## 2. Kode i18n stabil (`FfiErrorCode`)
 
-Untuk Kotlin: `DriveFfiException(code, message, retry_after_secs)`. Pemetaan 1:1:
+Untuk Kotlin: `DriveFfiException(code, detail, retry_after_secs)` (field `detail`,
+bukan `message` — lihat `uniffi-contract.md` §5). Pemetaan 1:1:
 
 | `FfiErrorCode` | Varias `DriveError` | Kunci i18n ID (usulan) |
 | --- | --- | --- |

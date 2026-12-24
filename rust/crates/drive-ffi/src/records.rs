@@ -152,7 +152,7 @@ mirror_record!(FfiEngineSettings, EngineSettings,
 pub(crate) fn key32(bytes: Vec<u8>) -> Result<[u8; 32], DriveFfiException> {
     <[u8; 32]>::try_from(bytes.as_slice()).map_err(|_| DriveFfiException::Drive {
         code: crate::error::FfiErrorCode::InvalidArgument,
-        message: "master key harus32 byte".to_string(),
+        detail: "master key harus32 byte".to_string(),
         retry_after_secs: None,
     })
 }

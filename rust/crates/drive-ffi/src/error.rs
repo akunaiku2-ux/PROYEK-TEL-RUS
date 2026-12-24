@@ -1,5 +1,5 @@
 //! Ekspresi error FFI — kontrak `uniffi-contract.md` §5 dan kode i18n
-//! `events-and-errors.md` §2. Tanpa secret; `message` berasal dari `Display`
+//! `events-and-errors.md` §2. Tanpa secret; `detail` berasal dari `Display`
 //! `DriveError` yang sudah diredaksi di lapisan engine.
 
 use drive_core::{DriveError, error::ErrorCode};
@@ -67,15 +67,18 @@ impl From<ErrorCode> for FfiErrorCode {
 /// untuk hasil `catch_unwind` di batas FFI — panic tidak pernah menyeberang.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Error)]
 pub enum DriveFfiException {
-    #[error("{code:?}: {message}")]
+    // Nama field `detail` (bukan `message`): generator Kotlin uniffi membuat
+    // exception class dengan `val message` yang menabrak `Throwable.message`
+    // (conflicting declaration) — kontrak §5 disesuaikan.
+    #[error("{code:?}: {detail}")]
     Drive {
         code: FfiErrorCode,
-        message: String,
+        detail: String,
         /// Hanya untuk FloodWait/RateLimited (kontrak §5).
         retry_after_secs: Option<i64>,
     },
-    #[error("panic: {message}")]
-    Panic { message: String },
+    #[error("panic: {detail}")]
+    Panic { detail: String },
 }
 
 impl DriveFfiException {
@@ -89,7 +92,7 @@ impl DriveFfiException {
         };
         Self::Drive {
             code: e.code().into(),
-            message: e.to_string(),
+            detail: e.to_string(),
             retry_after_secs,
         }
     }
@@ -112,11 +115,11 @@ mod tests {
             DriveFfiException::Drive {
                 code,
                 retry_after_secs,
-                message,
+                detail,
             } => {
                 assert_eq!(code, FfiErrorCode::FloodWait);
                 assert_eq!(retry_after_secs, Some(42));
-                assert!(!message.contains("secret"));
+                assert!(!detail.contains("secret"));
             }
             DriveFfiException::Panic { .. } => panic!("bukan varian Panic"),
         }

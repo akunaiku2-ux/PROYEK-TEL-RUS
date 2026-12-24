@@ -31,7 +31,7 @@ pub(crate) fn ffi_guard<T>(
     match std::panic::catch_unwind(AssertUnwindSafe(f)) {
         Ok(result) => result,
         Err(payload) => Err(DriveFfiException::Panic {
-            message: panic_message(payload),
+            detail: panic_message(payload),
         }),
     }
 }
@@ -68,16 +68,11 @@ impl EngineHandle {
         runtime.spawn(async move {
             let mut rx = engine.subscribe_events();
             let mut throttle = ProgressThrottle::default();
-            loop {
-                match rx.recv().await {
-                    Ok(ev) => {
-                        let ffi_ev = FfiEngineEvent::from(ev);
-                        if throttle.allow(&ffi_ev, std::time::Instant::now()) {
-                            registry.dispatch(&ffi_ev);
-                        }
-                    }
-                    // Kanal ditutup setelah `shutdown()` — pump selesai.
-                    Err(_) => break,
+            // Kanal ditutup setelah `shutdown()` — pump selesai.
+            while let Ok(ev) = rx.recv().await {
+                let ffi_ev = FfiEngineEvent::from(ev);
+                if throttle.allow(&ffi_ev, std::time::Instant::now()) {
+                    registry.dispatch(&ffi_ev);
                 }
             }
         })
@@ -98,7 +93,7 @@ impl EngineHandle {
                 .build()
                 .map_err(|e| DriveFfiException::Drive {
                     code: crate::error::FfiErrorCode::Internal,
-                    message: format!("runtime: {e}"),
+                    detail: format!("runtime: {e}"),
                     retry_after_secs: None,
                 })?;
             let fut = DriveEngine::initialize(config.into_core());
@@ -374,7 +369,7 @@ impl EngineHandle {
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
-                message: panic_message(payload),
+                detail: panic_message(payload),
             }),
         }
     }
@@ -384,7 +379,7 @@ impl EngineHandle {
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
-                message: panic_message(payload),
+                detail: panic_message(payload),
             }),
         }
     }
@@ -394,7 +389,7 @@ impl EngineHandle {
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
-                message: panic_message(payload),
+                detail: panic_message(payload),
             }),
         }
     }
@@ -408,8 +403,8 @@ mod tests {
     fn guard_menangkap_panic() {
         let r: Result<(), DriveFfiException> = ffi_guard(|| panic!("sengaja"));
         match r {
-            Err(DriveFfiException::Panic { message }) => {
-                assert!(message.contains("sengaja"));
+            Err(DriveFfiException::Panic { detail }) => {
+                assert!(detail.contains("sengaja"));
             }
             other => panic!("ekspektasi Panic, dapat {other:?}"),
         }
@@ -420,7 +415,7 @@ mod tests {
         let r: Result<(), DriveFfiException> = ffi_guard(|| {
             Err(DriveFfiException::Drive {
                 code: crate::error::FfiErrorCode::InvalidArgument,
-                message: "uji".into(),
+                detail: "uji".into(),
                 retry_after_secs: None,
             })
         });
