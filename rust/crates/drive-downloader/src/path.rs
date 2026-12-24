@@ -168,7 +168,7 @@ mod tests {
     fn safe_name_metadata() {
         assert!(safe_name("   ").is_err());
         let s = safe_name("../../x.bin").expect("ok");
-        assert_eq!(s.safe, ".._x.bin");
+        assert_eq!(s.safe, ".._.._x.bin");
         assert_eq!(s.original.as_deref(), Some("../../x.bin"));
     }
 

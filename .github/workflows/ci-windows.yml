@@ -223,6 +223,8 @@ jobs:
           if-no-files-found: ignore
 
       # Raw logs need a sign-in, so the end of a failed step is also published as a check.
+      # Retry: POST sekali terbukti flaky (transient) — 3 percobaan + stderr ikut
+      # dirangkum agar kegagalan publisher sendiri terlihat, bukan senyap.
       - name: Publish failure log
         if: failure()
         continue-on-error: true
@@ -232,7 +234,7 @@ jobs:
           LOG_DIR: ${{ runner.temp }}/logs
         run: |
           python - <<'PY'
-          import json, os, pathlib, subprocess
+          import json, os, pathlib, subprocess, time
           parts = []
           for name in ['fmt', 'clippy', 'test', 'release', 'preview', 'package', 'run', 'pure']:
               file = pathlib.Path(os.environ["LOG_DIR"], name + ".log")
@@ -242,6 +244,26 @@ jobs:
               "name": "windows-failure-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral",
               "output": {"title": "End of each log", "summary": "\n".join(parts)[-64000:] or "no log"},
           }
-          subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
-                         input=json.dumps(body).encode(), stdout=subprocess.DEVNULL, check=True)
+          payload = json.dumps(body).encode()
+          last = ""
+          for attempt in range(3):
+              p = subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+                                 input=payload, capture_output=True)
+              if p.returncode == 0:
+                  last = "ok"
+                  break
+              last = (p.stderr or p.stdout or b"").decode("utf-8", "replace")[-500:]
+              time.sleep(5)
+          else:
+              body["output"]["summary"] = (body["output"]["summary"] + "\n\n**publisher retry gagal:** " + last)[:64000]
+          print("publisher:", last)
           PY
+
+      # Cadangan bila check-run gagal terbit: log akhir diunduh sebagai artefak
+      # (API artefak dapat diambil dari luar runner tanpa autentikasi UI).
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure()
+        with:
+          name: windows-failure-logs
+          path: ${{ runner.temp }}/logs/*.log
+          if-no-files-found: ignore
