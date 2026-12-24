@@ -600,7 +600,6 @@ impl DriveEngine {
         self.with_db(|db| {
             db.move_file(&file_id, new_parent.as_deref())
                 .map_err(db_err)?;
-            drop(db);
             Ok(())
         })?;
         self.get_file_detail(file_id)
@@ -613,13 +612,11 @@ impl DriveEngine {
         folder_id: String,
         new_parent: Option<String>,
     ) -> Result<FolderEntry, DriveError> {
-        if let Some(ref np) = new_parent {
-            if np.is_empty() {
-                return Err(DriveError::InvalidArgument {
-                    field: "new_parent".to_string(),
-                    reason: "gunakan None untuk root".to_string(),
-                });
-            }
+        if new_parent.as_deref().is_some_and(str::is_empty) {
+            return Err(DriveError::InvalidArgument {
+                field: "new_parent".to_string(),
+                reason: "gunakan None untuk root".to_string(),
+            });
         }
         self.with_db(|db| {
             db.move_folder(&folder_id, new_parent.as_deref())
