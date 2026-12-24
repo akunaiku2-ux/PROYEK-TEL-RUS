@@ -109,8 +109,12 @@ private val jakarta = FontFamily(
     Font(R.font.plus_jakarta_bold, FontWeight.Bold),
 )
 
-private val typography = Typography().run {
-    fun TextStyle.own(weight: FontWeight? = null) = copy(fontFamily = jakarta, fontWeight = weight ?: fontWeight)
+internal val typography = Typography().run {
+    fun TextStyle.own(weight: FontWeight? = null) = copy(
+        fontFamily = jakarta,
+        fontWeight = weight ?: fontWeight,
+        fontFeatureSettings = "tnum",
+    )
     copy(
         displayLarge = displayLarge.own(FontWeight.SemiBold), displayMedium = displayMedium.own(FontWeight.SemiBold),
         displaySmall = displaySmall.own(FontWeight.SemiBold), headlineLarge = headlineLarge.own(FontWeight.SemiBold),

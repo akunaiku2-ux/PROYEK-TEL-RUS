@@ -6,6 +6,7 @@ import id.telrus.drive.platform.Accent
 import id.telrus.drive.ui.theme.colorScheme
 import id.telrus.drive.ui.theme.numbers
 import id.telrus.drive.ui.theme.statusColors
+import id.telrus.drive.ui.theme.typography
 import java.util.Locale
 import kotlin.math.pow
 import org.junit.Assert.assertEquals
@@ -19,6 +20,18 @@ class ThemeContrastTest {
     @Test
     fun `numeric text style uses tabular figures`() {
         assertEquals("tnum", TextStyle.Default.numbers().fontFeatureSettings)
+    }
+
+    @Test
+    fun `all app typography styles use tabular figures`() {
+        val styles = listOf(
+            typography.displayLarge, typography.displayMedium, typography.displaySmall,
+            typography.headlineLarge, typography.headlineMedium, typography.headlineSmall,
+            typography.titleLarge, typography.titleMedium, typography.titleSmall,
+            typography.bodyLarge, typography.bodyMedium, typography.bodySmall,
+            typography.labelLarge, typography.labelMedium, typography.labelSmall,
+        )
+        styles.forEachIndexed { index, style -> assertEquals("typography style $index", "tnum", style.fontFeatureSettings) }
     }
 
     @Test
