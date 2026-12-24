@@ -222,12 +222,9 @@ class FlowTest {
         val session = open(Route.FILES, FakeGateway())
         rule.onNodeWithContentDescription(session.text(R.string.files_new)).performClick()
         rule.onNodeWithText(session.text(R.string.files_new_folder)).performClick()
-        rule.waitForIdle()
 
-        val focusedInputs = rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().count {
-            it.config.getOrNull(SemanticsProperties.Focused) == true
-        }
-        assertEquals(1, focusedInputs)
+        val nameInput = rule.onNodeWithText(session.text(R.string.files_folder_name)).fetchSemanticsNode()
+        assertTrue(nameInput.config.getOrNull(SemanticsProperties.Focused) == true)
     }
 
     @Test
