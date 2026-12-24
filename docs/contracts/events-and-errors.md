@@ -1,6 +1,6 @@
-# events-and-errors — Katalog Error & Event Engine (v0.1.0)
+# events-and-errors — Katalog Error & Event Engine (v0.2.0)
 
-- **Kontrak aktif:** `core-contract-v0.1.0` · **Tanggal:** 2026-12-22 · **Pemilik:** AGENT-CORE
+- **Kontrak aktif:** `core-contract-v0.2.0` · **Tanggal:** 2026-12-23 · **Pemilik:** AGENT-CORE
 - **Konsumen:** `windows/` (Rust, `DriveError`/`EngineEvent` asli) dan `app-android/`
   (via `DriveFfiException`/`EngineEvent` di `uniffi-contract.md` §5, §7).
 - Varian yang tercantum di sini adalah **kontrak**; penghapusan/penyebutan ulang = breaking.
@@ -82,6 +82,8 @@ pub enum DriveError {
     NotFound { kind: String, id: String },
 
     // ---------- 8. Cryptography / integrity ----------
+    #[error("crypto error: {reason}")]
+    Crypto { reason: String },
     #[error("integrity check failed: {context}")]
     IntegrityCheckFailed { context: String },
     #[error("key unavailable: {alias}")]
@@ -257,6 +259,7 @@ keluar tanpa redaksi.
 
 ## 6. Perubahan kontrak
 
+- `v0.2.0` — M4: varian `DriveError::Crypto { reason }` + kode `Crypto` (sinkron tabel error enkripsi core-api-spec, issue #9).
 - `v0.1.0` — versi pertama (freeze `core-contract-v0.1.0`).
 - Varian baru boleh ditambahkan (minor, dicatat di sini + diumumkan di Status Board);
   penghapunan/penyebutan ulang field/varian = breaking → `handoff:core-to-ui` + tag baru.

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
     AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
-    FolderEntry, LogLine, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 
@@ -114,9 +114,77 @@ mirror_record!(FfiBotInfo, BotInfo,
 mirror_record!(FfiFolderEntry, FolderEntry,
     id: String, parent_id: Option<String>, name: String, mtime_ms: i64);
 
-mirror_record!(FfiFileInfo, FileInfo,
-    id: String, folder_id: Option<String>, name: String, size_bytes: i64, part_count: i64,
-    is_trashed: bool, mtime_ms: i64, blake3_hash: Option<String>);
+/// Satu part file — mirror `drive_core::PartInfo` (kontrak §5 detail).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiPartInfo {
+    /// Urutan part (0-based).
+    pub part_index: i64,
+    /// Channel penyimpan (rollover antar part).
+    pub channel_id: Option<String>,
+    /// Offset plain awal (byte).
+    pub plain_offset: i64,
+    /// Ukuran plain part (byte).
+    pub plain_size_bytes: i64,
+}
+
+/// Mirror `FileInfo` — field `parts` dipetakan manual (tipe rekursif).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiFileInfo {
+    /// Id file logis.
+    pub id: String,
+    /// Folder induk.
+    pub folder_id: Option<String>,
+    /// Nama.
+    pub name: String,
+    /// Ukuran byte.
+    pub size_bytes: i64,
+    /// Jumlah part.
+    pub part_count: i64,
+    /// Sampah?
+    pub is_trashed: bool,
+    /// Waktu ubah (ms).
+    pub mtime_ms: i64,
+    /// BLAKE3 hex.
+    pub blake3_hash: Option<String>,
+    /// SHA-256 hex (checksum verifikasi).
+    pub sha256_hash: Option<String>,
+    /// Terenkripsi (TDE1)?
+    pub is_encrypted: bool,
+    /// Asal sumber.
+    pub source_origin: Option<String>,
+    /// Daftar part (kosong pada daftar biasa).
+    pub parts: Vec<FfiPartInfo>,
+}
+
+impl From<PartInfo> for FfiPartInfo {
+    fn from(v: PartInfo) -> Self {
+        Self {
+            part_index: v.part_index,
+            channel_id: v.channel_id,
+            plain_offset: v.plain_offset,
+            plain_size_bytes: v.plain_size_bytes,
+        }
+    }
+}
+
+impl From<FileInfo> for FfiFileInfo {
+    fn from(v: FileInfo) -> Self {
+        Self {
+            id: v.id,
+            folder_id: v.folder_id,
+            name: v.name,
+            size_bytes: v.size_bytes,
+            part_count: v.part_count,
+            is_trashed: v.is_trashed,
+            mtime_ms: v.mtime_ms,
+            blake3_hash: v.blake3_hash,
+            sha256_hash: v.sha256_hash,
+            is_encrypted: v.is_encrypted,
+            source_origin: v.source_origin,
+            parts: v.parts.into_iter().map(FfiPartInfo::from).collect(),
+        }
+    }
+}
 
 mirror_record!(FfiTransferInfo, TransferInfo,
     transfer_id: String, kind: String, state: String, transferred_bytes: u64, total_bytes: u64,

@@ -259,6 +259,29 @@ impl EngineHandle {
         })
     }
 
+    /// Detail file lengkap + daftar part (kontrak §5 — issue #12).
+    pub fn get_file_detail(&self, file_id: String) -> Result<FfiFileInfo, DriveFfiException> {
+        ffi(self.engine.get_file_detail(file_id)).map(FfiFileInfo::from)
+    }
+
+    /// Pindahkan file ke folder lain (kontrak §5 — issue #12).
+    pub fn move_file(
+        &self,
+        file_id: String,
+        new_parent: Option<String>,
+    ) -> Result<FfiFileInfo, DriveFfiException> {
+        ffi(self.engine.move_file(file_id, new_parent)).map(FfiFileInfo::from)
+    }
+
+    /// Pindahkan folder — deteksi siklus, seluruh isi ikut (issue #12).
+    pub fn move_folder(
+        &self,
+        folder_id: String,
+        new_parent: Option<String>,
+    ) -> Result<FfiFolderEntry, DriveFfiException> {
+        ffi(self.engine.move_folder(folder_id, new_parent)).map(FfiFolderEntry::from)
+    }
+
     // ---------- Bot pool (kontrak §4) ----------
 
     pub fn list_bots(&self) -> Result<Vec<FfiBotInfo>, DriveFfiException> {

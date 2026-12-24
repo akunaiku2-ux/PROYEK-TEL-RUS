@@ -213,3 +213,62 @@ async fn api_credentials_tidak_keluar() {
     assert!(!repr.contains("0123456789abcdef"));
     e.shutdown().await;
 }
+
+// ---------- Issue #12 (handoff ui-to-core): detail + pindah folder ----------
+#[tokio::test]
+async fn file_detail_move_dan_siklus_folder() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let e = engine(tmp.path()).await;
+    let a = e.create_folder(None, "A".into()).expect("a");
+    let b = e.create_folder(Some(a.clone()), "B".into()).expect("b");
+    let fid = e
+        .import_local_file(Some(a.clone()), "dokumen".into(), 5)
+        .expect("file");
+
+    // get_file_detail: metadata penuh + field baru (issue #9 sebagian).
+    let d = e.get_file_detail(fid.clone()).expect("detail");
+    assert_eq!(d.name, "dokumen");
+    assert_eq!(d.size_bytes, 5);
+    assert!(d.parts.is_empty(), "belum ada part tercatat");
+    assert!(!d.is_encrypted);
+    assert!(d.sha256_hash.is_none());
+    assert_eq!(d.folder_id.as_deref(), Some(a.as_str()));
+
+    // Tak ada → NotFound (kontrak §5).
+    assert!(matches!(
+        e.get_file_detail("tidak-ada".into()),
+        Err(drive_core::DriveError::NotFound { .. })
+    ));
+
+    // move_file ke B.
+    let moved = e
+        .move_file(fid.clone(), Some(b.clone()))
+        .expect("move_file");
+    assert_eq!(moved.folder_id.as_deref(), Some(b.as_str()));
+
+    // A → B = SIKLUS (B keturunan A) → Conflict; A → A juga Conflict.
+    let cyc = e.move_folder(a.clone(), Some(b.clone()));
+    assert!(
+        matches!(cyc, Err(drive_core::DriveError::Conflict { .. })),
+        "siklus harus Conflict: {cyc:?}"
+    );
+    let self_cyc = e.move_folder(a.clone(), Some(a.clone()));
+    assert!(matches!(
+        self_cyc,
+        Err(drive_core::DriveError::Conflict { .. })
+    ));
+
+    // Induk tak ada → NotFound.
+    let missing = e.move_folder(b.clone(), Some("folder-hilang".into()));
+    assert!(matches!(
+        missing,
+        Err(drive_core::DriveError::NotFound { .. })
+    ));
+
+    // Pindah A ke root sah; file tetap menempel pada foldernya (B).
+    let fe = e.move_folder(a.clone(), None).expect("move_folder root");
+    assert!(fe.parent_id.is_none(), "root = None");
+    let d2 = e.get_file_detail(fid).expect("detail2");
+    assert_eq!(d2.folder_id.as_deref(), Some(b.as_str()));
+    e.shutdown().await;
+}

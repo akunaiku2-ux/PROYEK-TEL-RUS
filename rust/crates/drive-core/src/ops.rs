@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
     AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
-    FolderEntry, LogLine, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -25,6 +25,19 @@ fn now_ms() -> i64 {
 fn db_msg(e: impl std::fmt::Display) -> DriveError {
     DriveError::Database {
         message: e.to_string(),
+    }
+}
+
+/// Pemetaan error DB → kontrak: `NotFound`/`Conflict` dipertahankan sebagai
+/// kode kontrak; sisanya `Database` (pesan teknis).
+fn db_err(e: drive_db::DbError) -> DriveError {
+    match e {
+        drive_db::DbError::NotFound(what) => DriveError::NotFound {
+            kind: "db".to_string(),
+            id: what.to_string(),
+        },
+        drive_db::DbError::Conflict(reason) => DriveError::Conflict { reason },
+        other => db_msg(other),
     }
 }
 
@@ -456,6 +469,10 @@ impl DriveEngine {
                     is_trashed: r.is_trashed,
                     mtime_ms: r.mtime_ms,
                     blake3_hash: None,
+                    sha256_hash: None,
+                    is_encrypted: false,
+                    source_origin: None,
+                    parts: Vec::new(),
                 })
                 .collect())
         })
@@ -522,8 +539,101 @@ impl DriveEngine {
                     is_trashed: false,
                     mtime_ms: 0,
                     blake3_hash: None,
+                    sha256_hash: None,
+                    is_encrypted: false,
+                    source_origin: None,
+                    parts: Vec::new(),
                 })
                 .collect())
+        })
+    }
+
+    /// Detail file LENGKAP: metadata + daftar part + ukuran aktual (kontrak §5
+    /// `get_file_detail` — issue #12).
+    pub fn get_file_detail(&self, file_id: String) -> Result<FileInfo, DriveError> {
+        if file_id.is_empty() {
+            return Err(DriveError::InvalidArgument {
+                field: "file_id".to_string(),
+                reason: "wajib tidak kosong".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            let row = db
+                .get_file_full(&file_id)
+                .map_err(db_err)?
+                .ok_or(DriveError::NotFound {
+                    kind: "file".to_string(),
+                    id: file_id.clone(),
+                })?;
+            let parts = db.list_parts(&file_id).map_err(db_err)?;
+            Ok(FileInfo {
+                id: row.id,
+                folder_id: row.folder_id,
+                name: row.name,
+                size_bytes: row.size_bytes,
+                part_count: row.part_count,
+                is_trashed: row.is_trashed,
+                mtime_ms: row.mtime_ms,
+                blake3_hash: row.blake3_hash,
+                sha256_hash: row.sha256_hash,
+                is_encrypted: row.is_encrypted,
+                source_origin: row.source_origin,
+                parts: parts
+                    .into_iter()
+                    .map(|p| PartInfo {
+                        part_index: p.part_index,
+                        channel_id: p.channel_id,
+                        plain_offset: p.plain_offset,
+                        plain_size_bytes: p.plain_size_bytes,
+                    })
+                    .collect(),
+            })
+        })
+    }
+
+    /// Pindahkan file ke folder lain (kontrak §5 `move_file` — issue #12).
+    pub fn move_file(
+        &self,
+        file_id: String,
+        new_parent: Option<String>,
+    ) -> Result<FileInfo, DriveError> {
+        self.with_db(|db| {
+            db.move_file(&file_id, new_parent.as_deref())
+                .map_err(db_err)?;
+            Ok(())
+        })?;
+        self.get_file_detail(file_id)
+    }
+
+    /// Pindahkan folder: deteksi siklus, seluruh isi ikut (part tetap pada
+    /// file yang menempel pada folder) — kontrak §5 `move_folder` (issue #12).
+    pub fn move_folder(
+        &self,
+        folder_id: String,
+        new_parent: Option<String>,
+    ) -> Result<FolderEntry, DriveError> {
+        if new_parent.as_deref().is_some_and(str::is_empty) {
+            return Err(DriveError::InvalidArgument {
+                field: "new_parent".to_string(),
+                reason: "gunakan None untuk root".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            db.move_folder(&folder_id, new_parent.as_deref())
+                .map_err(db_err)?;
+            let f = db
+                .get_folder(&folder_id)
+                .map_err(db_err)?
+                .ok_or(DriveError::NotFound {
+                    kind: "folder".to_string(),
+                    id: folder_id.clone(),
+                })?;
+            Ok(FolderEntry {
+                id: f.id,
+                parent_id: f.parent_id,
+                name: f.name,
+                mtime_ms: f.mtime_ms,
+            })
         })
     }
 

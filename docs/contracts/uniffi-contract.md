@@ -1,6 +1,6 @@
-# uniffi-contract — Kontrak FFI `drive-ffi` untuk `app-android/` (v0.1.0)
+# uniffi-contract — Kontrak FFI `drive-ffi` untuk `app-android/` (v0.2.0)
 
-- **Kontrak aktif:** `core-contract-v0.1.0` · **Tanggal:** 2026-12-22 · **Pemilik:** AGENT-CORE
+- **Kontrak aktif:** `core-contract-v0.2.0` · **Tanggal:** 2026-12-23 · **Pemilik:** AGENT-CORE
 - **Konsumen:** `app-android/` (Kotlin, milik `AGENT-UI`).
 - **Implementasi:** `rust/crates/drive-ffi` (cdylib `libdrive_ffi.so`, UniFFI **0.33.0**,
   proc-macro, tanpa UDL). Bindings dihasilkan di CI (`ci-ffi-check.yml`) memakai
