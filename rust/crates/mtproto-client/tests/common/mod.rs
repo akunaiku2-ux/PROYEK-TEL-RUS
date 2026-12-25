@@ -720,10 +720,35 @@ fn authorization_body() -> Vec<u8> {
     body.into_vec()
 }
 
+/// `x` sisi server dari password yang diketahui server (identik rumus
+/// klien: `x = SH(PBKDF2(PH1, salt1, 100000), salt2)`).
+fn srp_server_x() -> num_bigint::BigUint {
+    let inner = sh_srp(AUTH_FLOW_PASSWORD.as_bytes(), &SRP_SALT1);
+    let ph1 = sh_srp(&inner, &SRP_SALT2);
+    let mut rehashed = [0u8; 64];
+    pbkdf2_hmac::<Sha512>(&ph1, &SRP_SALT1, 100_000, &mut rehashed);
+    let x = sh_srp(&rehashed, &SRP_SALT2);
+    num_bigint::BigUint::from_bytes_be(&x)
+}
+
+/// `srp_B = (k*v + g^b) mod p` dengan `k = H(p | g)` — bentuk resmi
+/// yang dikirim server (core.telegram.org/api/srp; diverifikasi pada
+/// `srp_server_side_g_b_reconstructs` di mtproto-core).
+fn srp_big_b(prime: &num_bigint::BigUint) -> num_bigint::BigUint {
+    let g = num_bigint::BigUint::from(SRP_G);
+    let v = g.modpow(&srp_server_x(), prime);
+    let mut k_hasher = Sha256::new();
+    k_hasher.update(num256(prime));
+    k_hasher.update(num256(&g));
+    let k: [u8; 32] = k_hasher.finalize().into();
+    let k_int = num_bigint::BigUint::from_bytes_be(&k);
+    let g_b = g.modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
+    (k_int * v + g_b) % prime
+}
+
 /// Body `account.password` dengan algo SRP tetap skenario AuthFlow.
 fn srp_password_body(prime: &num_bigint::BigUint) -> Result<Vec<u8>, String> {
-    let big_b = num_bigint::BigUint::from(SRP_G)
-        .modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
+    let big_b = srp_big_b(prime);
     let mut body = ByteWriter::new();
     body.write_u32(ACCOUNT_PASSWORD);
     body.write_u32(4); // flags: has_password (bit2)
@@ -768,17 +793,12 @@ fn sh_srp(data: &[u8], salt: &[u8]) -> [u8; 32] {
 /// terhadap derivasi klien di `mtproto_core::srp`.
 fn srp_expected_m1(a_bytes: &[u8], prime: &num_bigint::BigUint) -> Result<[u8; 32], String> {
     let g = num_bigint::BigUint::from(SRP_G);
-    let big_b = g.modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
+    let big_b = srp_big_b(prime);
     let a_int = num_bigint::BigUint::from_bytes_be(a_bytes);
     if a_int == num_bigint::BigUint::from(0u32) || a_int >= *prime {
         return Err("A SRP di luar rentang".into());
     }
-    let inner = sh_srp(AUTH_FLOW_PASSWORD.as_bytes(), &SRP_SALT1);
-    let ph1 = sh_srp(&inner, &SRP_SALT2);
-    let mut rehashed = [0u8; 64];
-    pbkdf2_hmac::<Sha512>(&ph1, &SRP_SALT1, 100_000, &mut rehashed);
-    let x = sh_srp(&rehashed, &SRP_SALT2);
-    let x_int = num_bigint::BigUint::from_bytes_be(&x);
+    let x_int = srp_server_x();
     let v = g.modpow(&x_int, prime);
     let mut u_hasher = Sha256::new();
     u_hasher.update(num256(&a_int));
