@@ -188,10 +188,7 @@ async fn auth_transport_jujur_bukan_stub() {
     ));
     let err = e.start_phone_login("+6281234567890".into()).await;
     assert!(
-        matches!(
-            err,
-            Err(drive_core::DriveError::InvalidArgument { .. })
-        ),
+        matches!(err, Err(drive_core::DriveError::InvalidArgument { .. })),
         "tanpa kredensial harus InvalidArgument: {err:?}"
     );
     // Kode tanpa alur login berjalan → AuthRequired (bukan Network).
