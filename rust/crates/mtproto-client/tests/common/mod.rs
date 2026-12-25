@@ -176,7 +176,11 @@ pub fn spawn_mock(
         let (stream, _) = listener.accept().expect("terima koneksi");
         let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
-        serve(stream, scenario, time_jump_secs)
+        let result = serve(stream, scenario, time_jump_secs);
+        if let Err(e) = &result {
+            eprintln!("mock: serve berakhir error: {e}");
+        }
+        result
     });
     (addr, handle)
 }
