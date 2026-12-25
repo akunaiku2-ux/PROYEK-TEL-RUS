@@ -5,9 +5,9 @@
 //!
 //! Status: lifecycle, DB SQLCipher, vault, bot pool, folder/file, cache,
 //! settings, preview, stream, transfer/unduh/sync/backup query, redacted logs
-//! terimplementasi (M2–M3). Method auth jaringan memakai error `Network`
-//! jujur — transport DC belum tersambung pada v1.0.0 (lihat
-//! `docs/final-report-core-v1.0.0.md`) — tanpa stub `NotImplementedYet`.
+//! terimplementasi (M2–M3). Transport MTProto ke DC + auth telepon/kode/2FA
+//! nyata via `DcDriver` (M7, terverifikasi mock loopback) — tanpa stub
+//! `NotImplementedYet`. Live/soak ke DC nyata menyusul (lihat CHANGELOG).
 
 pub mod config;
 pub mod dto;

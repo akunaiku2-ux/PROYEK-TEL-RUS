@@ -1,6 +1,6 @@
 //! Operasi facade (kontrak `core-api-spec.md` §2–§13) — setiap method
 //! melewati `ensure_running` + validasi + error mapping typed; TANPA stub
-//! `NotImplementedYet` (transport jaringan memakai `Network` jujur).
+//! `NotImplementedYet` (transport DC nyata sejak M7).
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
