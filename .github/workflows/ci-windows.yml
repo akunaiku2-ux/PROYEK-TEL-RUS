@@ -57,6 +57,11 @@ jobs:
           perl -MLocale::Maketext::Simple -e 'print "perl-modul-ok\n"'
           nasm -v
 
+      # TEMP: bootstrap the Cargo lock before rustup pins the toolchain.
+      # Remove after the refreshed, checked-in lock is verified in Actions.
+      - name: TEMP resolve lock before toolchain bootstrap
+        run: cargo generate-lockfile
+
       - name: Toolchain from windows/rust-toolchain.toml
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
