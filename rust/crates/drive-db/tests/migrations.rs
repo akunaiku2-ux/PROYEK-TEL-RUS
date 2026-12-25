@@ -24,7 +24,7 @@ fn temp_path() -> (tempfile::TempDir, std::path::PathBuf) {
     (dir, path)
 }
 
-/// Database baru langsung di versi tertinggi build (v1 + v2).
+/// Database baru langsung di versi tertinggi build (v1 + v2 + v3).
 #[test]
 fn migrasi_fresh_sampai_versi_tertinggi() {
     let (dir, path) = temp_path();
@@ -36,8 +36,8 @@ fn migrasi_fresh_sampai_versi_tertinggi() {
     assert!(rows.is_empty());
     db.close().expect("tutup");
     drop(dir);
-    assert_eq!(migrations().len(), 2);
-    assert_eq!(drive_db::SCHEMA_VERSION, 2);
+    assert_eq!(migrations().len(), 3);
+    assert_eq!(drive_db::SCHEMA_VERSION, 3);
 }
 
 /// Migrasi kedua kalinya = tidak ada yang diterapkan (idempoten §11.3).
@@ -47,12 +47,12 @@ fn migrasi_idempoten() {
     let path = dir.path().join("index.db");
     let mut conn = open_raw(&path);
     let first = migrate::apply_latest(&mut conn).expect("apply 1");
-    assert_eq!(first, vec![1, 2]);
+    assert_eq!(first, vec![1, 2, 3]);
     let second = migrate::apply_latest(&mut conn).expect("apply 2");
     assert!(second.is_empty(), "idempoten: {second:?}");
     assert_eq!(
         migrate::recorded_versions(&conn).expect("versi"),
-        vec![1, 2]
+        vec![1, 2, 3]
     );
 }
 

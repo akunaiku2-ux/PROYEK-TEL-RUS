@@ -1,13 +1,13 @@
 [package]
 name = "drive-ffi"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.100.1"
 publish = false
 description = "Pembungkus UniFFI khusus Android (cdylib + uniffi-bindgen)."
 
 [dependencies]
-drive-core = { path = "../drive-core", version = "0.1.0" }
+drive-core = { path = "../drive-core", version = "1.0.0" }
 futures = "0.3.34"
 thiserror = "2.0.21"
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "sync"] }

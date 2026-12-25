@@ -369,6 +369,23 @@ impl BotPool {
         }])
     }
 
+    /// Ubah rate-limit worker (interval/burst bucket) — `update_bot_rate_limit`.
+    /// Preset awal tetap tercatat; nilai bucket adalah kebenaran terbaca.
+    pub fn update_rate_limit(
+        &mut self,
+        id: &str,
+        interval_ms: u64,
+        burst: u32,
+    ) -> Result<(), BotPoolError> {
+        let w = self
+            .workers
+            .iter_mut()
+            .find(|w| w.id == id)
+            .ok_or_else(|| BotPoolError::UnknownWorker(id.to_string()))?;
+        w.bucket.set_limits(interval_ms, burst);
+        Ok(())
+    }
+
     /// Batas ukuran file worker bot SELALU 2000 MiB (§12 — meski pemilik
     /// Premium); user Premium sendiri 4000 MiB.
     #[must_use]

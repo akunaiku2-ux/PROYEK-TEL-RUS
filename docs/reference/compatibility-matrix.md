@@ -1,6 +1,6 @@
 # Compatibility Matrix (M5 — AGENT-CORE)
 
-- **Kontrak:** `core-contract-v0.2.0` · **Tanggal:** 2026-12-23 · **Pemilik:** AGENT-CORE
+- **Kontrak:** `core-ready-v1.0.0` · **Tanggal:** 2026-12-25 · **Pemilik:** AGENT-CORE
 - Dipakai oleh AGENT-UI (`app-android/`, `windows/`) sebagai acuan integrasi.
 
 ## 1. Platform & toolchain
@@ -16,7 +16,7 @@
 
 | Artefak | Versi | Catatan |
 |---------|-------|---------|
-| Tag kontrak | `core-contract-v0.1.0` → **`core-contract-v0.2.0`** | v0.2.0 = M4 additive (field opsi §5.1, `ErrorCode::Crypto`, `get_file_detail`/`move_*`, `PartInfo`) |
+| Tag kontrak | `core-contract-v0.1.0` → `core-contract-v0.2.0` → **`core-ready-v1.0.0`** | v0.2.0 = M4 additive (field opsi §5.1, `ErrorCode::Crypto`, `get_file_detail`/`move_*`, `PartInfo`); v1.0.0 = M6 (baca-kembali #9 tuntas, crate 1.0.0, DB v3) |
 | `drive-ffi` surface | 14 fungsi export + `DriveFfiException` (`detail`,24 kode `FfiErrorCode`) | Regenerasi `.kt` oleh CI bindgen — UI consume artefak CI |
 | Kotlin binding | dihasilkan `uniffi-bindgen` (library mode) dari `libdrive_ffi` | UI JANGAN commit binding manual; pakai artefak workflow |
 | Event catalog | `events-and-errors.md` §3–§Kode i18n | Field event = mirror persis record FFI |
@@ -35,8 +35,8 @@
 
 | Konsumen | Terhadap | Kompatibel sejak | Pemeriksaan |
 |----------|----------|------------------|-------------|
-| `app-android/` (AGENT-UI) | UniFFI contract v0.2.0 | M4 (field baru additive) | Job `android` + `android-arm64-16kb` hijau; handoff #7/#12 ditutup |
-| `windows/` (AGENT-UI) | `core-api-spec` v0.2.0 + drive-core API | M4 | `windows-core-check` hijau; 2 tes baseline basi → **issue #33** |
+| `app-android/` (AGENT-UI) | UniFFI contract v1.0.0 | M6 (field+method baru additive) | Job `android` + `android-arm64-16kb` hijau; handoff #7/#12 ditutup |
+| `windows/` (AGENT-UI) | `core-api-spec` v1.0.0 + drive-core API | M6 | `windows-core-check` hijau; 2 tes baseline basi → **issue #33** |
 | CI kedua konsumen | anotasi `::error::` (windows), bindgen (android) | — | workflow masing-masing pemilik |
 
 ## 5. Batas dukungan (jujur)

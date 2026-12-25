@@ -6,8 +6,9 @@ use std::path::PathBuf;
 
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
-    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
-    FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    AccountInfo, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
+    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl,
+    SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 
@@ -109,7 +110,12 @@ mirror_record!(FfiAccountInfo, AccountInfo,
     account_id: String, phone_masked: String, user_id: i64, is_primary: bool, dc_id: i32);
 
 mirror_record!(FfiBotInfo, BotInfo,
-    bot_id: String, username: Option<String>, state: String, admin_count: u32, rate_preset: String);
+    bot_id: String, username: Option<String>, state: String, admin_count: u32, rate_preset: String,
+    rate_interval_ms: u64, rate_burst: u32, cooldown_until_ms: u64);
+
+mirror_record!(FfiChannelInfo, ChannelInfo,
+    channel_id: String, title: String, is_primary: bool, capacity_bytes: u64, used_bytes: u64,
+    part_limit: u32, rollover_enabled: bool, rollover_threshold_pct: u32);
 
 mirror_record!(FfiFolderEntry, FolderEntry,
     id: String, parent_id: Option<String>, name: String, mtime_ms: i64);

@@ -69,6 +69,17 @@ impl TokenBucket {
         }
     }
 
+    /// Ubah interval/burst secara langsung (kontrak `update_bot_rate_limit`);
+    /// token dicap ke burst baru agar invarian bucket tidak dilanggar.
+    pub fn set_limits(&mut self, interval_ms: u64, burst: u32) {
+        self.rate_interval_ms = interval_ms.max(1);
+        self.burst = burst.max(1);
+        let cap = f64::from(self.burst);
+        if self.tokens > cap {
+            self.tokens = cap;
+        }
+    }
+
     /// Refill sejak sentuhan terakhir (dipanggil internal).
     fn refill(&mut self, now_ms: u64) {
         if now_ms <= self.last_refill_ms {
@@ -208,5 +219,20 @@ mod tests {
             }
         }
         assert_eq!(jitter_ms(42, 7), jitter_ms(42, 7), "deterministik");
+    }
+
+    /// `set_limits`: interval/burst baru berlaku; token dicap ke burst baru.
+    #[test]
+    fn set_limits_mencap_token() {
+        let mut b = TokenBucket::from_preset(RatePreset::Balanced, 100);
+        assert_eq!(b.rate_interval_ms, 80);
+        assert_eq!(b.burst, 8);
+        b.set_limits(120, 5);
+        assert_eq!(b.rate_interval_ms, 120);
+        assert_eq!(b.burst, 5);
+        assert!((b.tokens(100) - 5.0).abs() < f64::EPSILON, "token dicap 5");
+        b.set_limits(0, 0);
+        assert_eq!(b.rate_interval_ms, 1);
+        assert_eq!(b.burst, 1);
     }
 }

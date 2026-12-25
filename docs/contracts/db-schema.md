@@ -13,7 +13,7 @@ daftar final per butir §11.2 yang dipenuhi:
 |---|---|---|
 | 1 | `accounts` | akun, `is_premium`, `dc_id`, `is_active` |
 | 2 | `sessions` | sesi MTProto per owner (`user`/`bot`), auth key terenkripsi |
-| 3 | `storage_channels` | channel penyimpan: rollover, `last_pts`, admin estimasi |
+| 3 | `storage_channels` | channel penyimpan: rollover, `last_pts`, admin estimasi; +title/about/capacity/used/threshold_pct (v3) |
 | 4 | `bot_workers` | worker bot: status, cooldown, rate, counter |
 | 5 | `channel_bot_bindings` | relasi channel↔bot + hak admin + revoke tertunda |
 | 6 | `folders` | hierarki folder (unik `(group, parent, name)`) |
@@ -37,7 +37,7 @@ daftar final per butir §11.2 yang dipenuhi:
 
 > `schema_migrations` dihitung sebagai tabel data framework (dibuat bootstrap
 > SEBELUM migrasi berjalan). 21 tabel + `schema_migrations` pada migrasi v1;
-> `files_fts` + trigger pada migrasi v2 → **23 tabel**.
+> `files_fts` + trigger pada migrasi v2 → **23 tabel**; migrasi v3 (v1.0.0) menambah 5 kolom baca-kembali di `storage_channels` (tanpa tabel baru).
 
 ## 2. Jaminan yang diuji (acceptance §19)
 

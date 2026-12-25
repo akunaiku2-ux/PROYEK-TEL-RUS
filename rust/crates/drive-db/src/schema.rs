@@ -314,6 +314,24 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'files_fts')
             THEN 1 ELSE 0 END
 ";
 
+/// Migrasi v3 — kolom baca-kembali channel (kontrak v1.0.0, issue #9):
+/// judul/about/kapasitas/terpakai/ambang rollover persen.
+pub const V3_SQL: &str = "
+ALTER TABLE storage_channels ADD COLUMN title TEXT NOT NULL DEFAULT '';
+ALTER TABLE storage_channels ADD COLUMN about TEXT NOT NULL DEFAULT '';
+ALTER TABLE storage_channels ADD COLUMN capacity_bytes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE storage_channels ADD COLUMN used_bytes INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE storage_channels ADD COLUMN rollover_threshold_pct INTEGER NOT NULL DEFAULT 80;
+";
+
+/// Postcondition v3: kelima kolom baru benar-benar ada.
+pub const V3_POST: &str = "
+SELECT CASE WHEN
+    (SELECT COUNT(*) FROM pragma_table_info('storage_channels')
+     WHERE name IN ('title', 'about', 'capacity_bytes', 'used_bytes', 'rollover_threshold_pct')) = 5
+THEN 1 ELSE 0 END
+";
+
 /// Satu langkah migrasi (immutabel setelah rilis — §11.3).
 #[derive(Debug, Clone)]
 pub struct Migration {
@@ -350,6 +368,12 @@ pub fn migrations() -> Vec<Migration> {
             name: "fts5_triggers",
             sql: V2_SQL,
             postcondition: V2_POST,
+        },
+        Migration {
+            version: 3,
+            name: "channel_readback_columns",
+            sql: V3_SQL,
+            postcondition: V3_POST,
         },
     ]
 }

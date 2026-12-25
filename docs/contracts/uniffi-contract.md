@@ -1,4 +1,4 @@
-# uniffi-contract — Kontrak FFI `drive-ffi` untuk `app-android/` (v0.2.0)
+# uniffi-contract — Kontrak FFI `drive-ffi` untuk `app-android/` (v1.0.0)
 
 - **Kontrak aktif:** `core-contract-v0.2.0` · **Tanggal:** 2026-12-23 · **Pemilik:** AGENT-CORE
 - **Konsumen:** `app-android/` (Kotlin, milik `AGENT-UI`).

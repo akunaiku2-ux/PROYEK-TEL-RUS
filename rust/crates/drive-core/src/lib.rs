@@ -1,13 +1,13 @@
 //! `drive-core` — facade API publik tunggal engine TelRus Drive.
 //!
 //! Crate ini dipakai langsung oleh `windows/` (path dependency) DAN oleh `drive-ffi`
-//! untuk Android. Kontrak publik: `docs/contracts/core-api-spec.md` (v0.2.0).
+//! untuk Android. Kontrak publik: `docs/contracts/core-api-spec.md` (v1.0.0).
 //!
 //! Status: lifecycle, DB SQLCipher, vault, bot pool, folder/file, cache,
 //! settings, preview, stream, transfer/unduh/sync/backup query, redacted logs
 //! terimplementasi (M2–M3). Method auth jaringan memakai error `Network`
-//! jujur sampai transport DC tersambung (integrasi M4) — tanpa stub
-//! `NotImplementedYet`.
+//! jujur — transport DC belum tersambung pada v1.0.0 (lihat
+//! `docs/final-report-core-v1.0.0.md`) — tanpa stub `NotImplementedYet`.
 
 pub mod config;
 pub mod dto;
@@ -27,7 +27,7 @@ pub use error::{DriveError, ErrorCode};
 pub use events::{AuthState, CacheCategory, EngineEvent, SecurityWarningKind, TransferKind};
 pub use logger::{LogLevel, RedactedRingLogger};
 
-/// Versi crate = versi kontrak (`core-contract-v0.2.0`).
+/// Versi crate = versi kontrak (`core-ready-v1.0.0`).
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 // Versi kontrak dikunci saat kompilasi. `==` pada &str memanggil PartialEq yang
@@ -46,7 +46,7 @@ const _: () = {
         }
         true
     }
-    assert!(same(CORE_VERSION.as_bytes(), b"0.1.0"));
+    assert!(same(CORE_VERSION.as_bytes(), b"1.0.0"));
 };
 
 #[cfg(test)]

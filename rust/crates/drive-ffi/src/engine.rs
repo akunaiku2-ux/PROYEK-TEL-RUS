@@ -14,7 +14,9 @@ use drive_core::{DriveEngine, DriveError};
 use crate::error::DriveFfiException;
 use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
-use crate::records::{FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiDownloadTaskInfo};
+use crate::records::{
+    FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
+};
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
 use crate::records::{FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32};
@@ -297,6 +299,53 @@ impl EngineHandle {
 
     pub fn bot_remove(&self, bot_id: String) -> Result<(), DriveFfiException> {
         ffi_guard(|| ffi(self.engine.bot_remove(bot_id)))
+    }
+
+    pub fn update_bot_rate_limit(
+        &self,
+        bot_id: String,
+        interval_ms: u64,
+        burst: u32,
+    ) -> Result<(), DriveFfiException> {
+        ffi_guard(|| {
+            ffi(self
+                .engine
+                .update_bot_rate_limit(bot_id, interval_ms, burst))
+        })
+    }
+
+    // ---------- Channel (kontrak §3) ----------
+
+    pub fn list_channels(&self) -> Result<Vec<FfiChannelInfo>, DriveFfiException> {
+        ffi_guard(|| {
+            let v = ffi(self.engine.list_channels())?;
+            Ok(v.into_iter().map(Into::into).collect())
+        })
+    }
+
+    pub fn create_storage_channel(
+        &self,
+        title: String,
+        about: String,
+    ) -> Result<FfiChannelInfo, DriveFfiException> {
+        ffi_guard(|| ffi(self.engine.create_storage_channel(title, about)).map(Into::into))
+    }
+
+    pub fn set_primary_channel(&self, channel_id: String) -> Result<(), DriveFfiException> {
+        ffi_guard(|| ffi(self.engine.set_primary_channel(channel_id)))
+    }
+
+    pub fn update_channel_rollover(
+        &self,
+        channel_id: String,
+        enabled: bool,
+        threshold_pct: u32,
+    ) -> Result<(), DriveFfiException> {
+        ffi_guard(|| {
+            ffi(self
+                .engine
+                .update_channel_rollover(channel_id, enabled, threshold_pct))
+        })
     }
 
     // ---------- Transfer & unduh: snapshot (kontrak §6/§7) ----------
