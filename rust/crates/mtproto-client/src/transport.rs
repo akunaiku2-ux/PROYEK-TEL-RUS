@@ -100,9 +100,7 @@ async fn write_frame<W: AsyncWriteExt + Unpin>(
     Ok(())
 }
 
-async fn read_frame<R: AsyncReadExt + Unpin>(
-    r: &mut R,
-) -> Result<Vec<u8>, ClientError> {
+async fn read_frame<R: AsyncReadExt + Unpin>(r: &mut R) -> Result<Vec<u8>, ClientError> {
     let mut header = [0u8; 4];
     r.read_exact(&mut header)
         .await

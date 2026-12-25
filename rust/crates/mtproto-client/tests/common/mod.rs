@@ -473,9 +473,7 @@ impl ServerSide {
         } else if first != HELP_GET_CONFIG {
             return Err("bukan help.getConfig".into());
         }
-        if first != INVOKE_WITH_LAYER
-            && reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG
-        {
+        if first != INVOKE_WITH_LAYER && reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
             return Err("bukan help.getConfig".into());
         }
         reader.finish().map_err(err_core)?;
