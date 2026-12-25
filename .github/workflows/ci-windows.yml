@@ -167,8 +167,10 @@ jobs:
       - name: Pure Rust check
         run: |
           set -o pipefail
-          {
-            echo "== source"
+          set +e
+          (
+            {
+              echo "== source"
             found=$(find . -path ./target -prune -o -type f \( -name '*.kt' -o -name '*.java' -o -name '*.jar' -o -name '*.js' -o -name '*.ts' -o -name '*.html' -o -name '*.css' -o -name '*.c' -o -name '*.cpp' \) -print)
             test -z "$found" || { echo "$found"; exit 1; }
             echo "== dependency graph"
@@ -206,7 +208,16 @@ jobs:
             grep -i '\.dll' "$RUNNER_TEMP/dumpbin.txt" | tee "$RUNNER_TEMP/dlls.txt"
             if ! test -s "$RUNNER_TEMP/dlls.txt"; then echo "dumpbin reported no DLL dependencies"; exit 1; fi
             if grep -iE 'vcruntime|msvcp|webview' "$RUNNER_TEMP/dlls.txt"; then echo "an extra runtime is needed"; exit 1; fi
-          } 2>&1 | tee "$RUNNER_TEMP/logs/pure.log"
+            } 2>&1 | tee "$RUNNER_TEMP/logs/pure.log"
+          )
+          test_status=$?
+          set -e
+          if [ "$test_status" -ne 0 ]; then
+            tail -30 "$RUNNER_TEMP/logs/pure.log" | while IFS= read -r line; do
+              printf '::error title=Pure Rust check::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$test_status"
 
       - name: Summary
         run: |
