@@ -423,12 +423,16 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             side.send(&mut stream, &result)?;
         }
         Scenario::BadServerSalt => {
+            eprintln!("mock: badsalt menunggu request pertama");
             let request = side.read_request(&mut stream)?;
+            eprintln!("mock: badsalt request pertama diterima, kirim notifikasi");
             side.basis = msg_id_time(request.msg_id);
             let note = bad_server_salt_body(request.msg_id, request.seq_no, REPLACEMENT_SALT)?;
             side.send(&mut stream, &note)?;
             side.salt = REPLACEMENT_SALT;
+            eprintln!("mock: badsalt menunggu kirim ulang");
             let resent = side.read_request(&mut stream)?;
+            eprintln!("mock: badsalt kirim ulang diterima");
             side.basis = msg_id_time(resent.msg_id);
             if resent.body != request.body {
                 return Err("kirim ulang membawa body berbeda".into());
@@ -437,14 +441,18 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             side.send(&mut stream, &result)?;
         }
         Scenario::ClockResync => {
+            eprintln!("mock: resync menunggu request pertama");
             let request = side.read_request(&mut stream)?;
+            eprintln!("mock: resync request pertama diterima");
             side.basis = msg_id_time(request.msg_id);
             if request.msg_id_time >= authority_now - 300 {
                 return Err("msg_id klien seharusnya terlalu tua".into());
             }
             let notification = bad_msg_notification_body(request.msg_id, request.seq_no, 16)?;
             side.send(&mut stream, &notification)?;
+            eprintln!("mock: resync menunggu kirim ulang");
             let resent = side.read_request(&mut stream)?;
+            eprintln!("mock: resync kirim ulang diterima");
             side.basis = msg_id_time(resent.msg_id);
             if resent.msg_id_time < authority_now - 300 {
                 return Err("kirim ulang masih terlalu tua setelah resync".into());

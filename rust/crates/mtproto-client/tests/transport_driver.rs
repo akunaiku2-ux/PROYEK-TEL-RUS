@@ -132,7 +132,7 @@ async fn bad_salt_transparan_via_driver() {
 /// Resync jam (`bad_msg_notification` 16): transparan di lapisan driver.
 #[tokio::test]
 async fn clock_resync_transparan_via_driver() {
-    let (addr, handle) = spawn_mock(Scenario::ClockResync, 0);
+    let (addr, handle) = spawn_mock(Scenario::ClockResync, 400);
     let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
         .await
         .expect("connect + handshake");
