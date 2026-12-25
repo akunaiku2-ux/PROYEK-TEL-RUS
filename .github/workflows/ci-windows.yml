@@ -57,9 +57,11 @@ jobs:
           perl -MLocale::Maketext::Simple -e 'print "perl-modul-ok\n"'
           nasm -v
 
-      # TEMP: bootstrap the Cargo lock before rustup pins the toolchain.
-      # Remove after the refreshed, checked-in lock is verified in Actions.
-      - name: TEMP resolve lock before toolchain bootstrap
+      # A push tests this branch snapshot, whose engine manifest can lag main.
+      # Resolve a runner-local lock for that standalone graph; PR checks use the
+      # merged manifest and validate the checked-in lock with --locked.
+      - name: Prepare standalone push dependency graph
+        if: github.event_name == 'push'
         run: cargo generate-lockfile
 
       - name: Toolchain from windows/rust-toolchain.toml
