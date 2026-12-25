@@ -1,23 +1,33 @@
 //! `drive-core` — facade API publik tunggal engine TelRus Drive.
 //!
 //! Crate ini dipakai langsung oleh `windows/` (path dependency) DAN oleh `drive-ffi`
-//! untuk Android. Kontrak publik: `docs/contracts/core-api-spec.md` (v0.1.0).
+//! untuk Android. Kontrak publik: `docs/contracts/core-api-spec.md` (v0.2.0).
 //!
-//! Status v0.1.x: lifecycle + tipe kontrak sudah terimplementasi; method operasional
-//! (auth, sync, transfer, dst.) diimplementasikan pada milestone M1–M3 dan sementara
-//! mengembalikan `DriveError::NotImplementedYet` (diizinkan HANYA selama kontrak v0.1.x).
+//! Status: lifecycle, DB SQLCipher, vault, bot pool, folder/file, cache,
+//! settings, preview, stream, transfer/unduh/sync/backup query, redacted logs
+//! terimplementasi (M2–M3). Method auth jaringan memakai error `Network`
+//! jujur sampai transport DC tersambung (integrasi M4) — tanpa stub
+//! `NotImplementedYet`.
 
 pub mod config;
+pub mod dto;
 pub mod engine;
 pub mod error;
 pub mod events;
+pub mod logger;
+pub mod ops;
 
 pub use config::{DriveConfig, MasterKeyProvider};
-pub use engine::{ComponentStatus, DriveEngine, SelfCheckReport};
+pub use dto::{
+    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
+    FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+};
+pub use engine::{ComponentStatus, DriveEngine, EVENT_CHANNEL_CAPACITY, SelfCheckReport};
 pub use error::{DriveError, ErrorCode};
 pub use events::{AuthState, CacheCategory, EngineEvent, SecurityWarningKind, TransferKind};
+pub use logger::{LogLevel, RedactedRingLogger};
 
-/// Versi crate = versi kontrak (`core-contract-v0.1.0`).
+/// Versi crate = versi kontrak (`core-contract-v0.2.0`).
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 // Versi kontrak dikunci saat kompilasi. `==` pada &str memanggil PartialEq yang

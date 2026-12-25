@@ -46,6 +46,10 @@ pub enum DbError {
     #[error("tidak ditemukan: {0}")]
     NotFound(&'static str),
 
+    /// Konflik invariant (mis. deteksi siklus folder pada `move_folder`).
+    #[error("konflik: {0}")]
+    Conflict(String),
+
     /// Evict cache tidak mencapai quota (semua tersisa pinned).
     #[error("quota cache tidak tercapai bahkan setelah evict non-pinned")]
     CacheQuotaUnreachable,

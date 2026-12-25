@@ -18,6 +18,7 @@ pub enum ErrorCode {
     Database,
     NotFound,
     Integrity,
+    Crypto,
     KeyUnavailable,
     Io,
     PathBlocked,
@@ -104,6 +105,8 @@ pub enum DriveError {
     NotFound { kind: String, id: String },
 
     // ---------- 8. Cryptography / integrity ----------
+    #[error("crypto error: {reason}")]
+    Crypto { reason: String },
     #[error("integrity check failed: {context}")]
     IntegrityCheckFailed { context: String },
     #[error("key unavailable: {alias}")]
@@ -174,6 +177,7 @@ impl DriveError {
             Self::Cancelled => ErrorCode::Cancelled,
             Self::Shutdown => ErrorCode::Shutdown,
             Self::Conflict { .. } => ErrorCode::Conflict,
+            Self::Crypto { .. } => ErrorCode::Crypto,
             Self::NotImplementedYet { .. } => ErrorCode::NotImplemented,
             Self::UnsupportedFeature { .. } => ErrorCode::Unsupported,
             Self::InvariantViolation { .. } | Self::Panic { .. } => ErrorCode::Internal,

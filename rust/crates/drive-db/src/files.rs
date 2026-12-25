@@ -25,6 +25,46 @@ pub struct FileRow {
     pub mtime_ms: i64,
 }
 
+/// Baris `logical_files` LENGKAP untuk `get_file_detail` (kontrak §5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileRowFull {
+    /// Id file logis.
+    pub id: String,
+    /// Folder induk (NULL = root).
+    pub folder_id: Option<String>,
+    /// Nama tampilan.
+    pub name: String,
+    /// Ukuran plain total (byte).
+    pub size_bytes: i64,
+    /// Terenkripsi?
+    pub is_encrypted: bool,
+    /// Hash BLAKE3 hex (bila ada).
+    pub blake3_hash: Option<String>,
+    /// Hash SHA-256 hex (bila ada).
+    pub sha256_hash: Option<String>,
+    /// Jumlah part tercatat.
+    pub part_count: i64,
+    /// Asal sumber (`imported_channel`, dst).
+    pub source_origin: Option<String>,
+    /// Status sampah.
+    pub is_trashed: bool,
+    /// Waktu ubah terakhir (ms).
+    pub mtime_ms: i64,
+}
+
+/// Baris `file_parts` untuk daftar part pada detail file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PartRow {
+    /// Urutan part (0-based).
+    pub part_index: i64,
+    /// Channel penyimpan (rollover dapat berbeda antar part).
+    pub channel_id: Option<String>,
+    /// Offset plain awal (byte).
+    pub plain_offset: i64,
+    /// Ukuran plain part (byte).
+    pub plain_size_bytes: i64,
+}
+
 /// Baris `folder_tombstones`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TombstoneRow {
@@ -104,6 +144,69 @@ pub fn new_id() -> String {
         .unwrap_or(0);
     let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
     format!("{:x}{:016x}{:016x}", std::process::id(), nanos, seq)
+}
+
+/// Baris `transfer_jobs` untuk daftar UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransferJobRow {
+    /// Id job.
+    pub id: String,
+    /// Jenis (`upload`/`download`).
+    pub kind: String,
+    /// State mesin.
+    pub state: String,
+    /// File logis terkait.
+    pub file_id: Option<String>,
+    /// Total byte.
+    pub total_bytes: i64,
+    /// Selesai byte.
+    pub done_bytes: i64,
+    /// Error terakhir.
+    pub last_error: Option<String>,
+}
+
+/// Baris `download_tasks` untuk daftar UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DownloadTaskRow {
+    /// Id tugas.
+    pub id: String,
+    /// Sumber (`http`/`torrent`/`magnet`).
+    pub source_kind: String,
+    /// URL/sumber asli.
+    pub url: String,
+    /// State pipeline.
+    pub state: String,
+    /// Total byte.
+    pub total_bytes: i64,
+    /// Checksum diharapkan.
+    pub checksum_sha256: Option<String>,
+}
+
+/// Daftar aturan backup.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupRuleRow {
+    /// Id aturan.
+    pub id: String,
+    /// Nama.
+    pub name: String,
+    /// Sumber path.
+    pub source_path: String,
+    /// Jadwal.
+    pub schedule: Option<String>,
+    /// Aktif?
+    pub is_enabled: bool,
+}
+/// Baris folder untuk daftar UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FolderRow {
+    /// Id folder.
+    pub id: String,
+    /// Induk.
+    pub parent_id: Option<String>,
+    /// Nama.
+    pub name: String,
+    /// Waktu ubah.
+    pub mtime_ms: i64,
 }
 
 impl Db {
@@ -186,6 +289,134 @@ impl Db {
         )?;
         if n != 1 {
             return Err(DbError::NotFound("file"));
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    /// Ambil metadata LENGKAP satu file (kontrak `get_file_detail`).
+    pub fn get_file_full(&mut self, file_id: &str) -> Result<Option<FileRowFull>, DbError> {
+        let row = self
+            .conn()
+            .query_row(
+                "SELECT id, folder_id, name, size_bytes, is_encrypted, blake3_hash,
+                        sha256_hash, part_count, source_origin, is_trashed, mtime_ms
+                 FROM logical_files WHERE id = ?1",
+                [file_id],
+                |r| {
+                    Ok(FileRowFull {
+                        id: r.get(0)?,
+                        folder_id: r.get(1)?,
+                        name: r.get(2)?,
+                        size_bytes: r.get(3)?,
+                        is_encrypted: r.get::<_, i64>(4)? != 0,
+                        blake3_hash: r.get(5)?,
+                        sha256_hash: r.get(6)?,
+                        part_count: r.get(7)?,
+                        source_origin: r.get(8)?,
+                        is_trashed: r.get::<_, i64>(9)? != 0,
+                        mtime_ms: r.get(10)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(row)
+    }
+
+    /// Daftar part sebuah file terurut `part_index`.
+    pub fn list_parts(&mut self, file_id: &str) -> Result<Vec<PartRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT part_index, channel_id, plain_offset, plain_size_bytes
+             FROM file_parts WHERE logical_file_id = ?1 ORDER BY part_index",
+        )?;
+        let rows = stmt
+            .query_map([file_id], |r| {
+                Ok(PartRow {
+                    part_index: r.get(0)?,
+                    channel_id: r.get(1)?,
+                    plain_offset: r.get(2)?,
+                    plain_size_bytes: r.get(3)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Ambil satu folder (validasi + hasil `move_folder`).
+    pub fn get_folder(&mut self, folder_id: &str) -> Result<Option<FolderRow>, DbError> {
+        let row = self
+            .conn()
+            .query_row(
+                "SELECT id, parent_id, name, mtime_ms FROM folders WHERE id = ?1",
+                [folder_id],
+                |r| {
+                    Ok(FolderRow {
+                        id: r.get(0)?,
+                        parent_id: r.get(1)?,
+                        name: r.get(2)?,
+                        mtime_ms: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?;
+        Ok(row)
+    }
+
+    /// Pindahkan folder — Cek induk ada + DETEKSI SIKLUS (new_parent tak
+    /// boleh folder itu sendiri maupun keturunannya). File anak tetap
+    /// menempel pada folder (part & seluruh isi ikut secara struktural).
+    pub fn move_folder(
+        &mut self,
+        folder_id: &str,
+        new_parent_id: Option<&str>,
+    ) -> Result<(), DbError> {
+        if let Some(pid) = new_parent_id {
+            if pid == folder_id {
+                return Err(DbError::Conflict(
+                    "siklus: folder jadi induk dirinya".to_string(),
+                ));
+            }
+            let exists: Option<i64> = self
+                .conn()
+                .query_row("SELECT 1 FROM folders WHERE id = ?1", [pid], |_| Ok(1))
+                .optional()?;
+            if exists.is_none() {
+                return Err(DbError::NotFound("folder induk"));
+            }
+            // Naik dari new_parent ke atas; bila menemui folder_id → siklus.
+            let mut cursor: Option<String> = Some(pid.to_string());
+            let mut guard = 0u32;
+            while let Some(cur) = cursor {
+                if cur == folder_id {
+                    return Err(DbError::Conflict(
+                        "siklus: induk keturunan folder".to_string(),
+                    ));
+                }
+                guard += 1;
+                if guard > 10_000 {
+                    return Err(DbError::Conflict(
+                        "profunditas folder tak masuk akal".to_string(),
+                    ));
+                }
+                let parent: Option<String> = self
+                    .conn()
+                    .query_row(
+                        "SELECT parent_id FROM folders WHERE id = ?1",
+                        [cur.as_str()],
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .flatten();
+                cursor = parent;
+            }
+        }
+        let tx = self.conn_mut().transaction()?;
+        let n = tx.execute(
+            "UPDATE folders SET parent_id = ?2, mtime_ms = ?3 WHERE id = ?1",
+            params![folder_id, new_parent_id, now_ms()],
+        )?;
+        if n != 1 {
+            return Err(DbError::NotFound("folder"));
         }
         tx.commit()?;
         Ok(())
@@ -320,6 +551,27 @@ impl Db {
         Ok(out)
     }
 
+    /// Daftar folder dalam satu kelompok channel (urut nama).
+    pub fn list_folders_in_group(&mut self, group: &str) -> Result<Vec<FolderRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, parent_id, name, mtime_ms FROM folders
+             WHERE channel_group_id = ?1 ORDER BY name, id",
+        )?;
+        let rows = stmt.query_map([group], |r| {
+            Ok(FolderRow {
+                id: r.get(0)?,
+                parent_id: r.get(1)?,
+                name: r.get(2)?,
+                mtime_ms: r.get(3)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
     /// Cari FTS5 — token dibungkus aman (anti syntax error dari input bebas).
     pub fn search_fts(&mut self, query: &str) -> Result<Vec<(String, String)>, DbError> {
         let expr = fts_query(query);
@@ -437,6 +689,125 @@ impl Db {
             params![id, kind, state, now],
         )?;
         Ok(())
+    }
+
+    // ---- KV aplikasi (settings/sync_state) — dipakai facade drive-core ----
+
+    /// Baca `app_settings`.
+    pub fn get_setting(&mut self, key: &str) -> Result<Option<String>, DbError> {
+        use rusqlite::OptionalExtension;
+        let v = self
+            .conn()
+            .query_row(
+                "SELECT value FROM app_settings WHERE key = ?1",
+                [key],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?;
+        Ok(v)
+    }
+
+    /// Tulis `app_settings` (upsert).
+    pub fn set_setting(&mut self, key: &str, value: &str) -> Result<(), DbError> {
+        let now = now_ms();
+        self.conn().execute(
+            "INSERT INTO app_settings (key, value, updated_ms) VALUES (?1, ?2, ?3)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms",
+            params![key, value, now],
+        )?;
+        Ok(())
+    }
+
+    /// Baca `sync_state` (checkpoint sinkron).
+    pub fn get_sync_state(&mut self, key: &str) -> Result<Option<String>, DbError> {
+        use rusqlite::OptionalExtension;
+        let v = self
+            .conn()
+            .query_row("SELECT value FROM sync_state WHERE key = ?1", [key], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()?;
+        Ok(v)
+    }
+
+    /// Tulis `sync_state`.
+    pub fn set_sync_state(&mut self, key: &str, value: &str) -> Result<(), DbError> {
+        let now = now_ms();
+        self.conn().execute(
+            "INSERT INTO sync_state (key, value, updated_ms) VALUES (?1, ?2, ?3)
+             ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_ms = excluded.updated_ms",
+            params![key, value, now],
+        )?;
+        Ok(())
+    }
+
+    /// Daftar job transfer (terbaru dulu).
+    pub fn list_transfer_jobs(&mut self) -> Result<Vec<TransferJobRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, kind, state, file_id, total_bytes, done_bytes, last_error
+             FROM transfer_jobs ORDER BY created_at_ms DESC, id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(TransferJobRow {
+                id: r.get(0)?,
+                kind: r.get(1)?,
+                state: r.get(2)?,
+                file_id: r.get(3)?,
+                total_bytes: r.get(4)?,
+                done_bytes: r.get(5)?,
+                last_error: r.get(6)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Daftar tugas unduh (terbaru dulu).
+    pub fn list_download_tasks(&mut self) -> Result<Vec<DownloadTaskRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, source_kind, url, state, total_bytes, checksum_sha256
+             FROM download_tasks ORDER BY created_at_ms DESC, id",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(DownloadTaskRow {
+                id: r.get(0)?,
+                source_kind: r.get(1)?,
+                url: r.get(2)?,
+                state: r.get(3)?,
+                total_bytes: r.get(4)?,
+                checksum_sha256: r.get(5)?,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Daftar aturan backup (terbaru dulu).
+    pub fn list_backup_rules(&mut self) -> Result<Vec<BackupRuleRow>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT id, name, source_path, schedule, is_enabled
+             FROM backup_rules ORDER BY rowid DESC",
+        )?;
+        let rows = stmt.query_map([], |r| {
+            Ok(BackupRuleRow {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                source_path: r.get(2)?,
+                schedule: r.get(3)?,
+                is_enabled: r.get::<_, i32>(4)? != 0,
+            })
+        })?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
     }
 
     // ---- Bitmask resume 512 KiB (transfer_part_progress; ADR 0004 §4.2) ----

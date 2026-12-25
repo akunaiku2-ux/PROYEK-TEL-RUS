@@ -9,14 +9,14 @@ use std::sync::{Arc, Mutex};
 
 use tokio::sync::broadcast;
 
-use crate::config::DriveConfig;
-
+use crate::config::{DriveConfig, MasterKeyProvider};
 use crate::error::DriveError;
-
 use crate::events::EngineEvent;
+use crate::logger::RedactedRingLogger;
 
 /// Kapasitas kanal event (kontrak §0).
-const EVENT_CHANNEL_CAPACITY: usize = 256;
+/// Kapasitas bus event (bounded — §19.2).
+pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 
 /// Komponen yang diperiksa `self_check` (kontrak §13).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,10 +42,22 @@ pub struct SelfCheckReport {
 /// Engine — di-share sebagai `Arc`; semua method mengambil `&self` (kontrak §0).
 #[derive(Debug)]
 pub struct DriveEngine {
-    config: DriveConfig,
+    pub(crate) config: DriveConfig,
     shutdown: AtomicBool,
     /// `None` setelah `shutdown()` (kanal ditutup dengan drop sender).
     events: Mutex<Option<broadcast::Sender<EngineEvent>>>,
+    /// Database akun aktif (SQLCipher) — `None` bila belum supply master key.
+    pub(crate) db: Mutex<Option<drive_db::Db>>,
+    /// Keyring vault (TDKB/TDE1) akun aktif.
+    pub(crate) keyring: Mutex<Option<drive_crypto::DriveKeyring>>,
+    /// Pool bot in-memory (persistensi diwiring M4).
+    pub(crate) botpool: Mutex<drive_botpool::BotPool>,
+    /// Redacted ring logger (§17.4).
+    pub(crate) logger: Mutex<RedactedRingLogger>,
+    /// Akun aktif.
+    pub(crate) account_id: Mutex<Option<String>>,
+    /// Server stream loopback (lazy, §15).
+    pub(crate) stream: Mutex<Option<drive_stream::StreamServer>>,
 }
 
 impl DriveEngine {
@@ -55,11 +67,47 @@ impl DriveEngine {
         create_dir(&config.data_dir, "create data_dir")?;
         create_dir(&config.cache_dir, "create cache_dir")?;
         let (events, _rx) = broadcast::channel(EVENT_CHANNEL_CAPACITY);
+        // Kunci master: Internal → file `data_dir/master.key` (CSPRNG, 0600);
+        // External → platform memasok lewat `supply_master_key` (DB belum dibuka).
+        let mut db = None;
+        let mut account_id = None;
+        if config.master_key_provider == MasterKeyProvider::Internal {
+            let key = load_or_create_master_key(&config.data_dir)?;
+            let id = "default".to_string();
+            let opened = drive_db::Db::open_account(&config.data_dir, &id, &key).map_err(|e| {
+                DriveError::Database {
+                    message: e.to_string(),
+                }
+            })?;
+            db = Some(opened);
+            account_id = Some(id);
+        }
         Ok(Arc::new(DriveEngine {
             config,
             shutdown: AtomicBool::new(false),
             events: Mutex::new(Some(events)),
+            db: Mutex::new(db),
+            keyring: Mutex::new(None),
+            botpool: Mutex::new(drive_botpool::BotPool::new()),
+            logger: Mutex::new(RedactedRingLogger::default()),
+            account_id: Mutex::new(account_id),
+            stream: Mutex::new(None),
         }))
+    }
+
+    /// Pasok kunci master32-byte (mode `External`, kontrak §1) lalu buka DB
+    /// akun `default`. Kunci TIDAK pernah disimpan ulang di sini.
+    pub fn supply_master_key(&self, key: [u8; 32]) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        let id = "default".to_string();
+        let opened = drive_db::Db::open_account(&self.config.data_dir, &id, &key).map_err(|e| {
+            DriveError::Database {
+                message: e.to_string(),
+            }
+        })?;
+        *self.db.lock().unwrap_or_else(|p| p.into_inner()) = Some(opened);
+        *self.account_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(id);
+        Ok(())
     }
 
     /// Berlangganan bus event (kontrak §13): tidak pernah error; setelah `shutdown`
@@ -105,33 +153,110 @@ impl DriveEngine {
             },
             ComponentStatus {
                 name: "database".to_string(),
-                status: "not_wired".to_string(),
-                detail: "SQLCipher diwiring pada milestone M2".to_string(),
+                status: if self.db_open() { "ok" } else { "error" }.to_string(),
+                detail: if self.db_open() {
+                    format!("SQLCipher v{}", drive_db::SCHEMA_VERSION)
+                } else {
+                    "belum dibuka (supply_master_key untuk mode External)".to_string()
+                },
             },
             ComponentStatus {
                 name: "mtproto".to_string(),
                 status: "not_wired".to_string(),
-                detail: "mtproto-client diwiring pada milestone M1".to_string(),
+                detail: "transport DC disambungkan pada milestone integrasi (M4)".to_string(),
+            },
+            ComponentStatus {
+                name: "logger".to_string(),
+                status: "ok".to_string(),
+                detail: "redacted ring aktif (§17.4)".to_string(),
             },
         ];
-        let ok = data_dir_writable && cache_dir_writable;
+        let db_open = self.db_open();
+        let ok = data_dir_writable && cache_dir_writable && db_open;
         Ok(SelfCheckReport {
             ok,
             engine_version: env!("CARGO_PKG_VERSION").to_string(),
-            schema_version: 0,
+            schema_version: drive_db::SCHEMA_VERSION,
             data_dir_writable,
             cache_dir_writable,
-            db_open: false,
+            db_open,
             components,
         })
     }
 
-    fn ensure_running(&self) -> Result<(), DriveError> {
+    /// Apakah DB akun aktif terbuka?
+    pub(crate) fn db_open(&self) -> bool {
+        self.db.lock().unwrap_or_else(|p| p.into_inner()).is_some()
+    }
+
+    /// Bantu: kunci DB aktif sebagai `&mut Db`.
+    pub(crate) fn with_db<T>(
+        &self,
+        f: impl FnOnce(&mut drive_db::Db) -> Result<T, DriveError>,
+    ) -> Result<T, DriveError> {
+        self.ensure_running()?;
+        let mut guard = self.db.lock().unwrap_or_else(|p| p.into_inner());
+        let db = guard.as_mut().ok_or(DriveError::KeyUnavailable {
+            alias: "database".to_string(),
+        })?;
+        f(db)
+    }
+
+    pub(crate) fn ensure_running(&self) -> Result<(), DriveError> {
         if self.shutdown.load(Ordering::SeqCst) {
             return Err(DriveError::Shutdown);
         }
         Ok(())
     }
+}
+
+/// Muat/buat kunci master32 byte di `data_dir/master.key` (mode Internal).
+pub(crate) fn load_or_create_master_key(data_dir: &Path) -> Result<[u8; 32], DriveError> {
+    let path = data_dir.join("master.key");
+    if path.exists() {
+        let bytes = std::fs::read(&path).map_err(|e| DriveError::Io {
+            operation: "read master.key".to_string(),
+            message: e.to_string(),
+        })?;
+        if bytes.len() != 32 {
+            return Err(DriveError::IntegrityCheckFailed {
+                context: "master.key bukan 32 byte".to_string(),
+            });
+        }
+        let mut key = [0u8; 32];
+        key.copy_from_slice(&bytes);
+        return Ok(key);
+    }
+    let mut key = [0u8; 32];
+    getrandom_fill(&mut key)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(&path, key).map_err(|e| DriveError::Io {
+            operation: "tulis master.key".to_string(),
+            message: e.to_string(),
+        })?;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).map_err(|e| {
+            DriveError::Io {
+                operation: "chmod master.key".to_string(),
+                message: e.to_string(),
+            }
+        })?;
+    }
+    #[cfg(not(unix))]
+    std::fs::write(&path, key).map_err(|e| DriveError::Io {
+        operation: "tulis master.key".to_string(),
+        message: e.to_string(),
+    })?;
+    Ok(key)
+}
+
+/// CSPRNG OS (`getrandom` — cross-platform, audit-only dependency).
+fn getrandom_fill(buf: &mut [u8]) -> Result<(), DriveError> {
+    getrandom::fill(buf).map_err(|e| DriveError::Io {
+        operation: "entropy".to_string(),
+        message: e.to_string(),
+    })
 }
 
 fn create_dir(dir: &Path, operation: &str) -> Result<(), DriveError> {

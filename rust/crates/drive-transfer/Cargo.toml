@@ -5,3 +5,14 @@ edition = "2024"
 rust-version = "1.100.1"
 publish = false
 description = "Perencana chunk, resume bitmask 512 KiB, rollover channel, verifikasi."
+
+[dependencies]
+blake3 = "=1.8.9"
+drive-crypto = { path = "../drive-crypto" }
+drive-db = { path = "../drive-db" }
+getrandom = "=0.4.4"
+sha2 = "=0.11.3"
+thiserror = "=2.0.21"
+
+[dev-dependencies]
+tempfile = "=3.27.0"
