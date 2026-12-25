@@ -22,7 +22,7 @@ pub use dto::{
     AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
     FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
-pub use engine::{ComponentStatus, DriveEngine, SelfCheckReport};
+pub use engine::{ComponentStatus, DriveEngine, EVENT_CHANNEL_CAPACITY, SelfCheckReport};
 pub use error::{DriveError, ErrorCode};
 pub use events::{AuthState, CacheCategory, EngineEvent, SecurityWarningKind, TransferKind};
 pub use logger::{LogLevel, RedactedRingLogger};
