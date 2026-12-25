@@ -805,7 +805,10 @@ fn srp_expected_m1(a_bytes: &[u8], prime: &num_bigint::BigUint) -> Result<[u8; 3
     u_hasher.update(num256(&big_b));
     let u: [u8; 32] = u_hasher.finalize().into();
     let u_int = num_bigint::BigUint::from_bytes_be(&u);
-    let s_int = a_int.modpow(&(v + u_int * x_int), prime);
+    // S = A^b * v^(u*b) mod p — bentuk server yang setara dengan
+    // S klien (B-k*v)^(a+u*x) untuk B = k*v + g^b (terverifikasi).
+    let b_int = num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET);
+    let s_int = (a_int.modpow(&b_int, prime) * v.modpow(&(&u_int * &b_int), prime)) % prime;
     let session_key = sha256_of(&num256(&s_int));
     let mut head = sha256_of(&num256(prime));
     let g_hash = sha256_of(&num256(&g));
