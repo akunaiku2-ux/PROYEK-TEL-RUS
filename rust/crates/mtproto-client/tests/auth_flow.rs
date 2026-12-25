@@ -106,8 +106,7 @@ async fn auth_telepon_kode_2fa_terhadap_mock() {
         assert!(info.has_password);
         assert_eq!(info.srp_id, Some(424_242));
         let current_b = info.current_b.expect("srp_B ada");
-        let PasswordAlgo::Sha256Pbkdf2ModPow { salt1, salt2, g, p } =
-            info.algo.expect("algo ada")
+        let PasswordAlgo::Sha256Pbkdf2ModPow { salt1, salt2, g, p } = info.algo.expect("algo ada")
         else {
             panic!("algo SRP tak terduga");
         };
@@ -135,5 +134,8 @@ async fn auth_telepon_kode_2fa_terhadap_mock() {
     }
 
     drop(driver);
-    handle.join().expect("thread mock selesai").expect("mock tanpa error");
+    handle
+        .join()
+        .expect("thread mock selesai")
+        .expect("mock tanpa error");
 }

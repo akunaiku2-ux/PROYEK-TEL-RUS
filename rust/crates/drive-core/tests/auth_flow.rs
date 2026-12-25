@@ -10,9 +10,7 @@ mod common;
 use std::time::Duration;
 
 use common::{AUTH_FLOW_PASSWORD, Scenario, spawn_mock};
-use drive_core::{
-    AuthState, DriveConfig, DriveEngine, DriveError, EngineEvent, MasterKeyProvider,
-};
+use drive_core::{AuthState, DriveConfig, DriveEngine, DriveError, EngineEvent, MasterKeyProvider};
 use tempfile::TempDir;
 
 fn cfg(root: &std::path::Path) -> DriveConfig {
@@ -27,13 +25,10 @@ fn cfg(root: &std::path::Path) -> DriveConfig {
 }
 
 /// Tunggu event `AuthStateChanged` berikutnya dengan batas waktu.
-async fn next_auth_state(
-    rx: &mut tokio::sync::broadcast::Receiver<EngineEvent>,
-) -> AuthState {
+async fn next_auth_state(rx: &mut tokio::sync::broadcast::Receiver<EngineEvent>) -> AuthState {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     loop {
-        let Some(remaining) = deadline.checked_duration_since(tokio::time::Instant::now())
-        else {
+        let Some(remaining) = deadline.checked_duration_since(tokio::time::Instant::now()) else {
             panic!("event auth tidak tiba dalam 20 dtk");
         };
         let event = tokio::time::timeout(remaining, rx.recv())
