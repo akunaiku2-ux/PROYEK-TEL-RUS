@@ -321,6 +321,16 @@ fn dispatch(
                 let _ = r.send(Ok(()));
             }
         }
+        // Engine mengirim ulang dengan msg_id baru — pindahkan sender
+        // pending ke kunci baru agar respons akhir terkorelasi.
+        Event::MessageResent {
+            old_msg_id,
+            new_msg_id,
+        } => {
+            if let Some(sender) = pending.remove(&old_msg_id) {
+                pending.insert(new_msg_id, sender);
+            }
+        }
         Event::RpcResult { req_msg_id, body } => {
             if let Some(sender) = pending.remove(&req_msg_id) {
                 let _ = sender.send(Ok(body));
