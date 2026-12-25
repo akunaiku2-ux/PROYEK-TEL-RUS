@@ -131,9 +131,7 @@ impl DriveEngine {
                 reason: format!("setelan tak dikenal: {key}"),
             });
         }
-        if key == "mtproto_keyring_json"
-            && mtproto_core::rsa::Keyring::from_json(value).is_err()
-        {
+        if key == "mtproto_keyring_json" && mtproto_core::rsa::Keyring::from_json(value).is_err() {
             return Err(DriveError::InvalidArgument {
                 field: "value".to_string(),
                 reason: "mtproto_keyring_json bukan Keyring JSON valid".to_string(),
@@ -1097,14 +1095,12 @@ impl DriveEngine {
         let keyring_json =
             self.with_db(|db| db.get_setting("mtproto_keyring_json").map_err(db_msg))?;
         let keyring = match keyring_json {
-            Some(json) => {
-                mtproto_core::rsa::Keyring::from_json(&json).map_err(|_| {
-                    DriveError::InvalidArgument {
-                        field: "mtproto_keyring_json".to_string(),
-                        reason: "setting keyring tidak valid".to_string(),
-                    }
-                })?
-            }
+            Some(json) => mtproto_core::rsa::Keyring::from_json(&json).map_err(|_| {
+                DriveError::InvalidArgument {
+                    field: "mtproto_keyring_json".to_string(),
+                    reason: "setting keyring tidak valid".to_string(),
+                }
+            })?,
             None => mtproto_core::rsa::Keyring::production().clone(),
         };
         let stored = self.with_db(|db| db.load_session(dc_id).map_err(db_msg))?;

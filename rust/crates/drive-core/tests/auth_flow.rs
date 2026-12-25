@@ -15,8 +15,7 @@ use tempfile::TempDir;
 
 /// Keyring publik fixture mock (sama dengan mtproto-client tests) —
 /// bukan rahasia; mock mendekripsi dengan kunci privat pasangannya.
-const KEYRING_JSON: &str =
-    include_str!("../../mtproto-client/tests/fixtures/mock_rsa_key.json");
+const KEYRING_JSON: &str = include_str!("../../mtproto-client/tests/fixtures/mock_rsa_key.json");
 
 fn cfg(root: &std::path::Path) -> DriveConfig {
     DriveConfig {
