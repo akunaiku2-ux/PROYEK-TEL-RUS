@@ -1043,12 +1043,12 @@ impl DriveEngine {
     fn dc_endpoint(&self, dc_id: i32) -> Result<std::net::SocketAddr, DriveError> {
         let override_addr = self.with_db(|db| db.get_setting("dc_addr").map_err(db_msg))?;
         match override_addr {
-            Some(s) => s.parse::<std::net::SocketAddr>().map_err(|_| {
-                DriveError::InvalidArgument {
+            Some(s) => s
+                .parse::<std::net::SocketAddr>()
+                .map_err(|_| DriveError::InvalidArgument {
                     field: "dc_addr".to_string(),
                     reason: "setting dc_addr bukan host:port valid".to_string(),
-                }
-            }),
+                }),
             None => mtproto_client::transport::default_dc_addr(dc_id).ok_or_else(|| {
                 DriveError::Network {
                     message: format!("DC{dc_id} tidak dikenal"),
@@ -1059,9 +1059,7 @@ impl DriveEngine {
 
     /// Ambil driver yang hidup, atau buat baru: restore sesi tersimpan
     /// (bila ada & diterima) selain itu handshake penuh ke DC2.
-    async fn ensure_transport(
-        &self,
-    ) -> Result<Arc<mtproto_client::DcDriver>, DriveError> {
+    async fn ensure_transport(&self) -> Result<Arc<mtproto_client::DcDriver>, DriveError> {
         self.ensure_running()?;
         {
             let guard = self.transport.lock().unwrap_or_else(|p| p.into_inner());
@@ -1084,8 +1082,8 @@ impl DriveEngine {
             Some(row) => {
                 let mut auth_key = [0u8; 256];
                 auth_key.copy_from_slice(&row.auth_key);
-                let sid_bytes = mtproto_client::transport::csprng_bytes(8)
-                    .map_err(Self::map_client_error)?;
+                let sid_bytes =
+                    mtproto_client::transport::csprng_bytes(8).map_err(Self::map_client_error)?;
                 let mut sid = [0u8; 8];
                 sid.copy_from_slice(&sid_bytes);
                 let session = mtproto_client::StoredSession {
@@ -1130,15 +1128,8 @@ impl DriveEngine {
     }
 
     /// Persistensikan sesi hidup driver ke DB (bila handshake selesai).
-    async fn persist_session(
-        &self,
-        driver: &mtproto_client::DcDriver,
-    ) -> Result<(), DriveError> {
-        let Some(session) = driver
-            .session()
-            .await
-            .map_err(Self::map_client_error)?
-        else {
+    async fn persist_session(&self, driver: &mtproto_client::DcDriver) -> Result<(), DriveError> {
+        let Some(session) = driver.session().await.map_err(Self::map_client_error)? else {
             return Ok(());
         };
         self.with_db(|db| {
@@ -1229,8 +1220,8 @@ impl DriveEngine {
             });
         }
         let driver = self.ensure_transport().await?;
-        let body = mtproto_client::rpc::account_get_password_body()
-            .map_err(Self::map_client_error)?;
+        let body =
+            mtproto_client::rpc::account_get_password_body().map_err(Self::map_client_error)?;
         let resp = driver.call(body).await.map_err(Self::map_client_error)?;
         let info = mtproto_client::rpc::parse_password(&resp).map_err(Self::map_client_error)?;
         if !info.has_password {
@@ -1238,26 +1229,20 @@ impl DriveEngine {
             self.set_auth_state(AuthState::Authorized);
             return Ok(());
         }
-        let (Some(srp_id), Some(current_b), Some(algo)) =
-            (info.srp_id, info.current_b, info.algo)
+        let (Some(srp_id), Some(current_b), Some(algo)) = (info.srp_id, info.current_b, info.algo)
         else {
             return Err(DriveError::Network {
                 message: "respons account.Password tidak lengkap".to_string(),
             });
         };
-        let mtproto_client::rpc::PasswordAlgo::Sha256Pbkdf2ModPow {
-            salt1,
-            salt2,
-            g,
-            p,
-        } = algo
+        let mtproto_client::rpc::PasswordAlgo::Sha256Pbkdf2ModPow { salt1, salt2, g, p } = algo
         else {
             return Err(DriveError::Network {
                 message: "algoritma SRP server tidak dikenal".to_string(),
             });
         };
-        let a_bytes = mtproto_client::transport::csprng_bytes(32)
-            .map_err(Self::map_client_error)?;
+        let a_bytes =
+            mtproto_client::transport::csprng_bytes(32).map_err(Self::map_client_error)?;
         let derivs = mtproto_core::srp::client_derivatives(
             password.as_bytes(),
             &salt1,
