@@ -366,9 +366,7 @@ async fn run_actor(
     });
 
     let mut pending: PendingMap = HashMap::new();
-    if already_ready
-        && let Some(r) = ready.take()
-    {
+    if already_ready && let Some(r) = ready.take() {
         let _ = r.send(Ok(()));
     }
 
