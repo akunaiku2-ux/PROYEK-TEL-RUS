@@ -39,7 +39,8 @@ fn set_primary_dan_rollover_baca_kembali() {
     let rows = db.list_channels().expect("list");
     assert_eq!(rows.iter().filter(|r| r.is_primary).count(), 1);
     assert!(rows.iter().find(|r| r.id == b.id).expect("b").is_primary);
-    db.update_channel_rollover(&a.id, false, 70).expect("rollover");
+    db.update_channel_rollover(&a.id, false, 70)
+        .expect("rollover");
     let a2 = db.channel_by_id(&a.id).expect("baca a");
     assert!(!a2.rollover_enabled);
     assert_eq!(a2.rollover_threshold_pct, 70);

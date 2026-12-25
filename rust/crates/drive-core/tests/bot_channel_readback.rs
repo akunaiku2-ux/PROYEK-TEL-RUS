@@ -17,7 +17,9 @@ fn cfg(root: &std::path::Path) -> DriveConfig {
 #[tokio::test]
 async fn bot_rate_terbaca_dan_dapat_diubah() {
     let tmp = tempfile::tempdir().expect("tempdir");
-    let e = DriveEngine::initialize(cfg(tmp.path())).await.expect("init");
+    let e = DriveEngine::initialize(cfg(tmp.path()))
+        .await
+        .expect("init");
     e.bot_add("bot-1".into(), "balanced".into()).expect("add");
     let bots = e.list_bots().expect("list");
     assert_eq!(bots.len(), 1);
@@ -41,7 +43,9 @@ async fn bot_rate_terbaca_dan_dapat_diubah() {
 #[tokio::test]
 async fn channel_crud_dan_rollover_baca_kembali() {
     let tmp = tempfile::tempdir().expect("tempdir");
-    let e = DriveEngine::initialize(cfg(tmp.path())).await.expect("init");
+    let e = DriveEngine::initialize(cfg(tmp.path()))
+        .await
+        .expect("init");
     assert!(e.list_channels().expect("list kosong").is_empty());
 
     let utama = e
@@ -76,13 +80,15 @@ async fn channel_crud_dan_rollover_baca_kembali() {
     assert_eq!(u.rollover_threshold_pct, 70);
 
     // Validasi kontrak.
-    assert!(e
-        .create_storage_channel("  ".into(), String::new())
-        .is_err());
+    assert!(
+        e.create_storage_channel("  ".into(), String::new())
+            .is_err()
+    );
     assert!(e.set_primary_channel("hantu".into()).is_err());
-    assert!(e
-        .update_channel_rollover(utama.channel_id.clone(), true, 10)
-        .is_err());
+    assert!(
+        e.update_channel_rollover(utama.channel_id.clone(), true, 10)
+            .is_err()
+    );
     assert!(e.update_channel_rollover("hantu".into(), true, 80).is_err());
     e.shutdown().await;
 }

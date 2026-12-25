@@ -51,9 +51,8 @@ const COLS: &str = "id, title, is_primary, capacity_bytes, used_bytes, \
 impl Db {
     /// Semua channel — primer lebih dulu, lalu judul.
     pub fn list_channels(&mut self) -> Result<Vec<ChannelRow>, DbError> {
-        let sql = format!(
-            "SELECT {COLS} FROM storage_channels ORDER BY is_primary DESC, title ASC"
-        );
+        let sql =
+            format!("SELECT {COLS} FROM storage_channels ORDER BY is_primary DESC, title ASC");
         let mut stmt = self.conn().prepare(&sql)?;
         let rows = stmt.query_map([], row_from)?;
         let mut out = Vec::new();
@@ -130,11 +129,7 @@ impl Db {
             "UPDATE storage_channels
              SET auto_rollover_enabled = ?1, rollover_threshold_pct = ?2
              WHERE id = ?3",
-            params![
-                i32::from(enabled),
-                i64::from(threshold_pct),
-                channel_id
-            ],
+            params![i32::from(enabled), i64::from(threshold_pct), channel_id],
         )?;
         if n == 0 {
             return Err(DbError::NotFound("channel"));

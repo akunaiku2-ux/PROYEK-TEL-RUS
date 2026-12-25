@@ -14,7 +14,9 @@ use drive_core::{DriveEngine, DriveError};
 use crate::error::DriveFfiException;
 use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
-use crate::records::{FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo};
+use crate::records::{
+    FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
+};
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
 use crate::records::{FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32};
@@ -305,7 +307,11 @@ impl EngineHandle {
         interval_ms: u64,
         burst: u32,
     ) -> Result<(), DriveFfiException> {
-        ffi_guard(|| ffi(self.engine.update_bot_rate_limit(bot_id, interval_ms, burst)))
+        ffi_guard(|| {
+            ffi(self
+                .engine
+                .update_bot_rate_limit(bot_id, interval_ms, burst))
+        })
     }
 
     // ---------- Channel (kontrak §3) ----------
@@ -336,7 +342,8 @@ impl EngineHandle {
         threshold_pct: u32,
     ) -> Result<(), DriveFfiException> {
         ffi_guard(|| {
-            ffi(self.engine
+            ffi(self
+                .engine
                 .update_channel_rollover(channel_id, enabled, threshold_pct))
         })
     }
