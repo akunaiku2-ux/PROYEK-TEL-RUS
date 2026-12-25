@@ -338,13 +338,13 @@ fn dispatch(
 
 async fn run_actor(
     mut engine: Engine,
-    mut stream: TcpStream,
+    stream: TcpStream,
     mode: FrameMode,
     mut cmd_rx: mpsc::Receiver<Cmd>,
     mut ready: Option<oneshot::Sender<Result<(), ClientError>>>,
 ) {
     let already_ready = engine.is_ready();
-    let (mut rd, mut wr) = stream.split();
+    let (mut rd, mut wr) = tokio::io::split(stream);
     // Tugas pembaca terpisah: membaca frame tidak boleh dibatalkan
     // `select!` di tengah jalan (byte header yang sudah terbaca akan
     // hilang dan framing rusak permanen).
