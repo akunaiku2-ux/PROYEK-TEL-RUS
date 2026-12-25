@@ -32,7 +32,10 @@ async fn next_auth_state(
 ) -> AuthState {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     loop {
-        let remaining = deadline - tokio::time::Instant::now();
+        let Some(remaining) = deadline.checked_duration_since(tokio::time::Instant::now())
+        else {
+            panic!("event auth tidak tiba dalam 20 dtk");
+        };
         let event = tokio::time::timeout(remaining, rx.recv())
             .await
             .expect("event auth tiba sebelum timeout")
