@@ -120,11 +120,19 @@ impl DriveEngine {
             "auto_sync",
             "locale",
             "log_level",
+            // Override endpoint DC (Test DC/mock loopback) — bukan rahasia.
+            "dc_addr",
         ];
         if !KNOWN.contains(&key) {
             return Err(DriveError::InvalidArgument {
                 field: "key".to_string(),
                 reason: format!("setelan tak dikenal: {key}"),
+            });
+        }
+        if key == "dc_addr" && value.parse::<std::net::SocketAddr>().is_err() {
+            return Err(DriveError::InvalidArgument {
+                field: "value".to_string(),
+                reason: "dc_addr harus host:port valid".to_string(),
             });
         }
         if key == "rate_preset" && !["gentle", "balanced", "fast"].contains(&value) {
