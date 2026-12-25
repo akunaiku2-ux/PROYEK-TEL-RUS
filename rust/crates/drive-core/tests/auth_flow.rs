@@ -13,6 +13,11 @@ use common::{AUTH_FLOW_PASSWORD, Scenario, spawn_mock};
 use drive_core::{AuthState, DriveConfig, DriveEngine, DriveError, EngineEvent, MasterKeyProvider};
 use tempfile::TempDir;
 
+/// Keyring publik fixture mock (sama dengan mtproto-client tests) —
+/// bukan rahasia; mock mendekripsi dengan kunci privat pasangannya.
+const KEYRING_JSON: &str =
+    include_str!("../../mtproto-client/tests/fixtures/mock_rsa_key.json");
+
 fn cfg(root: &std::path::Path) -> DriveConfig {
     DriveConfig {
         data_dir: root.join("data"),
@@ -56,6 +61,9 @@ async fn auth_telepon_kode_2fa_end_to_end() {
     engine
         .set_setting("dc_addr", &addr.to_string())
         .expect("override dc_addr ke mock");
+    engine
+        .set_setting("mtproto_keyring_json", KEYRING_JSON)
+        .expect("keyring fixture mock");
 
     engine
         .start_phone_login("+628123456789".to_string())

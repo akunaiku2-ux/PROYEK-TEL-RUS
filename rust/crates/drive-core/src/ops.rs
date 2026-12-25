@@ -122,11 +122,21 @@ impl DriveEngine {
             "log_level",
             // Override endpoint DC (Test DC/mock loopback) — bukan rahasia.
             "dc_addr",
+            // Keyring RSA publik kustom (Test DC/mock) — bukan rahasia.
+            "mtproto_keyring_json",
         ];
         if !KNOWN.contains(&key) {
             return Err(DriveError::InvalidArgument {
                 field: "key".to_string(),
                 reason: format!("setelan tak dikenal: {key}"),
+            });
+        }
+        if key == "mtproto_keyring_json"
+            && mtproto_core::rsa::Keyring::from_json(value).is_err()
+        {
+            return Err(DriveError::InvalidArgument {
+                field: "value".to_string(),
+                reason: "mtproto_keyring_json bukan Keyring JSON valid".to_string(),
             });
         }
         if key == "dc_addr" && value.parse::<std::net::SocketAddr>().is_err() {
@@ -1084,7 +1094,19 @@ impl DriveEngine {
             system_version: std::env::consts::OS.to_string(),
             app_version: self.config.app_version.clone(),
         };
-        let keyring = mtproto_core::rsa::Keyring::production().clone();
+        let keyring_json =
+            self.with_db(|db| db.get_setting("mtproto_keyring_json").map_err(db_msg))?;
+        let keyring = match keyring_json {
+            Some(json) => {
+                mtproto_core::rsa::Keyring::from_json(&json).map_err(|_| {
+                    DriveError::InvalidArgument {
+                        field: "mtproto_keyring_json".to_string(),
+                        reason: "setting keyring tidak valid".to_string(),
+                    }
+                })?
+            }
+            None => mtproto_core::rsa::Keyring::production().clone(),
+        };
         let stored = self.with_db(|db| db.load_session(dc_id).map_err(db_msg))?;
         let driver = match stored {
             Some(row) => {
