@@ -5,7 +5,8 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
-    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
+    AccountInfo, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
+    EngineSettings, FileInfo,
     FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
@@ -652,6 +653,9 @@ impl DriveEngine {
                 state: w.state.as_str().to_string(),
                 admin_count: 0,
                 rate_preset: format!("{:?}", w.preset).to_lowercase(),
+                rate_interval_ms: w.bucket.rate_interval_ms,
+                rate_burst: w.bucket.burst,
+                cooldown_until_ms: w.cooldown_until_ms,
             })
             .collect())
     }
@@ -694,6 +698,121 @@ impl DriveEngine {
                 id: bot_id,
             })?;
         Ok(())
+    }
+
+    /// Ubah rate-limit worker (kontrak §4, issue #9) — nilai terbaca
+    /// kembali lewat `list_bots`. Rentang: interval 10..=10_000 ms,
+    /// burst 1..=1000.
+    pub fn update_bot_rate_limit(
+        &self,
+        bot_id: String,
+        interval_ms: u64,
+        burst: u32,
+    ) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        if !(10..=10_000).contains(&interval_ms) {
+            return Err(DriveError::InvalidArgument {
+                field: "interval_ms".to_string(),
+                reason: "10..=10000 ms".to_string(),
+            });
+        }
+        if !(1..=1000).contains(&burst) {
+            return Err(DriveError::InvalidArgument {
+                field: "burst".to_string(),
+                reason: "1..=1000".to_string(),
+            });
+        }
+        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        pool.update_rate_limit(&bot_id, interval_ms, burst)
+            .map_err(|_| DriveError::NotFound {
+                kind: "bot".to_string(),
+                id: bot_id,
+            })
+    }
+
+    // ---------- Channel (kontrak §3) ----------
+
+    /// Daftar channel penyimpan — baca-kembali penuh (issue #9).
+    pub fn list_channels(&self) -> Result<Vec<ChannelInfo>, DriveError> {
+        self.with_db(|db| {
+            let rows = db.list_channels().map_err(db_err)?;
+            Ok(rows
+                .into_iter()
+                .map(|r| ChannelInfo {
+                    channel_id: r.id,
+                    title: r.title,
+                    is_primary: r.is_primary,
+                    capacity_bytes: r.capacity_bytes,
+                    used_bytes: r.used_bytes,
+                    part_limit: r.part_limit,
+                    rollover_enabled: r.rollover_enabled,
+                    rollover_threshold_pct: r.rollover_threshold_pct,
+                })
+                .collect())
+        })
+    }
+
+    /// Buat channel penyimpan lokal (kontrak §3). Pembuatan channel
+    /// Telegram aktif di server menunggu transport DC tersambung
+    /// (batasan v1.0.0); baris lokal langsung dapat dikelola penuh.
+    /// Judul 1..=128 karakter setelah trim.
+    pub fn create_storage_channel(
+        &self,
+        title: String,
+        about: String,
+    ) -> Result<ChannelInfo, DriveError> {
+        self.ensure_running()?;
+        let title = title.trim().to_string();
+        if !(1..=128).contains(&title.chars().count()) {
+            return Err(DriveError::InvalidArgument {
+                field: "title".to_string(),
+                reason: "1..=128 karakter".to_string(),
+            });
+        }
+        if about.chars().count() > 512 {
+            return Err(DriveError::InvalidArgument {
+                field: "about".to_string(),
+                reason: "maks 512 karakter".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            let r = db.insert_channel(&title, &about).map_err(db_err)?;
+            Ok(ChannelInfo {
+                channel_id: r.id,
+                title: r.title,
+                is_primary: r.is_primary,
+                capacity_bytes: r.capacity_bytes,
+                used_bytes: r.used_bytes,
+                part_limit: r.part_limit,
+                rollover_enabled: r.rollover_enabled,
+                rollover_threshold_pct: r.rollover_threshold_pct,
+            })
+        })
+    }
+
+    /// Tetapkan channel primer — tepat satu primer aktif (kontrak §3).
+    pub fn set_primary_channel(&self, channel_id: String) -> Result<(), DriveError> {
+        self.with_db(|db| db.set_primary_channel(&channel_id).map_err(db_err))
+    }
+
+    /// Ubah rollover channel (kontrak §3, issue #9) — ambang 50..=95 persen.
+    pub fn update_channel_rollover(
+        &self,
+        channel_id: String,
+        enabled: bool,
+        threshold_pct: u32,
+    ) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        if !(50..=95).contains(&threshold_pct) {
+            return Err(DriveError::InvalidArgument {
+                field: "threshold_pct".to_string(),
+                reason: "50..=95 persen".to_string(),
+            });
+        }
+        self.with_db(|db| {
+            db.update_channel_rollover(&channel_id, enabled, threshold_pct)
+                .map_err(db_err)
+        })
     }
 
     // ---------- Transfer / unduh / sync / backup (query §6–§8, §10) ----------

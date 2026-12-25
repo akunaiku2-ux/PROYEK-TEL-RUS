@@ -22,7 +22,7 @@ pub const EVENT_CHANNEL_CAPACITY: usize = 256;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ComponentStatus {
     pub name: String,
-    /// `ok` | `error` | `not_wired` (status jujur, lihat §26.3 Master Prompt).
+    /// `ok` | `error` (status jujur, lihat §26.3 Master Prompt).
     pub status: String,
     pub detail: String,
 }
@@ -162,8 +162,9 @@ impl DriveEngine {
             },
             ComponentStatus {
                 name: "mtproto".to_string(),
-                status: "not_wired".to_string(),
-                detail: "transport DC disambungkan pada milestone integrasi (M4)".to_string(),
+                status: "error".to_string(),
+                detail: "transport MTProto belum tersambung ke DC — method auth/network mengembalikan DriveError::Network eksplisit (batasan v1.0.0; lihat laporan akhir)"
+                    .to_string(),
             },
             ComponentStatus {
                 name: "logger".to_string(),

@@ -151,11 +151,11 @@ dependencies = [
 
 [[package]]
 name = "drive-botpool"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "tempfile",
  "thiserror",
@@ -164,19 +164,19 @@ dependencies = [
 
 [[package]]
 name = "drive-crypto"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-db"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-downloader"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-ffi"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "drive-core",
  "uniffi",
@@ -184,19 +184,19 @@ dependencies = [
 
 [[package]]
 name = "drive-preview"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-stream"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-sync"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "drive-transfer"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "equivalent"
@@ -319,11 +319,11 @@ checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
 
 [[package]]
 name = "mtproto-client"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "mtproto-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "aes",
  "flate2",
@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "tl-codegen"
-version = "0.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "tokio"
