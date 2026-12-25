@@ -140,7 +140,7 @@ fn live_engine_shows_missing_functions_instead_of_data() {
     assert!(!b.sees("sample-photo.jpg"));
     b.save("live-Files");
     b.go(Screen::Diagnostics);
-    assert!(b.sees("Not connected yet"));
+    assert!(b.sees("Failed"));
     assert!(b.sees("Telegram connection"));
     assert!(!b.sees("mtproto"));
     b.save("live-Diagnostics");

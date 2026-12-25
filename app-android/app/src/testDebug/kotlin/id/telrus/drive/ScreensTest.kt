@@ -54,7 +54,9 @@ import id.telrus.drive.core.Secret
 import id.telrus.drive.core.Transfer
 import id.telrus.drive.core.TransferSource
 import id.telrus.drive.core.TransferState
+import id.telrus.drive.core.UiError
 import id.telrus.drive.core.UniFFIEngineGateway
+import id.telrus.drive.core.textRes
 import id.telrus.drive.platform.AppSettings
 import id.telrus.drive.platform.ThemeMode
 import id.telrus.drive.ui.AppShell
@@ -585,6 +587,25 @@ class FlowTest {
     }
 
     @Test
+    fun `not-found notice shows the localized recovery instruction`() = with(open(Route.PROXY)) {
+        val errorText = UiError(ErrorCode.NotFound).textRes
+        store.notify(Effect.Notify(errorText, error = true))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(errorText)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(text(errorText)).assertIsDisplayed()
+        shot("flow-error-not-found")
+        Unit
+    }
+
+    @Test
+    fun `conflict notice shows the localized recovery instruction`() = with(open(Route.PROXY)) {
+        val errorText = UiError(ErrorCode.Conflict).textRes
+        store.notify(Effect.Notify(errorText, error = true))
+        rule.waitUntil(5_000) { rule.onAllNodesWithText(text(errorText)).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(text(errorText)).assertIsDisplayed()
+        Unit
+    }
+
+    @Test
     fun `magnet from another app is shown for review and not started`() {
         val gateway = FakeGateway()
         gateway.answer(Query.Transfers, emptyList())
@@ -665,6 +686,17 @@ class FlowTest {
         rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText("engine wrote this", substring = true))
         rule.onNodeWithText("engine wrote this", substring = true).assertIsDisplayed()
         assertTrue(session.store.state.value.log.none { "engine wrote this" in it.text })
+    }
+
+    @Test
+    fun `diagnostics disclose when the engine log is limited`() {
+        val gateway = FakeGateway()
+        gateway.answer(Query.EngineLog, List(108) { id.telrus.drive.core.LogLine(NOW + it, "engine line $it") })
+        val session = open(Route.DIAGNOSTICS, gateway)
+
+        val note = session.text(R.string.diag_logs_limited, 100, 108)
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(hasText(note))
+        rule.onNodeWithText(note).assertIsDisplayed()
     }
 
     @Test

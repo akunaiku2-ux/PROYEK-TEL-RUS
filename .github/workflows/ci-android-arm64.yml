@@ -180,12 +180,22 @@ jobs:
           LOG_DIR: /tmp/android-logs
         run: |
           python3 - <<'PY'
-          import json, os, pathlib, subprocess
+          import glob, json, os, pathlib, subprocess, xml.etree.ElementTree as ET
           parts = []
           for name in ['sdk', 'native', 'strings', 'test', 'lint', 'release', 'apk']:
               file = pathlib.Path(os.environ["LOG_DIR"], name + ".log")
               if file.exists():
                   parts.append(f"## {name}\n```\n{file.read_text(encoding='utf-8', errors='replace')[-7000:]}\n```")
+          results = []
+          for file in glob.glob('app-android/app/build/test-results/testDebugUnitTest/*.xml'):
+              suite = ET.parse(file).getroot()
+              for case in suite.iter('testcase'):
+                  failures = [node for node in case if node.tag in ('failure', 'error')]
+                  if failures:
+                      detail = '\n'.join((node.attrib.get('message', '') + '\n' + (node.text or '')).strip() for node in failures)
+                      results.append(f"{case.attrib.get('classname', '')}.{case.attrib.get('name', '')}: {detail[:5000]}")
+          if results:
+              parts.append('## failing tests\n```\n' + '\n\n'.join(results)[:12000] + '\n```')
           body = {
               "name": "android-failure-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral",
               "output": {"title": "End of each log", "summary": "\n".join(parts)[-64000:] or "no log"},

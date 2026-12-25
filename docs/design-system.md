@@ -8,7 +8,7 @@ TelRus Drive adalah alat kerja untuk file. Isi layar adalah nama file, status da
 
 ## Warna
 
-Teks normal minimal 4,5:1 terhadap latarnya. `palette.rs` (Windows) dan `ThemeContrastTest` (Android) menguji peran teks dan aksen statis untuk setiap tema; warna wallpaper dinamis Android berasal dari sistem.
+Teks normal minimal 4,5:1 terhadap latarnya. `palette.rs` (Windows) dan `ThemeContrastTest` (Android) menguji peran teks, warna status, dan aksen statis terhadap permukaan setiap tema; warna wallpaper dinamis Android berasal dari sistem.
 
 | Peran | Terang | Gelap | Hitam |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Tema hitam memakai latar hitam murni, dengan permukaan yang tetap dapat dibedaka
 
 ## Huruf
 
-Plus Jakarta Sans di kedua platform. Judul 600, label 500, isi 400. Angka yang berubah memakai lebar tetap: `tnum` di Android, dan turunan font dengan angka tabular sebagai bawaan di Windows karena egui tidak menerapkan fitur OpenType.
+Plus Jakarta Sans di kedua platform. Judul 600, label 500, isi 400. Semua gaya tipografi Android mengaktifkan `tnum`, sehingga angka berubah tidak menggeser teks, termasuk metrik, badge, pilihan, dan nilai metadata. Windows memakai turunan font dengan angka tabular sebagai bawaan karena egui tidak menerapkan fitur OpenType.
 
 ## Jarak dan bentuk
 

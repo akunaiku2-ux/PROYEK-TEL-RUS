@@ -241,7 +241,7 @@ Nama 1–255 karakter tanpa `/` dan `..`; pencarian maksimal 512 karakter.
 Dokumen Android dibuka lewat SAF; URI milik aplikasi sendiri ditolak.
 
 ### Aksesibilitas
-Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard. Label pencarian tetap terlihat saat kolom berisi teks.
+Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard. Label pencarian tetap terlihat saat kolom berisi teks. Dialog nama folder dan catatan memindahkan fokus ke kolom nama saat dibuka.
 
 ### Test
 - Unit dan state: Urutan, debounce pencarian, jawaban terlambat dibuang, drive terkunci.

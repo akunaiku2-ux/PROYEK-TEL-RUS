@@ -25,6 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -72,6 +74,8 @@ fun NameDialog(
     onName: (String) -> Unit,
 ) {
     var name by remember { mutableStateOf(initial) }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     val problem = Validate.itemName(name)
     val ready = problem == null && name.trim() != initial
     val accept = {
@@ -83,7 +87,7 @@ fun NameDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
-        text = { Input(name, { name = it }, label, problem = problem, onDone = accept) },
+        text = { Input(name, { name = it }, label, modifier = Modifier.focusRequester(focusRequester), problem = problem, onDone = accept) },
         confirmButton = { EngineButton(function, action, kind = Kind.Primary, enabled = ready, onClick = accept) },
         dismissButton = { ActionButton(R.string.action_cancel, kind = Kind.Quiet, onClick = onDismiss) },
     )

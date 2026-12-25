@@ -11,9 +11,7 @@ on:
   workflow_call:
 
 permissions:
-  # contents:write dibutuhkan langkah TEMP regen lock (commit otomatis);
-  # dikembalikan ke read setelah langkah TEMP dihapus.
-  contents: write
+  contents: read
   checks: write
 
 concurrency:
@@ -59,24 +57,12 @@ jobs:
           perl -MLocale::Maketext::Simple -e 'print "perl-modul-ok\n"'
           nasm -v
 
-      # TEMPORER (dihapus setelah lock tergenerasi): --locked menolak lock
-      # usang akibat perubahan dependensi drive-core (M3). Regen + commit.
-      - name: TEMP regen windows/Cargo.lock bila usang
-        run: |
-          if cargo generate-lockfile --locked 2>/dev/null; then
-            echo "lock up-to-date"
-          else
-            cargo generate-lockfile
-            git config user.name "agent-core-bot"
-            git config user.email "agent-core@users.noreply.github.com"
-            git add Cargo.lock
-            if git diff --cached --quiet; then
-              echo "tidak ada perubahan"
-            else
-              git commit -m "[CORE] regen windows/Cargo.lock (dependensi drive-core M3)"
-              git push origin HEAD
-            fi
-          fi
+      # A push tests this branch snapshot, whose engine manifest can lag main.
+      # Resolve a runner-local lock for that standalone graph; PR checks use the
+      # merged manifest and validate the checked-in lock with --locked.
+      - name: Prepare standalone push dependency graph
+        if: github.event_name == 'push'
+        run: cargo generate-lockfile
 
       - name: Toolchain from windows/rust-toolchain.toml
         run: |
@@ -107,7 +93,20 @@ jobs:
         run: |
           set -o pipefail
           export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          set +e
           cargo test --locked 2>&1 | tee "$RUNNER_TEMP/logs/test.log"
+          test_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$test_status" -ne 0 ]; then
+            if grep -E 'test .* FAILED|panicked at|error:|test result: FAILED' "$RUNNER_TEMP/logs/test.log" > "$RUNNER_TEMP/test-failure-lines.txt"; then
+              tail -20 "$RUNNER_TEMP/test-failure-lines.txt"
+            else
+              tail -20 "$RUNNER_TEMP/logs/test.log"
+            fi | while IFS= read -r line; do
+              printf '::error title=Windows cargo test::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$test_status"
 
       - name: Release build
         run: |
@@ -168,8 +167,10 @@ jobs:
       - name: Pure Rust check
         run: |
           set -o pipefail
-          {
-            echo "== source"
+          set +e
+          (
+            {
+              echo "== source"
             found=$(find . -path ./target -prune -o -type f \( -name '*.kt' -o -name '*.java' -o -name '*.jar' -o -name '*.js' -o -name '*.ts' -o -name '*.html' -o -name '*.css' -o -name '*.c' -o -name '*.cpp' \) -print)
             test -z "$found" || { echo "$found"; exit 1; }
             echo "== dependency graph"
@@ -182,18 +183,41 @@ jobs:
           root = pathlib.Path(os.environ["RUNNER_TEMP"], "package", os.environ["PACKAGE"])
           want = {"telrus-drive.exe", "portable.mode", "README-PORTABLE.txt", "NOTICE-UI.md", "NOTICE-CORE.md", "SHA256SUMS.txt"}
           have = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
-          print(sorted(have))
-          if have != want: sys.exit("package content differs")
+          print("package files:", sorted(have), flush=True)
+          if have != want:
+              sys.exit(f"package content differs: missing={sorted(want-have)} extra={sorted(have-want)}")
           exe = (root / "telrus-drive.exe").read_bytes()
           low = exe.lower()
-          for text in [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]:
-              if text in low: sys.exit(f"found {text!r} in the program")
+          print(f"release binary size: {len(exe)} bytes", flush=True)
+          forbidden = [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]
+          for text in forbidden:
+              offset = low.find(text)
+              print(f"binary marker {text!r}: {'FOUND at ' + str(offset) if offset >= 0 else 'absent'}", flush=True)
+              if offset >= 0:
+                  sys.exit(f"found forbidden marker {text!r} at byte offset {offset}")
+          print(f"release binary checks passed ({len(forbidden)} markers absent)", flush=True)
           PY
             echo "== imported libraries"
             vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | tail -1)
-            "$(cygpath "$vs")" -nologo -dependents "$(cygpath -w "$RUNNER_TEMP/package/$PACKAGE/telrus-drive.exe")" | grep -i '\.dll' | tee "$RUNNER_TEMP/dlls.txt"
+            if test -z "$vs"; then echo "dumpbin.exe was not found by vswhere"; exit 1; fi
+            echo "dumpbin path: $vs"
+            dumpbin=$(cygpath "$vs")
+            package_exe=$(cygpath -w "$RUNNER_TEMP/package/$PACKAGE/telrus-drive.exe")
+            if ! "$dumpbin" -nologo -dependents "$package_exe" > "$RUNNER_TEMP/dumpbin.txt" 2>&1; then cat "$RUNNER_TEMP/dumpbin.txt"; exit 1; fi
+            cat "$RUNNER_TEMP/dumpbin.txt"
+            grep -i '\.dll' "$RUNNER_TEMP/dumpbin.txt" | tee "$RUNNER_TEMP/dlls.txt"
+            if ! test -s "$RUNNER_TEMP/dlls.txt"; then echo "dumpbin reported no DLL dependencies"; exit 1; fi
             if grep -iE 'vcruntime|msvcp|webview' "$RUNNER_TEMP/dlls.txt"; then echo "an extra runtime is needed"; exit 1; fi
-          } 2>&1 | tee "$RUNNER_TEMP/logs/pure.log"
+            } 2>&1 | tee "$RUNNER_TEMP/logs/pure.log"
+          )
+          test_status=$?
+          set -e
+          if [ "$test_status" -ne 0 ]; then
+            tail -30 "$RUNNER_TEMP/logs/pure.log" | while IFS= read -r line; do
+              printf '::error title=Pure Rust check::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$test_status"
 
       - name: Summary
         run: |
@@ -223,8 +247,6 @@ jobs:
           if-no-files-found: ignore
 
       # Raw logs need a sign-in, so the end of a failed step is also published as a check.
-      # Retry: POST sekali terbukti flaky (transient) — 3 percobaan + stderr ikut
-      # dirangkum agar kegagalan publisher sendiri terlihat, bukan senyap.
       - name: Publish failure log
         if: failure()
         continue-on-error: true
@@ -233,15 +255,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           LOG_DIR: ${{ runner.temp }}/logs
         run: |
-          # Anotasi ::error:: dari ekor tiap log — dapat dibaca lewat API
-          # annotations bila check-run/unduhan artefak tidak tersedia.
-          for f in fmt clippy test release preview package run pure; do
-            if [ -f "$LOG_DIR/$f.log" ]; then
-              echo "::error title=$f log::$(tail -c 1200 "$LOG_DIR/$f.log" | tr '\n' '|')"
-            fi
-          done
           python - <<'PY'
-          import json, os, pathlib, subprocess, time
+          import json, os, pathlib, subprocess
           parts = []
           for name in ['fmt', 'clippy', 'test', 'release', 'preview', 'package', 'run', 'pure']:
               file = pathlib.Path(os.environ["LOG_DIR"], name + ".log")
@@ -251,26 +266,6 @@ jobs:
               "name": "windows-failure-log", "head_sha": os.environ["GITHUB_SHA"], "status": "completed", "conclusion": "neutral",
               "output": {"title": "End of each log", "summary": "\n".join(parts)[-64000:] or "no log"},
           }
-          payload = json.dumps(body).encode()
-          last = ""
-          for attempt in range(3):
-              p = subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
-                                 input=payload, capture_output=True)
-              if p.returncode == 0:
-                  last = "ok"
-                  break
-              last = (p.stderr or p.stdout or b"").decode("utf-8", "replace")[-500:]
-              time.sleep(5)
-          else:
-              body["output"]["summary"] = (body["output"]["summary"] + "\n\n**publisher retry gagal:** " + last)[:64000]
-          print("publisher:", last)
+          subprocess.run(["gh", "api", "--method", "POST", f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+                         input=json.dumps(body).encode(), stdout=subprocess.DEVNULL, check=True)
           PY
-
-      # Cadangan bila check-run gagal terbit: log akhir diunduh sebagai artefak
-      # (API artefak dapat diambil dari luar runner tanpa autentikasi UI).
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: failure()
-        with:
-          name: windows-failure-logs
-          path: ${{ runner.temp }}/logs/*.log
-          if-no-files-found: ignore

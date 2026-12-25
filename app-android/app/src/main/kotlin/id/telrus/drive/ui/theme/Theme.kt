@@ -58,6 +58,8 @@ private fun tint(accent: Accent, dark: Boolean) = when (accent) {
 private val lightStatus = StatusColors(Color(0xFF276B3C), Color(0xFF855200))
 private val darkStatus = StatusColors(Color(0xFF86D29B), Color(0xFFF0BE6C))
 
+internal fun statusColors(dark: Boolean): StatusColors = if (dark) darkStatus else lightStatus
+
 fun colorScheme(accent: Accent, dark: Boolean, black: Boolean): ColorScheme {
     val t = tint(accent, dark)
     val main = Color(t.main)
@@ -107,8 +109,12 @@ private val jakarta = FontFamily(
     Font(R.font.plus_jakarta_bold, FontWeight.Bold),
 )
 
-private val typography = Typography().run {
-    fun TextStyle.own(weight: FontWeight? = null) = copy(fontFamily = jakarta, fontWeight = weight ?: fontWeight)
+internal val typography = Typography().run {
+    fun TextStyle.own(weight: FontWeight? = null) = copy(
+        fontFamily = jakarta,
+        fontWeight = weight ?: fontWeight,
+        fontFeatureSettings = "tnum",
+    )
     copy(
         displayLarge = displayLarge.own(FontWeight.SemiBold), displayMedium = displayMedium.own(FontWeight.SemiBold),
         displaySmall = displaySmall.own(FontWeight.SemiBold), headlineLarge = headlineLarge.own(FontWeight.SemiBold),

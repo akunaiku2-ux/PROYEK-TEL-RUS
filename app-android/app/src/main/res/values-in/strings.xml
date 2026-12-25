@@ -62,14 +62,14 @@
     <string name="error_rpc">Telegram menolak permintaan ini.</string>
     <string name="error_flood_wait">Terlalu banyak permintaan. Telegram meminta jeda.</string>
     <string name="error_database">Indeks lokal tidak dapat dibaca. File Anda di Telegram tidak terpengaruh.</string>
-    <string name="error_not_found">Item ini sudah tidak ada.</string>
+    <string name="error_not_found">Item ini sudah tidak ada. Perbarui daftar lalu coba lagi.</string>
     <string name="error_integrity">File tidak lolos pemeriksaan integritas, jadi tidak dibuka.</string>
     <string name="error_key_unavailable">Kunci enkripsi tidak tersedia di perangkat ini. Buka kunci drive atau pulihkan backup kunci.</string>
     <string name="error_io">File tidak dapat dibaca atau ditulis. Periksa ruang kosong dan akses folder.</string>
     <string name="error_path_blocked">Lokasi itu berada di luar folder yang diizinkan.</string>
     <string name="error_cancelled">Dibatalkan.</string>
     <string name="error_shutdown">Engine penyimpanan sedang dimatikan.</string>
-    <string name="error_conflict">Nama itu sudah dipakai, atau proses ini sedang berjalan.</string>
+    <string name="error_conflict">Nama itu sudah dipakai atau tindakan ini sedang berjalan. Pilih nama lain atau tunggu sampai selesai.</string>
     <string name="error_not_implemented">Belum tersedia pada versi engine ini.</string>
     <string name="error_unsupported">Fungsi ini tidak didukung di sini.</string>
     <string name="error_internal">Terjadi kesalahan di dalam aplikasi. Kodenya ada di Diagnostik.</string>
@@ -514,6 +514,7 @@
     <string name="diag_logs">Log aplikasi</string>
     <string name="diag_logs_empty">Log masih kosong</string>
     <string name="diag_logs_note">Nomor telepon, token, dan hash dihapus sebelum log ditampilkan atau disalin.</string>
+    <string name="diag_logs_limited">Menampilkan %1$s baris log terbaru dari total %2$s.</string>
     <string name="diag_engine_log">Log engine</string>
     <string name="diag_engine_log_missing">Log engine tidak dapat dibaca.</string>
     <string name="diag_copy">Salin laporan</string>

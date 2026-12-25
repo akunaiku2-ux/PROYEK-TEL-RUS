@@ -12,7 +12,7 @@ use crate::theme::icons;
 use crate::theme::palette::{Accent, ThemeChoice, semibold, space};
 
 /// Contract version this interface was written against.
-const CONTRACT: &str = "0.1.0";
+const CONTRACT: &str = "1.0.0";
 
 impl App {
     fn appearance(&mut self, ui: &mut Ui) {
