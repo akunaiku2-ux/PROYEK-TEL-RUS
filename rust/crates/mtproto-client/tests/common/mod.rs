@@ -5,6 +5,11 @@
 //! Bukan tes terhadap layanan Telegram nyata (Master Prompt §0.4 butir 12):
 //! seluruh percakapan terjadi di `127.0.0.1` dengan kunci RSA mock.
 
+// Item skenario dipakai bergantian antar binary test (mock_loopback,
+// transport_driver, auth_flow): yang tak dipakai satu binary bukan
+// dead code di binary lain.
+#![allow(dead_code)]
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::thread::{self, JoinHandle};
