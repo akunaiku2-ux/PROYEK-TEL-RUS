@@ -220,7 +220,7 @@ impl DcDriver {
         .map_err(|e| ClientError::Transport(format!("koneksi DC gagal: {e}")))?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Cmd>(64);
         let (ready_tx, ready_rx) = oneshot::channel();
-        tokio::spawn(run_actor(engine, stream, mode, cmd_rx, ready_tx));
+        tokio::spawn(run_actor(engine, stream, mode, cmd_rx, Some(ready_tx)));
         let driver = Self {
             cmd_tx,
             dc,
@@ -338,7 +338,7 @@ fn dispatch(
 
 async fn run_actor(
     mut engine: Engine,
-    stream: TcpStream,
+    mut stream: TcpStream,
     mode: FrameMode,
     mut cmd_rx: mpsc::Receiver<Cmd>,
     mut ready: Option<oneshot::Sender<Result<(), ClientError>>>,
