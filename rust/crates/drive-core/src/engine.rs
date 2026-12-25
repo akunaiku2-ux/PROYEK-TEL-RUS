@@ -64,7 +64,7 @@ pub struct DriveEngine {
     pub(crate) config: DriveConfig,
     shutdown: AtomicBool,
     /// `None` setelah `shutdown()` (kanal ditutup dengan drop sender).
-    events: Mutex<Option<broadcast::Sender<EngineEvent>>>,
+    pub(crate) events: Mutex<Option<broadcast::Sender<EngineEvent>>>,
     /// Database akun aktif (SQLCipher) — `None` bila belum supply master key.
     pub(crate) db: Mutex<Option<drive_db::Db>>,
     /// Keyring vault (TDKB/TDE1) akun aktif.

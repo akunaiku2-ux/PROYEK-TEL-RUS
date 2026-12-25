@@ -19,7 +19,7 @@ use mtproto_core::{CoreError, ige};
 use pbkdf2::pbkdf2_hmac;
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
-use sha2::{Digest as _, Sha256, Sha512};
+use sha2::{Sha256, Sha512};
 
 /// Jam dasar seluruh mock (Unix detik; muat dalam `i32` TL `server_time`).
 pub const TEST_TIME: i64 = 1_800_000_000;
@@ -763,7 +763,7 @@ fn srp_expected_m1(a_bytes: &[u8], prime: &num_bigint::BigUint) -> Result<[u8; 3
     let g = num_bigint::BigUint::from(SRP_G);
     let big_b = g.modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
     let a_int = num_bigint::BigUint::from_bytes_be(a_bytes);
-    if a_int.is_zero() || a_int >= *prime {
+    if a_int == num_bigint::BigUint::from(0u32) || a_int >= *prime {
         return Err("A SRP di luar rentang".into());
     }
     let inner = sh_srp(AUTH_FLOW_PASSWORD.as_bytes(), &SRP_SALT1);

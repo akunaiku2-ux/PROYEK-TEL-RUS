@@ -75,22 +75,24 @@ async fn auth_telepon_kode_2fa_terhadap_mock() {
 
     // signIn kode salah → PHONE_CODE_INVALID (400).
     let err = driver
-        .call(auth_sign_in_body(
-            "+628123456789",
-            AUTH_FLOW_PHONE_CODE_HASH,
-            "00000",
-        ))
+        .call(
+            auth_sign_in_body("+628123456789", AUTH_FLOW_PHONE_CODE_HASH, "00000")
+                .expect("body signIn"),
+        )
         .await
         .expect_err("kode salah harus ditolak");
     assert_eq!(rpc_err(err), (400, "PHONE_CODE_INVALID".to_string()));
 
     // signIn kode benar → SESSION_PASSWORD_NEEDED (401, 2FA terpasang).
     let err = driver
-        .call(auth_sign_in_body(
-            "+628123456789",
-            AUTH_FLOW_PHONE_CODE_HASH,
-            AUTH_FLOW_PHONE_CODE_OK,
-        ))
+        .call(
+            auth_sign_in_body(
+                "+628123456789",
+                AUTH_FLOW_PHONE_CODE_HASH,
+                AUTH_FLOW_PHONE_CODE_OK,
+            )
+            .expect("body signIn"),
+        )
         .await
         .expect_err("sesi butuh password 2FA");
     assert_eq!(rpc_err(err), (401, "SESSION_PASSWORD_NEEDED".to_string()));
