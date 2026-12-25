@@ -93,7 +93,20 @@ jobs:
         run: |
           set -o pipefail
           export PATH="/c/Strawberry/perl/bin:/c/Strawberry/c/bin:/c/Program Files/NASM:$PATH"
+          set +e
           cargo test --locked 2>&1 | tee "$RUNNER_TEMP/logs/test.log"
+          test_status=${PIPESTATUS[0]}
+          set -e
+          if [ "$test_status" -ne 0 ]; then
+            if grep -E 'test .* FAILED|panicked at|error:|test result: FAILED' "$RUNNER_TEMP/logs/test.log" > "$RUNNER_TEMP/test-failure-lines.txt"; then
+              tail -20 "$RUNNER_TEMP/test-failure-lines.txt"
+            else
+              tail -20 "$RUNNER_TEMP/logs/test.log"
+            fi | while IFS= read -r line; do
+              printf '::error title=Windows cargo test::%s\n' "${line//%/%25}"
+            done
+          fi
+          exit "$test_status"
 
       - name: Release build
         run: |
