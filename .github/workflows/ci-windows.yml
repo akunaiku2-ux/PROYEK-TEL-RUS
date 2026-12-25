@@ -58,6 +58,7 @@ jobs:
           nasm -v
 
       - name: Toolchain from windows/rust-toolchain.toml
+        if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
           rustup toolchain install
@@ -66,9 +67,11 @@ jobs:
       # TEMP: reproduce/update the lock in the pinned toolchain environment,
       # then export it so the checked-in lock can be refreshed without local builds.
       - name: TEMP resolve Windows lockfile
+        if: always()
         run: cargo generate-lockfile
 
       - name: TEMP publish generated lock diff
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
