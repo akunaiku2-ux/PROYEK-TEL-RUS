@@ -40,6 +40,18 @@ jobs:
           rustup toolchain install
           rustc -vV
 
+      # TEMP: reproduce/update the lock in the pinned toolchain environment,
+      # then export it so the checked-in lock can be refreshed without local builds.
+      - name: TEMP resolve Windows lockfile
+        run: cargo generate-lockfile
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: windows-cargo-lock
+          path: windows/Cargo.lock
+          if-no-files-found: error
+
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: windows
