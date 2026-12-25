@@ -439,8 +439,21 @@ struct ServerSide {
 }
 
 impl ServerSide {
-    /// Terima satu paket RPC klien dan validasi header sesi.
+    /// Terima satu paket RPC klien dan validasi header sesi + ctor
+    /// `help.getConfig` (skenario lama).
     fn read_request(&mut self, stream: &mut TcpStream) -> Result<RpcRequest, String> {
+        let request = self.read_request_query(stream)?;
+        let mut reader = ByteReader::new(&request.body);
+        if reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
+            return Err("bukan help.getConfig".into());
+        }
+        reader.finish().map_err(err_core)?;
+        Ok(request)
+    }
+
+    /// Terima satu paket RPC klien, buka `invokeWithLayer(initConnection)``
+    /// bila ada, dan kembalikan query TL mentah di `body`.
+    fn read_request_query(&mut self, stream: &mut TcpStream) -> Result<RpcRequest, String> {
         let packet = read_packet(stream)?;
         let outer = self
             .record
@@ -456,11 +469,9 @@ impl ServerSide {
             }
             Some(_) => {}
         }
-        // Server nyata membuka invokeWithLayer(initConnection(query)) —
-        // mock meniru persis itu sebelum memeriksa ctor query.
         let mut reader = ByteReader::new(&outer.body);
         let first = reader.read_u32().map_err(err_core)?;
-        if first == INVOKE_WITH_LAYER {
+        let body = if first == INVOKE_WITH_LAYER {
             reader.read_u32().map_err(err_core)?; // layer
             if reader.read_u32().map_err(err_core)? != INIT_CONNECTION {
                 return Err("bukan initConnection".into());
@@ -470,18 +481,15 @@ impl ServerSide {
             for _ in 0..6 {
                 read_tl_vec(&mut reader)?; // device_model..lang_code
             }
-        } else if first != HELP_GET_CONFIG {
-            return Err("bukan help.getConfig".into());
-        }
-        if first != INVOKE_WITH_LAYER && reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
-            return Err("bukan help.getConfig".into());
-        }
-        reader.finish().map_err(err_core)?;
+            outer.body[reader.position()..].to_vec()
+        } else {
+            outer.body.clone()
+        };
         Ok(RpcRequest {
             msg_id: outer.msg_id,
             msg_id_time: msg_id_time(outer.msg_id),
             seq_no: outer.seq_no,
-            body: outer.body.clone(),
+            body,
         })
     }
 
