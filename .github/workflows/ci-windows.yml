@@ -196,6 +196,8 @@ jobs:
               offset = low.find(text)
               print(f"binary marker {text!r}: {'FOUND at ' + str(offset) if offset >= 0 else 'absent'}", flush=True)
               if offset >= 0:
+                  context = low[max(0, offset - 96):offset + len(text) + 96]
+                  print(f"binary marker context: {context!r}", flush=True)
                   sys.exit(f"found forbidden marker {text!r} at byte offset {offset}")
           print(f"release binary checks passed ({len(forbidden)} markers absent)", flush=True)
           PY
