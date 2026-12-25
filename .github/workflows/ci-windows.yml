@@ -45,6 +45,29 @@ jobs:
       - name: TEMP resolve Windows lockfile
         run: cargo generate-lockfile
 
+      - name: TEMP publish generated lock diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess
+          diff = subprocess.run(
+              ["git", "-C", os.environ["GITHUB_WORKSPACE"], "diff", "--", "windows/Cargo.lock"],
+              check=True, capture_output=True, text=True,
+          ).stdout
+          summary = "```diff\n" + (diff or "No lockfile changes after regeneration.\n") + "\n```"
+          body = {
+              "name": "windows-lockfile-diff", "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed", "conclusion": "neutral",
+              "output": {"title": "Generated windows/Cargo.lock diff", "summary": summary[-60000:]},
+          }
+          subprocess.run(
+              ["gh", "api", "--method", "POST",
+               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
+              input=json.dumps(body), text=True, check=True,
+          )
+          PY
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
