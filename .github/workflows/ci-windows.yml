@@ -181,7 +181,7 @@ jobs:
             if grep -iE '^(webview2|wry|tauri|electron|jni|j4rs|boa_engine|deno_core|rusty_v8|v8|quick-js|rquickjs|cef|slint|i-slint)' "$RUNNER_TEMP/tree.txt"; then exit 1; fi
             echo "== package"
             python - <<'PY'
-          import os, pathlib, sys
+          import os, pathlib, re, sys
           root = pathlib.Path(os.environ["RUNNER_TEMP"], "package", os.environ["PACKAGE"])
           want = {"telrus-drive.exe", "portable.mode", "README-PORTABLE.txt", "NOTICE-UI.md", "NOTICE-CORE.md", "SHA256SUMS.txt"}
           have = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
@@ -191,7 +191,7 @@ jobs:
           exe = (root / "telrus-drive.exe").read_bytes()
           low = exe.lower()
           print(f"release binary size: {len(exe)} bytes", flush=True)
-          forbidden = [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]
+          forbidden = [b"webview2loader", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]
           for text in forbidden:
               offset = low.find(text)
               print(f"binary marker {text!r}: {'FOUND at ' + str(offset) if offset >= 0 else 'absent'}", flush=True)
@@ -199,7 +199,16 @@ jobs:
                   context = low[max(0, offset - 96):offset + len(text) + 96]
                   print(f"binary marker context: {context!r}", flush=True)
                   sys.exit(f"found forbidden marker {text!r} at byte offset {offset}")
-          print(f"release binary checks passed ({len(forbidden)} markers absent)", flush=True)
+          # Match Electron as a standalone runtime name; substring scanning also
+          # catches unrelated words such as "electronic" in embedded OID text.
+          match = re.search(rb"(?<![a-z0-9_])electron(?![a-z0-9_])", low)
+          print(f"binary marker b'electron' (whole word): {'FOUND at ' + str(match.start()) if match else 'absent'}", flush=True)
+          if match:
+              offset = match.start()
+              context = low[max(0, offset - 96):offset + len(b"electron") + 96]
+              print(f"binary marker context: {context!r}", flush=True)
+              sys.exit(f"found forbidden marker b'electron' at byte offset {offset}")
+          print(f"release binary checks passed ({len(forbidden) + 1} markers absent)", flush=True)
           PY
             echo "== imported libraries"
             vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | tail -1)
