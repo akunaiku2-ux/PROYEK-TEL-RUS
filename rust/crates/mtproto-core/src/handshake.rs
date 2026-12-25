@@ -113,6 +113,27 @@ impl Handshake {
         record::seal_unencrypted(msg_id, body.as_slice())
     }
 
+    /// Handshake "disulan" untuk sesi yang dipulihkan (tanpa entropi —
+    /// fase handshake tidak akan pernah dipakai pada mode restore).
+    #[must_use]
+    pub fn restored(dc: i32) -> Self {
+        Self {
+            nonce: [0u8; 16],
+            new_nonce: [0u8; 32],
+            b: BigUint::default(),
+            dc,
+            server_nonce: None,
+            pq_bytes: None,
+            p: None,
+            q: None,
+            key: None,
+            g: None,
+            dh_prime: None,
+            g_a: None,
+            server_time: None,
+        }
+    }
+
     /// Langkah 2: proses `resPQ` — cocokkan nonce, pilih kunci RSA yang
     /// ditawarkan server, faktorisasi `pq`.
     pub fn handle_res_pq(&mut self, packet: &[u8], keyring: &Keyring) -> Result<(), CoreError> {

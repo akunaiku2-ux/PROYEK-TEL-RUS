@@ -13,8 +13,11 @@
 
 mod engine;
 mod error;
+pub mod rpc;
+pub mod transport;
 
-pub use engine::{Engine, Entropy, Event, MigrateKind};
+pub use engine::{Engine, Entropy, Event, MigrateKind, StoredSession};
+pub use transport::{DcDriver, FrameMode};
 pub use error::ClientError;
 
 /// Timeout koneksi default ke DC (detik) sebelum memicu backoff/reconnect.

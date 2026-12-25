@@ -8,7 +8,13 @@ description = "Transport tokio, NTP, proxy, multi-DC, RPC multiplexer, auth flow
 
 [dependencies]
 mtproto-core = { path = "../mtproto-core", version = "1.0.0" }
+tl-codegen = { path = "../tl-codegen", version = "1.0.0" }
+getrandom = "=0.4.4"
 thiserror = "=2.0.21"
+tokio = { version = "1.55.0", features = ["net", "io-util", "sync", "time", "rt"] }
+
+[dev-dependencies]
+tokio = { version = "1.55.0", features = ["macros"] }
 
 [dev-dependencies]
 num-bigint = "=0.5.1"
