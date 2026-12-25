@@ -58,48 +58,10 @@ jobs:
           nasm -v
 
       - name: Toolchain from windows/rust-toolchain.toml
-        if: always()
         run: |
           mkdir -p "$RUNNER_TEMP/logs"
           rustup toolchain install
           rustc -vV
-
-      # TEMP: reproduce/update the lock in the pinned toolchain environment,
-      # then export it so the checked-in lock can be refreshed without local builds.
-      - name: TEMP resolve Windows lockfile
-        if: always()
-        run: cargo generate-lockfile
-
-      - name: TEMP publish generated lock diff
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python - <<'PY'
-          import json, os, subprocess
-          diff = subprocess.run(
-              ["git", "-C", os.environ["GITHUB_WORKSPACE"], "diff", "--", "windows/Cargo.lock"],
-              check=True, capture_output=True, text=True,
-          ).stdout
-          summary = "```diff\n" + (diff or "No lockfile changes after regeneration.\n") + "\n```"
-          body = {
-              "name": "windows-lockfile-diff", "head_sha": os.environ["GITHUB_SHA"],
-              "status": "completed", "conclusion": "neutral",
-              "output": {"title": "Generated windows/Cargo.lock diff", "summary": summary[-60000:]},
-          }
-          subprocess.run(
-              ["gh", "api", "--method", "POST",
-               f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", "--input", "-"],
-              input=json.dumps(body), text=True, check=True,
-          )
-          PY
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
-        with:
-          name: windows-cargo-lock
-          path: windows/Cargo.lock
-          if-no-files-found: error
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
