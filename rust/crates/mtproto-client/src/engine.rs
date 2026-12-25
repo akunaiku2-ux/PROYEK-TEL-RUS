@@ -3,9 +3,9 @@
 //! klasifikasi `FLOOD_WAIT_X` dan migrasi DC — tanpa socket dan tanpa Tokio
 //! (Master Prompt §9; transport adalah penanggung jawab pemanggil).
 //!
-//! Framing transport yang dipakai test loopback: `u32` panjang big-endian
-//! lalu paket mentah hasil [`record`](mtproto_core::record) — di luar batas
-//! engine ini.
+//! Framing transport intermediate (`u32` panjang little-endian lalu paket
+//! mentah hasil [`record`](mtproto_core::record)) — di luar batas engine ini,
+//! dipenuhi [`crate::transport`].
 
 use std::collections::{HashMap, VecDeque};
 use std::fmt;

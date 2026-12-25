@@ -4,9 +4,8 @@
 //! driver inilah yang memenuhi tanggung jawab transport untuk konsumen
 //! tokio (`drive-core`).
 //!
-//! Framing kabel: [`FrameMode::Intermediate`] = panjang `u32` little-endian
-//! (standar Telegram). [`FrameMode::MockBigEndian`] hanya untuk mock
-//! loopback lama di `tests/common`.
+//! Framing kabel: intermediate standar Telegram — panjang `u32`
+//! little-endian diikuti paket mentah (termasuk padding di dalam panjang).
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -21,15 +20,6 @@ use tokio::time::timeout;
 use crate::engine::StoredSession;
 use crate::error::ClientError;
 use crate::{Engine, Entropy, Event};
-
-/// Mode bingkai panjang-paket pada kabel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FrameMode {
-    /// Standar Telegram `intermediate`: panjang `u32` little-endian.
-    Intermediate,
-    /// Hanya untuk mock loopback lama (`tests/common`): `u32` big-endian.
-    MockBigEndian,
-}
 
 /// Batas ukuran satu paket dari kabel (paranoid terhadap framing rusak).
 const MAX_FRAME_BYTES: usize = 16 * 1024 * 1024;
@@ -95,13 +85,9 @@ pub fn default_dc_addr(dc_id: i32) -> Option<SocketAddr> {
 
 async fn write_frame<W: AsyncWriteExt + Unpin>(
     w: &mut W,
-    mode: FrameMode,
     packet: &[u8],
 ) -> Result<(), ClientError> {
-    let header = match mode {
-        FrameMode::Intermediate => (packet.len() as u32).to_le_bytes(),
-        FrameMode::MockBigEndian => (packet.len() as u32).to_be_bytes(),
-    };
+    let header = (packet.len() as u32).to_le_bytes();
     w.write_all(&header)
         .await
         .map_err(|e| ClientError::Transport(format!("tulis header paket: {e}")))?;
@@ -116,16 +102,12 @@ async fn write_frame<W: AsyncWriteExt + Unpin>(
 
 async fn read_frame<R: AsyncReadExt + Unpin>(
     r: &mut R,
-    mode: FrameMode,
 ) -> Result<Vec<u8>, ClientError> {
     let mut header = [0u8; 4];
     r.read_exact(&mut header)
         .await
         .map_err(|e| ClientError::Transport(format!("baca header paket: {e}")))?;
-    let len = match mode {
-        FrameMode::Intermediate => u32::from_le_bytes(header),
-        FrameMode::MockBigEndian => u32::from_be_bytes(header),
-    } as usize;
+    let len = u32::from_le_bytes(header) as usize;
     if len == 0 || len > MAX_FRAME_BYTES {
         return Err(ClientError::Transport(format!(
             "panjang paket tidak wajar: {len}"
@@ -178,10 +160,9 @@ impl DcDriver {
         dc: i32,
         keyring: Keyring,
         entropy: Entropy,
-        mode: FrameMode,
     ) -> Result<Self, ClientError> {
         let engine = Engine::new(keyring, dc, entropy, now_unix())?;
-        Self::spawn(addr, dc, engine, mode).await
+        Self::spawn(addr, dc, engine).await
     }
 
     /// Sambungkan ulang dengan sesi tersimpan (tanpa handshake baru);
@@ -191,7 +172,6 @@ impl DcDriver {
         dc: i32,
         stored: &StoredSession,
         keyring: Keyring,
-        mode: FrameMode,
     ) -> Result<Self, ClientError> {
         let engine = Engine::restore(
             keyring,
@@ -202,14 +182,13 @@ impl DcDriver {
             stored.time_offset,
             csprng_bytes(64 * 1024)?,
         )?;
-        Self::spawn(addr, dc, engine, mode).await
+        Self::spawn(addr, dc, engine).await
     }
 
     async fn spawn(
         addr: SocketAddr,
         dc: i32,
         engine: Engine,
-        mode: FrameMode,
     ) -> Result<Self, ClientError> {
         let stream = timeout(
             Duration::from_secs(crate::DEFAULT_CONNECT_TIMEOUT_SECS),
@@ -220,7 +199,7 @@ impl DcDriver {
         .map_err(|e| ClientError::Transport(format!("koneksi DC gagal: {e}")))?;
         let (cmd_tx, cmd_rx) = mpsc::channel::<Cmd>(64);
         let (ready_tx, ready_rx) = oneshot::channel();
-        tokio::spawn(run_actor(engine, stream, mode, cmd_rx, Some(ready_tx)));
+        tokio::spawn(run_actor(engine, stream, cmd_rx, Some(ready_tx)));
         let driver = Self {
             cmd_tx,
             dc,
@@ -339,7 +318,6 @@ fn dispatch(
 async fn run_actor(
     mut engine: Engine,
     stream: TcpStream,
-    mode: FrameMode,
     mut cmd_rx: mpsc::Receiver<Cmd>,
     mut ready: Option<oneshot::Sender<Result<(), ClientError>>>,
 ) {
@@ -351,7 +329,7 @@ async fn run_actor(
     let (pkt_tx, mut pkt_rx) = mpsc::channel::<PacketMsg>(64);
     tokio::spawn(async move {
         loop {
-            match read_frame(&mut rd, mode).await {
+            match read_frame(&mut rd).await {
                 Ok(packet) => {
                     if pkt_tx.send(PacketMsg::Packet(packet)).await.is_err() {
                         return;
@@ -374,7 +352,7 @@ async fn run_actor(
         // Siram outbox engine ke kabel sebelum menunggu apa pun.
         let mut write_failed = false;
         while let Some(packet) = engine.poll() {
-            if write_frame(&mut wr, mode, &packet).await.is_err() {
+            if write_frame(&mut wr, &packet).await.is_err() {
                 write_failed = true;
                 break;
             }

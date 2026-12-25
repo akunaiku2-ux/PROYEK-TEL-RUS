@@ -121,13 +121,13 @@ pub fn spawn_mock(
     (addr, handle)
 }
 
-/// Baca satu paket framing `u32` panjang big-endian.
+/// Baca satu paket framing `u32` panjang little-endian (intermediate).
 pub fn read_packet(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
     let mut len_bytes = [0u8; 4];
     stream
         .read_exact(&mut len_bytes)
         .map_err(|e| format!("baca panjang: {e}"))?;
-    let len = u32::from_be_bytes(len_bytes) as usize;
+    let len = u32::from_le_bytes(len_bytes) as usize;
     if len > 16 * 1024 * 1024 {
         return Err(format!("panjang paket tidak wajar: {len}"));
     }
@@ -140,7 +140,7 @@ pub fn read_packet(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
 
 /// Tulis satu paket dengan framing panjang.
 pub fn write_packet(stream: &mut TcpStream, packet: &[u8]) -> Result<(), String> {
-    let len = (packet.len() as u32).to_be_bytes();
+    let len = (packet.len() as u32).to_le_bytes();
     stream
         .write_all(&len)
         .map_err(|e| format!("tulis panjang: {e}"))?;
