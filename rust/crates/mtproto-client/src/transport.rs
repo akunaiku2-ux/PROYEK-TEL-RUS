@@ -363,9 +363,7 @@ fn dispatch(
                 let _ = sender.send(Err(ClientError::Migrate { kind, dc }));
             }
         }
-        Event::TimeResync { .. }
-        | Event::ServerSaltUpdated { .. }
-        | Event::MessageResent { .. } => {}
+        Event::TimeResync { .. } | Event::ServerSaltUpdated { .. } => {}
     }
 }
 
