@@ -1,6 +1,6 @@
-# core-api-spec — Kontrak API `drive-core` (v0.2.0)
+# core-api-spec — Kontrak API `drive-core` (v1.0.0)
 
-- **Kontrak aktif:** `core-contract-v0.2.0` · **Tanggal:** 2026-12-23 · **Pemilik:**
+- **Kontrak aktif:** `core-ready-v1.0.0` · **Tanggal:** 2026-12-25 · **Pemilik:**
   AGENT-CORE (perubahan hanya lewat PR `agent:core` + ADR bila breaking).
 - **Konsumen:** `windows/` (path dependency langsung ke `drive-core`) dan `drive-ffi`
   (pembungkus UniFFI untuk `app-android/` — lihat `uniffi-contract.md`).
@@ -19,7 +19,7 @@
 | Snapshot, bukan stream | Event adalah best-effort. Untuk status setelah restart/reconnect, WAJIB memakai query state (`list_transfers`, `list_download_tasks`, `get_sync_status`, `get_encryption_status`, `get_settings`) — stream event bukan satu-satunya sumber kebenaran. |
 | Error | Selalu `Result<T, DriveError>` — tidak pernah panic, tidak pernah swallowed error. Katalog lengkap: `events-and-errors.md`. |
 | Idempotensi | Query idempotent. Mutasi dengan efek jaringan (upload/download/sync/backup) aman dipanggil ulang dengan ID yang sama: panggilan kedua menolak dengan `DriveError::Conflict` bila ID sudah dipakai berbeda konteks. |
-| Kompatibilitas | Setelah tag `core-contract-v0.2.0`: penambahan field/variant baru = minor; penghapusan/penyebutan ulang = breaking → issue `handoff:core-to-ui` + tag kontrak baru (§6.5 Master Prompt). |
+| Kompatibilitas | Setelah tag `core-ready-v1.0.0`: penambahan field/variant baru = minor; penghapusan/penyebutan ulang = breaking → issue `handoff:core-to-ui` + tag kontrak baru (§6.5 Master Prompt). |
 | Secret | Tidak ada method yang mengembalikan auth key, master key, passphrase, token bot mentah, atau handle DB. `get_redacted_logs`/`export_redacted_logs` selalu melewati `RedactedLogger`. |
 
 ### 5.1 Tipe opsi & nilai (field — issue #10)
@@ -42,6 +42,8 @@ Semua field di bawah adalah kontrak; `None` = tidak diketahui/tanpa batas
 |---|---|---|
 | `FileInfo` | `sha256_hash: Option<String>` · `is_encrypted: bool` · `source_origin: Option<String>` · `parts: Vec<PartInfo>` | `None` bila belum dihitung |
 | `ErrorCode` | `Crypto` | varian `DriveError::Crypto { reason }` — dipakai tabel error enkripsi (§7) |
+| `BotInfo` | `rate_interval_ms: u64` · `rate_burst: u32` · `cooldown_until_ms: u64` | nilai efektif bucket (preset awal; diubah `update_bot_rate_limit`); cooldown 0 = tidak dingin |
+| `ChannelInfo` | `rollover_enabled: bool` · `rollover_threshold_pct: u32` | baca-kembali `update_channel_rollover` (ambang 50..=95) |
 
 
 ## 1. Tipe data publik
@@ -108,23 +110,23 @@ DTO lain (ringkas; field lengkap mengikuti pemakaian method terkait):
 | Method | Signature | Batas / catatan | Error utama | Event | Efek |
 | --- | --- | --- | --- | --- | --- |
 | `list_channels` | `(&self) -> Result<Vec<ChannelInfo>, DriveError>` | — | `Database` | — | baca |
-| `create_storage_channel` | `(title: String, about: String) -> Result<ChannelInfo, DriveError>` | 1..=128 char; hanya dari akun utama | `Rpc`, `FloodWait`, `NotAuthorized` | `ChannelChanged` | jaringan+DB |
+| `create_storage_channel` | `(title: String, about: String) -> Result<ChannelInfo, DriveError>` | 1..=128 char setelah trim; **v1.0.0: baris lokal** — pembuatan channel Telegram di server menunggu transport DC | `InvalidArgument`, `Database` | `ChannelChanged` | DB |
 | `set_primary_channel` | `(channel_id: String) -> Result<(), DriveError>` | satu primary; channel lain jadi rollover | `NotFound`, `Database` | `ChannelChanged` | DB |
 | `update_channel_rollover` | `(channel_id: String, enabled: bool, threshold_pct: u8) -> Result<(), DriveError>` | `threshold_pct` 50..=95 | `InvalidArgument`, `NotFound` | `ChannelChanged` | DB |
-| `sync_channel_now` | `(channel_id: Option<String>) -> Result<SyncReport, DriveError>` | `None` = semua channel; async, dapat dibatalkan | `Rpc`, `Network`, `Cancelled` | `SyncStarted/Progress/Completed/Failed` | jaringan+DB |
-| `scan_and_import_channel` | `(channel_id: String, dry_run: bool) -> Result<ScanReport, DriveError>` | import pesan ber-caption manifest; `dry_run` tanpa tulis | `Rpc`, `Database` | `SyncProgress/Completed` | jaringan+DB |
+| `sync_channel_now` | `(channel_id: Option<String>) -> Result<SyncReport, DriveError>` | `None` = semua channel; async, dapat dibatalkan; **belum tersedia di API v1.0.0 (transport DC)** | `Rpc`, `Network`, `Cancelled` | `SyncStarted/Progress/Completed/Failed` | jaringan+DB |
+| `scan_and_import_channel` | `(channel_id: String, dry_run: bool) -> Result<ScanReport, DriveError>` | import pesan ber-caption manifest; `dry_run` tanpa tulis; **belum tersedia di API v1.0.0 (transport DC)** | `Rpc`, `Database` | `SyncProgress/Completed` | jaringan+DB |
 | `get_sync_status` | `(&self) -> Result<Vec<SyncStatus>, DriveError>` | snapshot setelah reconnect | `Database` | — | baca |
 
 ## 4. Bot pool
 
 | Method | Signature | Batas / catatan | Error utama | Event | Efek |
 | --- | --- | --- | --- | --- | --- |
-| `list_bots` | `(channel_id: Option<String>) -> Result<Vec<BotInfo>, DriveError>` | — | `Database` | — | baca |
+| `list_bots` | `(&self) -> Result<Vec<BotInfo>, DriveError>` | pool in-memory; rate terbaca dari bucket efektif | — | — | baca |
 | `add_bot_to_channel` | `(channel_id: String, bot_token: String) -> Result<BotInfo, DriveError>` | token divalidasi `getMe`, disimpan terenkripsi, **tidak pernah dikembalikan** | `InvalidArgument`, `Rpc`, `Conflict` (cap 50) | `BotPoolChanged` | jaringan+DB |
 | `remove_bot_from_channel` | `(channel_id: String, bot_id: i64) -> Result<(), DriveError>` | memicu **demote admin** (ADR 0004) sebelum hapus | `NotFound`, `Rpc` | `BotPoolChanged` | jaringan+DB |
 | `check_bots_health` | `(channel_id: Option<String>) -> Result<Vec<BotHealth>, DriveError>` | verifikasi sesi `getMe` + state | `Network`, `Rpc` | `BotPoolChanged` | jaringan |
 | `set_rate_limit_preset` | `(preset: RatePreset) -> Result<(), DriveError>` | `Conservative/Balanced/Aggressive` | `InvalidArgument` | — | DB |
-| `update_bot_rate_limit` | `(bot_id: i64, interval_ms: u64, burst: u32) -> Result<(), DriveError>` | `interval_ms` 10..=10_000; `burst` 1..=1000 | `InvalidArgument`, `NotFound` | — | DB |
+| `update_bot_rate_limit` | `(bot_id: String, interval_ms: u64, burst: u32) -> Result<(), DriveError>` | `interval_ms` 10..=10_000; `burst` 1..=1000 | `InvalidArgument`, `NotFound` | — | pool |
 | `get_channel_admin_quota` | `(channel_id: String) -> Result<AdminQuota, DriveError>` | `{used, limit: 50, warnings}` — sumber kebenaran 49/50 | `NotFound` | — | baca |
 
 ## 5. File & folder
@@ -279,6 +281,15 @@ engine.shutdown().await;
 
 ## 15. Perubahan kontrak sejak versi sebelumnya
 
+- `v1.0.0` — M6 (2026-12-25, tag `core-ready-v1.0.0`): baca-kembali **tuntas**
+  (issue #9): `BotInfo.rate_interval_ms/rate_burst/cooldown_until_ms`,
+  `ChannelInfo.rollover_enabled/rollover_threshold_pct`; method baru
+  `update_bot_rate_limit`, `list_channels`, `create_storage_channel` (lokal),
+  `set_primary_channel`, `update_channel_rollover`; status komponen
+  `self_check`: `ok|error`; versi crate 1.0.0; skema DB v3. **Diketahui:**
+  baris tabel §2/§4 untuk method jaringan (auth, health, sync, scan)
+  mendahului implementasi — perilaku nyata v1.0.0 = `DriveError::Network`
+  eksplisit / belum tersedia sampai transport DC tersambung (lihat laporan akhir).
 - `v0.2.0` — M4 (2026-12-23): field opsi (§5.1 issue #10), baca-kembali FileInfo + `ErrorCode::Crypto` (issue #9), `get_file_detail`/`move_file`/`move_folder` (issue #12), `PartInfo`.
 - `v0.1.0` — versi pertama (contract freeze, tag `core-contract-v0.1.0`). Belum ada versi
   sebelumnya; setiap penambahan berikutnya dicatat di sini (format: tanggal, jenis perubahan,

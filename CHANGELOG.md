@@ -1,0 +1,52 @@
+# Changelog — TelRus Drive · AGENT-CORE
+
+Semua perubahan signifikan engine (`rust/` + kontrak `docs/contracts/`).
+Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
+
+## [1.0.0] — 2026-12-25 · tag `core-ready-v1.0.0` (M6)
+
+### Added
+
+- **Baca-kembali penuh (issue #9 tuntas):** `BotInfo.rate_interval_ms`,
+  `rate_burst`, `cooldown_until_ms`; `ChannelInfo.rollover_enabled`,
+  `rollover_threshold_pct`.
+- Method baru: `update_bot_rate_limit` (validasi 10..=10_000 ms / 1..=1000),
+  `list_channels`, `create_storage_channel` (baris lokal),
+  `set_primary_channel`, `update_channel_rollover` (ambang 50..=95).
+- FFI Android: 5 method di atas + record `FfiChannelInfo` (22 method total).
+- Skema DB **v3**: kolom title/about/capacity_bytes/used_bytes/
+  rollover_threshold_pct pada `storage_channels`.
+- `CHANGELOG.md` ini + laporan akhir `docs/final-report-core-v1.0.0.md`.
+
+### Changed
+
+- Versi seluruh crate Rust **1.0.0**; kontrak `core-api-spec` + `uniffi-contract`
+  **v1.0.0**.
+- `self_check`: status komponen `mtproto` kini `"error"` jujur (transport DC
+  belum tersambung pada v1.0.0) — bukan placeholder.
+
+### Known limitations (jujur, lihat laporan akhir §14)
+
+- Transport MTProto ke DC belum tersambung: auth/sync jaringan mengembalikan
+  `DriveError::Network` eksplisit; **belum ada live/soak test**.
+- Job `windows` (GUI milik AGENT-UI) masih merah → issue #33.
+
+## [0.2.0] — 2026-12-23 · tag `core-contract-v0.2.0` (M4)
+
+- Field opsi §5.1 (issue #10), `ErrorCode::Crypto` + baca-kembali `FileInfo`
+  (issue #9 sebagian), `get_file_detail`/`move_file`/`move_folder`,
+  `PartInfo`; handoff #7/#8/#12 selesai.
+
+## [0.1.0] — blok M0–M3 · tag `core-contract-v0.1.0`
+
+- M0 scaffold 13 crate + kontrak freeze; M1 `tl-codegen` + `mtproto-core` +
+  `mtproto-client` (mock); M2 `drive-crypto` (TDE1/TDKB) + `drive-db`
+  (SQLCipher, migrasi v1+v2); M3 transfer/stream/downloader/preview +
+  `drive-ffi` UniFFI penuh.
+- M5 (tanpa bump kontrak): self-audit keamanan, fuzz smoke 5 target,
+  benchmark baseline, budget test, crash-recovery test, matriks kompatibilitas.
+
+## Keamanan dependensi
+
+- `librqbit-utp` dipatch ke git-rev `06e1c53c…` untuk RUSTSEC-2026-0293
+  (`ringbuf` < 0.5.2); `cargo audit` hijau sejak M3.

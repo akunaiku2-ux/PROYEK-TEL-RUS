@@ -300,3 +300,17 @@ fn rekonsiliasi_estimator() {
     assert!(matches!(ev[0], AdminEvent::Reconciled { server_count: 7 }));
     assert_eq!(t.admin_count(), 7);
 }
+
+/// `update_rate_limit` mengubah bucket worker; id asing = `UnknownWorker`.
+#[test]
+fn update_rate_limit_worker() {
+    let (mut pool, _now) = pool_with::<2>();
+    pool.update_rate_limit("bot-1", 33, 7).expect("update");
+    let w = pool.worker("bot-1").expect("worker");
+    assert_eq!(w.bucket.rate_interval_ms, 33);
+    assert_eq!(w.bucket.burst, 7);
+    let err = pool
+        .update_rate_limit("hantu", 33, 7)
+        .expect_err("wajib gagal");
+    assert!(matches!(err, BotPoolError::UnknownWorker(_)), "{err:?}");
+}

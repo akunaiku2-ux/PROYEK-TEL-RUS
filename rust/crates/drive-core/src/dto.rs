@@ -32,6 +32,10 @@ pub struct ChannelInfo {
     pub used_bytes: u64,
     /// Batas part.
     pub part_limit: u32,
+    /// Rollover otomatis aktif? (baca-kembali, issue #9)
+    pub rollover_enabled: bool,
+    /// Ambang rollover persen, 50..=95. (baca-kembali, issue #9)
+    pub rollover_threshold_pct: u32,
 }
 
 /// Info bot worker.
@@ -47,6 +51,12 @@ pub struct BotInfo {
     pub admin_count: u32,
     /// Preset rate.
     pub rate_preset: String,
+    /// Interval rate-limit efektif (ms) — baca-kembali, issue #9.
+    pub rate_interval_ms: u64,
+    /// Burst rate-limit efektif — baca-kembali, issue #9.
+    pub rate_burst: u32,
+    /// Cooldown berakhir (ms absolut; 0 = tidak dingin) — issue #9.
+    pub cooldown_until_ms: u64,
 }
 
 /// Entri folder.
