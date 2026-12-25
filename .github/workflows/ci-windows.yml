@@ -134,16 +134,30 @@ jobs:
           root = pathlib.Path(os.environ["RUNNER_TEMP"], "package", os.environ["PACKAGE"])
           want = {"telrus-drive.exe", "portable.mode", "README-PORTABLE.txt", "NOTICE-UI.md", "NOTICE-CORE.md", "SHA256SUMS.txt"}
           have = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
-          print(sorted(have))
-          if have != want: sys.exit("package content differs")
+          print("package files:", sorted(have), flush=True)
+          if have != want:
+              sys.exit(f"package content differs: missing={sorted(want-have)} extra={sorted(have-want)}")
           exe = (root / "telrus-drive.exe").read_bytes()
           low = exe.lower()
-          for text in [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]:
-              if text in low: sys.exit(f"found {text!r} in the program")
+          print(f"release binary size: {len(exe)} bytes", flush=True)
+          forbidden = [b"webview2loader", b"electron", b"jvm.dll", b"node.dll", b"sample-photo.jpg", b"sample_one_bot"]
+          for text in forbidden:
+              offset = low.find(text)
+              print(f"binary marker {text!r}: {'FOUND at ' + str(offset) if offset >= 0 else 'absent'}", flush=True)
+              if offset >= 0:
+                  sys.exit(f"found forbidden marker {text!r} at byte offset {offset}")
+          print(f"release binary checks passed ({len(forbidden)} markers absent)", flush=True)
           PY
             echo "== imported libraries"
             vs=$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" -latest -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' | tail -1)
-            "$(cygpath "$vs")" -nologo -dependents "$(cygpath -w "$RUNNER_TEMP/package/$PACKAGE/telrus-drive.exe")" | grep -i '\.dll' | tee "$RUNNER_TEMP/dlls.txt"
+            if test -z "$vs"; then echo "dumpbin.exe was not found by vswhere"; exit 1; fi
+            echo "dumpbin path: $vs"
+            dumpbin=$(cygpath "$vs")
+            package_exe=$(cygpath -w "$RUNNER_TEMP/package/$PACKAGE/telrus-drive.exe")
+            if ! "$dumpbin" -nologo -dependents "$package_exe" > "$RUNNER_TEMP/dumpbin.txt" 2>&1; then cat "$RUNNER_TEMP/dumpbin.txt"; exit 1; fi
+            cat "$RUNNER_TEMP/dumpbin.txt"
+            grep -i '\.dll' "$RUNNER_TEMP/dumpbin.txt" | tee "$RUNNER_TEMP/dlls.txt"
+            if ! test -s "$RUNNER_TEMP/dlls.txt"; then echo "dumpbin reported no DLL dependencies"; exit 1; fi
             if grep -iE 'vcruntime|msvcp|webview' "$RUNNER_TEMP/dlls.txt"; then echo "an extra runtime is needed"; exit 1; fi
           } 2>&1 | tee "$RUNNER_TEMP/logs/pure.log"
 
