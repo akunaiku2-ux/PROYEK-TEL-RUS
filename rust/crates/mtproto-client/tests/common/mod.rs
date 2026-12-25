@@ -516,11 +516,8 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
     // mendadak setelah RPC terakhir) — mencegah race dengan panggilan
     // pasca-auth klien seperti persist_session di drive-core.
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    loop {
-        match read_packet(&mut stream) {
-            Ok(_) => continue,
-            Err(_) => break,
-        }
+    while read_packet(&mut stream).is_ok() {
+        // buang paket ekstra sampai klien menutup/timeout
     }
     Ok(server_auth_key_id)
 }
