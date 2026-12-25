@@ -57,7 +57,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
 /// Checks the program and the engine in a temporary folder, so user data stays untouched.
 ///
 /// A pass means the engine starts and can write files. Components the engine reports as
-/// `not_wired` are listed and are not described as healthy.
+/// `error` remain visible in the report and are not described as healthy.
 pub fn self_check() -> (bool, String) {
     let mut ok = true;
     let mut lines = vec![format!("{APP_NAME} {APP_VERSION} self-check"), format!("engine version: {}", drive_core::CORE_VERSION)];
@@ -80,9 +80,9 @@ pub fn self_check() -> (bool, String) {
             ok &= report.ok;
             lines.push(format!("engine start: ok, schema {}", report.schema_version));
             lines.extend(report.components.iter().map(|part| format!("  {}: {}", part.name, part.status)));
-            let waiting = report.components.iter().filter(|c| c.status == "not_wired").count();
-            if waiting > 0 {
-                lines.push(format!("note: {waiting} engine components are not connected in this version"));
+            let unavailable = report.components.iter().filter(|c| c.status == "error").count();
+            if unavailable > 0 {
+                lines.push(format!("note: {unavailable} engine components report errors or are unavailable in this version"));
             }
         }
         Err(error) => {
@@ -137,17 +137,17 @@ mod tests {
     }
 
     #[test]
-    fn self_check_passes_and_reports_unwired_transport() {
+    fn self_check_passes_and_reports_unavailable_transport() {
         let (ok, report) = self_check();
         assert!(ok, "{report}");
         assert!(
             report.lines().any(|line| {
                 let line = line.trim_start();
-                line.starts_with("database: ok") || line.starts_with("database: not_wired")
+                line.starts_with("database: ok") || line.starts_with("database: error")
             }),
             "{report}"
         );
-        assert!(report.contains("mtproto: not_wired"), "{report}");
+        assert!(report.contains("mtproto: error"), "{report}");
         assert!(report.contains("result: passed"));
     }
 }
