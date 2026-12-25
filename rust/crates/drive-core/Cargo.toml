@@ -13,6 +13,8 @@ drive-db = { path = "../drive-db" }
 drive-preview = { path = "../drive-preview" }
 drive-stream = { path = "../drive-stream" }
 getrandom = "=0.4.4"
+mtproto-client = { path = "../mtproto-client" }
+mtproto-core = { path = "../mtproto-core" }
 serde = { version = "=1.0.230", features = ["derive"] }
 thiserror = "2.0.21"
 tokio = { version = "1.55.0", features = ["sync"] }
