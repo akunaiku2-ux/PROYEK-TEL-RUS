@@ -169,6 +169,8 @@ jobs:
           set -o pipefail
           set +e
           (
+            set -e
+            set -o pipefail
             {
               echo "== source"
             found=$(find . -path ./target -prune -o -type f \( -name '*.kt' -o -name '*.java' -o -name '*.jar' -o -name '*.js' -o -name '*.ts' -o -name '*.html' -o -name '*.css' -o -name '*.c' -o -name '*.cpp' \) -print)
