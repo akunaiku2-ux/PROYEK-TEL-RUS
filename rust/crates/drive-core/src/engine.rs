@@ -1,6 +1,7 @@
 //! Lifecycle engine: `initialize`, `shutdown`, `subscribe_events`, `self_check`.
 //! Sumber kebenaran: `docs/contracts/core-api-spec.md` §0 dan §13.
 
+use std::fmt;
 use std::path::Path;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,7 +12,7 @@ use tokio::sync::broadcast;
 
 use crate::config::{DriveConfig, MasterKeyProvider};
 use crate::error::DriveError;
-use crate::events::EngineEvent;
+use crate::events::{AuthState, EngineEvent};
 use crate::logger::RedactedRingLogger;
 
 /// Kapasitas kanal event (kontrak §0).
@@ -39,13 +40,31 @@ pub struct SelfCheckReport {
     pub components: Vec<ComponentStatus>,
 }
 
-/// Engine — di-share sebagai `Arc`; semua method mengambil `&self` (kontrak §0).
+/// Konteks auth berjalan: status + konteks login saat ini (hash kode
+/// telepon — bukan kredensial jangka panjang; hanya di memori).
 #[derive(Debug)]
+pub(crate) struct AuthRuntime {
+    pub state: AuthState,
+    pub phone: Option<String>,
+    pub phone_code_hash: Option<String>,
+}
+
+impl Default for AuthRuntime {
+    fn default() -> Self {
+        Self {
+            state: AuthState::LoggedOut,
+            phone: None,
+            phone_code_hash: None,
+        }
+    }
+}
+
+/// Engine — di-share sebagai `Arc`; semua method mengambil `&self` (kontrak §0).
 pub struct DriveEngine {
     pub(crate) config: DriveConfig,
     shutdown: AtomicBool,
     /// `None` setelah `shutdown()` (kanal ditutup dengan drop sender).
-    events: Mutex<Option<broadcast::Sender<EngineEvent>>>,
+    pub(crate) events: Mutex<Option<broadcast::Sender<EngineEvent>>>,
     /// Database akun aktif (SQLCipher) — `None` bila belum supply master key.
     pub(crate) db: Mutex<Option<drive_db::Db>>,
     /// Keyring vault (TDKB/TDE1) akun aktif.
@@ -58,6 +77,30 @@ pub struct DriveEngine {
     pub(crate) account_id: Mutex<Option<String>>,
     /// Server stream loopback (lazy, §15).
     pub(crate) stream: Mutex<Option<drive_stream::StreamServer>>,
+    /// Driver MTProto akun aktif (lazy: dibuat saat auth/restore pertama).
+    pub(crate) transport: Mutex<Option<Arc<mtproto_client::DcDriver>>>,
+    /// Konteks auth berjalan (M7).
+    pub(crate) auth: Mutex<AuthRuntime>,
+}
+
+/// Debug manual: slot transport tidak pernah dicetak (driver memegang
+/// sesi jaringan; cukup nama komponennya di ringkasan).
+impl fmt::Debug for DriveEngine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("DriveEngine")
+            .field("config", &self.config)
+            .field("shutdown", &self.shutdown)
+            .field("events", &self.events)
+            .field("db", &self.db)
+            .field("keyring", &self.keyring)
+            .field("botpool", &self.botpool)
+            .field("logger", &self.logger)
+            .field("account_id", &self.account_id)
+            .field("stream", &self.stream)
+            .field("transport", &"<slot>")
+            .field("auth", &self.auth)
+            .finish()
+    }
 }
 
 impl DriveEngine {
@@ -92,6 +135,8 @@ impl DriveEngine {
             logger: Mutex::new(RedactedRingLogger::default()),
             account_id: Mutex::new(account_id),
             stream: Mutex::new(None),
+            transport: Mutex::new(None),
+            auth: Mutex::new(AuthRuntime::default()),
         }))
     }
 
@@ -129,6 +174,8 @@ impl DriveEngine {
         if self.shutdown.swap(true, Ordering::SeqCst) {
             return;
         }
+        // Lepas driver agar aktor TCP berhenti (kanal perintah tertutup).
+        *self.transport.lock().unwrap_or_else(|p| p.into_inner()) = None;
         let sender = self.events.lock().unwrap_or_else(|p| p.into_inner()).take();
         if let Some(tx) = sender {
             let _ = tx.send(EngineEvent::EngineShutdown);
@@ -140,6 +187,15 @@ impl DriveEngine {
         self.ensure_running()?;
         let data_dir_writable = dir_writable(&self.config.data_dir);
         let cache_dir_writable = dir_writable(&self.config.cache_dir);
+        let mtproto_ready = self
+            .with_db(|db| {
+                db.get_setting("api_id").map_err(|e| DriveError::Database {
+                    message: e.to_string(),
+                })
+            })
+            .ok()
+            .flatten()
+            .is_some();
         let components = vec![
             ComponentStatus {
                 name: "data_dir".to_string(),
@@ -162,9 +218,13 @@ impl DriveEngine {
             },
             ComponentStatus {
                 name: "mtproto".to_string(),
-                status: "error".to_string(),
-                detail: "transport MTProto belum tersambung ke DC — method auth/network mengembalikan DriveError::Network eksplisit (batasan v1.0.0; lihat laporan akhir)"
-                    .to_string(),
+                status: if mtproto_ready { "ok" } else { "error" }.to_string(),
+                detail: if mtproto_ready {
+                    "kredensial API terkonfigurasi; koneksi DC dibuat lazy saat auth pertama (M7)"
+                        .to_string()
+                } else {
+                    "api credentials belum diatur — panggil set_api_credentials".to_string()
+                },
             },
             ComponentStatus {
                 name: "logger".to_string(),

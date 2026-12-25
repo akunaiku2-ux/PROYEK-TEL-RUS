@@ -3,9 +3,9 @@
 //! klasifikasi `FLOOD_WAIT_X` dan migrasi DC — tanpa socket dan tanpa Tokio
 //! (Master Prompt §9; transport adalah penanggung jawab pemanggil).
 //!
-//! Framing transport yang dipakai test loopback: `u32` panjang big-endian
-//! lalu paket mentah hasil [`record`](mtproto_core::record) — di luar batas
-//! engine ini.
+//! Framing transport intermediate (`u32` panjang little-endian lalu paket
+//! mentah hasil [`record`](mtproto_core::record)) — di luar batas engine ini,
+//! dipenuhi [`crate::transport`].
 
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
@@ -159,6 +159,37 @@ struct Pending {
     seq_no: u32,
 }
 
+/// Snapshot sesi terautentikasi untuk persistensi + resume. Material
+/// `auth_key` wajib disimpan terenkripsi oleh pemanggil (DB SQLCipher).
+#[derive(Clone, PartialEq, Eq)]
+pub struct StoredSession {
+    /// DC pemilik sesi.
+    pub dc: i32,
+    /// Auth key 256 byte.
+    pub auth_key: [u8; 256],
+    /// Fingerprint auth key.
+    pub auth_key_id: i64,
+    /// Salt server terakhir diketahui.
+    pub server_salt: [u8; 8],
+    /// Id sesi.
+    pub session_id: u64,
+    /// Offset jam terpelajar (detik, server - lokal).
+    pub time_offset: i64,
+}
+
+impl fmt::Debug for StoredSession {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StoredSession")
+            .field("dc", &self.dc)
+            .field("auth_key", &"[redacted]")
+            .field("auth_key_id", &self.auth_key_id)
+            .field("server_salt", &self.server_salt)
+            .field("session_id", &self.session_id)
+            .field("time_offset", &self.time_offset)
+            .finish()
+    }
+}
+
 /// Mesin sesi MTProto sans-IO: satu instance = satu koneksi DC.
 pub struct Engine {
     keyring: Keyring,
@@ -226,6 +257,54 @@ impl Engine {
     /// DC tujuan sesi ini.
     pub fn dc(&self) -> i32 {
         self.dc
+    }
+
+    /// Pulihkan sesi yang sudah terautentikasi (auth key + salt + session_id
+    /// tersimpan) langsung ke fase Ready — tanpa handshake baru. `random`
+    /// adalah pool entropi baru untuk padding pesan keluar.
+    pub fn restore(
+        keyring: Keyring,
+        dc: i32,
+        auth_key: &[u8; 256],
+        server_salt: [u8; 8],
+        session_id: u64,
+        time_offset: i64,
+        random: Vec<u8>,
+    ) -> Result<Self, ClientError> {
+        let record = RecordLayer::new(auth_key)?;
+        let auth_key_id = record.auth_key_id()?;
+        Ok(Self {
+            keyring,
+            dc,
+            handshake: Handshake::restored(dc),
+            phase: Phase::Ready,
+            record: Some(record),
+            server_salt,
+            session_id,
+            auth_key_id,
+            content_count: 0,
+            time_offset,
+            now_unix: 0,
+            last_msg_id: 0,
+            outbox: VecDeque::new(),
+            in_flight: HashMap::new(),
+            random,
+            random_cursor: 0,
+        })
+    }
+
+    /// Snapshot sesi siap-persistensi (hanya pada fase Ready).
+    #[must_use]
+    pub fn stored_session(&self) -> Option<StoredSession> {
+        let record = self.record.as_ref()?;
+        Some(StoredSession {
+            dc: self.dc,
+            auth_key: record.auth_key(),
+            auth_key_id: self.auth_key_id,
+            server_salt: self.server_salt,
+            session_id: self.session_id,
+            time_offset: self.time_offset,
+        })
     }
 
     /// Ambil paket berikutnya yang wajib dikirim ke transport (`None` = kosong).

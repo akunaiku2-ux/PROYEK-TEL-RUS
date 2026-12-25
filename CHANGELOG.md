@@ -3,6 +3,38 @@
 Semua perubahan signifikan engine (`rust/` + kontrak `docs/contracts/`).
 Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
 
+## [Unreleased] — M7 (transport DC + auth nyata)
+
+### Added
+- **Transport MTProto tersambung ke DC** di `mtproto-client`: driver TCP
+  tokio `DcDriver` (aktor + tugas pembaca anti-cancel) di atas `Engine`
+  sans-IO, framing intermediate LE standar Telegram, handshake DH penuh,
+  `invokeWithLayer(initConnection(...))` transparan pada RPC pertama,
+  restore sesi tanpa handshake (`Engine::restore`), persistensi sesi.
+- **Auth telepon/kode/2FA nyata** di `drive-core`: `start_phone_login`
+  (`auth.sendCode`), `submit_login_code` (`auth.signIn`), `submit_2fa_password`
+  (SRP `account.getPassword` + `auth.checkPassword`); error RPC terpetakan
+  ke kode kontrak (`PHONE_CODE_INVALID` → `AuthCodeInvalid`, dst., flood-wait
+  terstruktur); event `AuthStateChanged`; sesi terpersist ke DB SQLCipher
+  (repo `drive-db::sessions`) dan di-restore otomatis pada login berikutnya.
+- Setting opsional `dc_addr` (Test DC/mock) dan `mtproto_keyring_json`
+  (keyring publik; default keyring produksi Telegram).
+- Mock server AuthFlow + integration test auth (driver & drive-core)
+  terhadap mock loopback dengan verifikasi SRP sisi-server independen.
+
+### Fixed
+- Driver: korelasi RPC mengikuti `msg_id` baru saat kirim ulang pasca
+  `bad_server_salt`/resync jam (`MessageResent`) — sebelumnya respons akhir
+  terbuang.
+- `tokio` fitur `macros` di `mtproto-client` (build lib Android/Windows).
+
+### Known limitations (jujur)
+- Belum ada live/soak test ke DC Telegram nyata (menunggu kredensial +
+  nomor Test DC dari user); seluruh verifikasi terhadap mock loopback.
+- QR login (`exportLoginToken`) belum — pekerjaan lanjutan tercatat di #38.
+- Migrasi DC otomatis (`*_MIGRATE_*`) terpetakan sebagai error terstruktur,
+  belum dialihkan otomatis.
+
 ## [1.0.0] — 2026-12-25 · tag `core-ready-v1.0.0` (M6)
 
 ### Added

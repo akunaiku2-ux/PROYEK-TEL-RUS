@@ -5,6 +5,11 @@
 //! Bukan tes terhadap layanan Telegram nyata (Master Prompt §0.4 butir 12):
 //! seluruh percakapan terjadi di `127.0.0.1` dengan kunci RSA mock.
 
+// Item skenario dipakai bergantian antar binary test (mock_loopback,
+// transport_driver, auth_flow): yang tak dipakai satu binary bukan
+// dead code di binary lain.
+#![allow(dead_code)]
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::thread::{self, JoinHandle};
@@ -16,8 +21,10 @@ use mtproto_core::msg_id::msg_id_time;
 use mtproto_core::record::{RecordLayer, SealParams, open_unencrypted, seal_unencrypted};
 use mtproto_core::rsa::{rsa_decrypt_private, rsa_unpad};
 use mtproto_core::{CoreError, ige};
+use pbkdf2::pbkdf2_hmac;
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
+use sha2::{Sha256, Sha512};
 
 /// Jam dasar seluruh mock (Unix detik; muat dalam `i32` TL `server_time`).
 pub const TEST_TIME: i64 = 1_800_000_000;
@@ -38,6 +45,9 @@ pub enum Scenario {
     FloodWait,
     /// `rpc_error` `FILE_MIGRATE_2`.
     Migrate,
+    /// Alur auth penuh: sendCode → signIn (salah, lalu benar→2FA) →
+    /// getPassword + checkPassword SRP (salah, lalu benar).
+    AuthFlow,
 }
 
 /// Berkas kunci RSA mock (format `Keyring::from_json` + `d_hex` privat).
@@ -75,8 +85,58 @@ const BAD_SERVER_SALT: u32 = 0xedab_447b;
 const VECTOR_LONG: u32 = 0x1cb5_c415;
 /// `help.getConfig#c4f9186b`.
 pub const HELP_GET_CONFIG: u32 = 0xc4f9_186b;
+/// `invokeWithLayer#da9b0d0d` — pembungkus wajib RPC pertama.
+const INVOKE_WITH_LAYER: u32 = 0xda9b_0d0d;
+/// `initConnection#c1cd5ea9`.
+const INIT_CONNECTION: u32 = 0xc1cd_5ea9;
 /// `boolTrue#997275b5` — objek hasil semu untuk `rpc_result`.
 const BOOL_TRUE: u32 = 0x9972_75b5;
+/// `auth.sendCode#a677244f` (schemas/api.tl).
+const AUTH_SEND_CODE: u32 = 0xa677_244f;
+/// `auth.signIn#8d52a951`.
+const AUTH_SIGN_IN: u32 = 0x8d52_a951;
+/// `auth.checkPassword#d18b4d16`.
+const AUTH_CHECK_PASSWORD: u32 = 0xd18b_4d16;
+/// `account.getPassword#548a30f5`.
+const ACCOUNT_GET_PASSWORD: u32 = 0x548a_30f5;
+/// `codeSettings#ad253d78`.
+const CODE_SETTINGS_CTOR: u32 = 0xad25_3d78;
+/// `auth.sentCode#5e002502`.
+const AUTH_SENT_CODE: u32 = 0x5e00_2502;
+/// `auth.sentCodeTypeSms#c000bba2`.
+const SENT_CODE_TYPE_SMS: u32 = 0xc000_bba2;
+/// `auth.authorization#2ea2c0d4`.
+const AUTH_AUTHORIZATION: u32 = 0x2ea2_c0d4;
+/// `user#31774388`.
+const USER_CTOR: u32 = 0x3177_4388;
+/// `account.password#957b50fb`.
+const ACCOUNT_PASSWORD: u32 = 0x957b_50fb;
+/// `passwordKdfAlgoSHA256...ModPow#3a912d4a`.
+const KDF_ALGO_SHA256_PBKDF2: u32 = 0x3a91_2d4a;
+/// `inputCheckPasswordSRP#d27ff082`.
+const INPUT_CHECK_PASSWORD_SRP: u32 = 0xd27f_f082;
+
+/// Kode telepon benar pada skenario `AuthFlow`.
+pub const AUTH_FLOW_PHONE_CODE_OK: &str = "12345";
+/// Password 2FA benar pada skenario `AuthFlow`.
+pub const AUTH_FLOW_PASSWORD: &str = "secret2fa";
+/// `phone_code_hash` yang dikembalikan mock pada `AuthFlow`.
+pub const AUTH_FLOW_PHONE_CODE_HASH: &str = "test-hash-1";
+/// Id user pada `auth.Authorization` mock.
+pub const AUTH_FLOW_USER_ID: i64 = 777;
+
+/// Salt SRP tetap skenario AuthFlow (deterministik).
+const SRP_SALT1: [u8; 16] = [0xA1; 16];
+/// Salt SRP kedua.
+const SRP_SALT2: [u8; 16] = [0xB2; 16];
+/// Rahasia `b` server tetap (`B = g^b mod p`).
+const SRP_B_SECRET: [u8; 32] = [0x33; 32];
+/// Generator SRP skenario AuthFlow. Dipilih valid untuk prima fixture
+/// (`p % 3 == 2` → g=3 residu kuadratik per `validate_dh` mtproto-core;
+/// g=2 tidak valid untuk prima ini karena `p % 8 == 3`).
+const SRP_G: u32 = 3;
+/// `srp_id` tetap skenario AuthFlow.
+const SRP_ID: i64 = 424_242;
 
 /// Prima `p` dan `q` mock (keduanya prima ganjil; `pq ≤ u64::MAX` agar
 /// faktorisasi Brent di `mtproto-core` menerimanya).
@@ -116,18 +176,22 @@ pub fn spawn_mock(
         let (stream, _) = listener.accept().expect("terima koneksi");
         let _ = stream.set_read_timeout(Some(Duration::from_secs(60)));
         let _ = stream.set_write_timeout(Some(Duration::from_secs(60)));
-        serve(stream, scenario, time_jump_secs)
+        let result = serve(stream, scenario, time_jump_secs);
+        if let Err(e) = &result {
+            eprintln!("mock: serve berakhir error: {e}");
+        }
+        result
     });
     (addr, handle)
 }
 
-/// Baca satu paket framing `u32` panjang big-endian.
+/// Baca satu paket framing `u32` panjang little-endian (intermediate).
 pub fn read_packet(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
     let mut len_bytes = [0u8; 4];
     stream
         .read_exact(&mut len_bytes)
         .map_err(|e| format!("baca panjang: {e}"))?;
-    let len = u32::from_be_bytes(len_bytes) as usize;
+    let len = u32::from_le_bytes(len_bytes) as usize;
     if len > 16 * 1024 * 1024 {
         return Err(format!("panjang paket tidak wajar: {len}"));
     }
@@ -140,7 +204,7 @@ pub fn read_packet(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
 
 /// Tulis satu paket dengan framing panjang.
 pub fn write_packet(stream: &mut TcpStream, packet: &[u8]) -> Result<(), String> {
-    let len = (packet.len() as u32).to_be_bytes();
+    let len = (packet.len() as u32).to_le_bytes();
     stream
         .write_all(&len)
         .map_err(|e| format!("tulis panjang: {e}"))?;
@@ -359,12 +423,16 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             side.send(&mut stream, &result)?;
         }
         Scenario::BadServerSalt => {
+            eprintln!("mock: badsalt menunggu request pertama");
             let request = side.read_request(&mut stream)?;
+            eprintln!("mock: badsalt request pertama diterima, kirim notifikasi");
             side.basis = msg_id_time(request.msg_id);
             let note = bad_server_salt_body(request.msg_id, request.seq_no, REPLACEMENT_SALT)?;
             side.send(&mut stream, &note)?;
             side.salt = REPLACEMENT_SALT;
+            eprintln!("mock: badsalt menunggu kirim ulang");
             let resent = side.read_request(&mut stream)?;
+            eprintln!("mock: badsalt kirim ulang diterima");
             side.basis = msg_id_time(resent.msg_id);
             if resent.body != request.body {
                 return Err("kirim ulang membawa body berbeda".into());
@@ -373,14 +441,18 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             side.send(&mut stream, &result)?;
         }
         Scenario::ClockResync => {
+            eprintln!("mock: resync menunggu request pertama");
             let request = side.read_request(&mut stream)?;
+            eprintln!("mock: resync request pertama diterima");
             side.basis = msg_id_time(request.msg_id);
             if request.msg_id_time >= authority_now - 300 {
                 return Err("msg_id klien seharusnya terlalu tua".into());
             }
             let notification = bad_msg_notification_body(request.msg_id, request.seq_no, 16)?;
             side.send(&mut stream, &notification)?;
+            eprintln!("mock: resync menunggu kirim ulang");
             let resent = side.read_request(&mut stream)?;
+            eprintln!("mock: resync kirim ulang diterima");
             side.basis = msg_id_time(resent.msg_id);
             if resent.msg_id_time < authority_now - 300 {
                 return Err("kirim ulang masih terlalu tua setelah resync".into());
@@ -402,6 +474,62 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             let result = rpc_result_body(request.msg_id, &error)?;
             side.send(&mut stream, &result)?;
         }
+        Scenario::AuthFlow => {
+            // 1) auth.sendCode → auth.SentCode (sms, timeout hadir).
+            let request = side.read_request_query(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            validate_send_code(&request.body)?;
+            let result = rpc_result_body(request.msg_id, &sent_code_body()?)?;
+            side.send(&mut stream, &result)?;
+            // 2) auth.signIn dua kali: kode salah → PHONE_CODE_INVALID,
+            //    kode benar → SESSION_PASSWORD_NEEDED (2FA terpasang).
+            for _ in 0..2 {
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                let code = parse_sign_in_code(&request.body)?;
+                let (ecode, emsg) = if code == AUTH_FLOW_PHONE_CODE_OK {
+                    (401, "SESSION_PASSWORD_NEEDED")
+                } else {
+                    (400, "PHONE_CODE_INVALID")
+                };
+                let error = rpc_error_body(ecode, emsg)?;
+                let result = rpc_result_body(request.msg_id, &error)?;
+                side.send(&mut stream, &result)?;
+            }
+            // 3) Dua putaran account.getPassword + auth.checkPassword.
+            //    M1 diverifikasi kriptografis sisi server: putaran dengan
+            //    password keliru gagal alami (PASSWORD_HASH_INVALID).
+            for _ in 0..2 {
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                if request.body.len() < 4
+                    || u32::from_le_bytes(request.body[..4].try_into().map_err(|_| "body pendek")?)
+                        != ACCOUNT_GET_PASSWORD
+                {
+                    return Err("bukan account.getPassword".into());
+                }
+                let result = rpc_result_body(request.msg_id, &srp_password_body(&prime)?)?;
+                side.send(&mut stream, &result)?;
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                let (a_bytes, m1) = parse_check_password(&request.body)?;
+                let ok = srp_expected_m1(&a_bytes, &prime)? == m1.as_slice();
+                let result_obj = if ok {
+                    authorization_body()
+                } else {
+                    rpc_error_body(401, "PASSWORD_HASH_INVALID")?
+                };
+                let result = rpc_result_body(request.msg_id, &result_obj)?;
+                side.send(&mut stream, &result)?;
+            }
+        }
+    }
+    // Tahan koneksi sampai klien menutup (server nyata tidak menutup
+    // mendadak setelah RPC terakhir) — mencegah race dengan panggilan
+    // pasca-auth klien seperti persist_session di drive-core.
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+    while read_packet(&mut stream).is_ok() {
+        // buang paket ekstra sampai klien menutup/timeout
     }
     Ok(server_auth_key_id)
 }
@@ -435,8 +563,21 @@ struct ServerSide {
 }
 
 impl ServerSide {
-    /// Terima satu paket RPC klien dan validasi header sesi.
+    /// Terima satu paket RPC klien dan validasi header sesi + ctor
+    /// `help.getConfig` (skenario lama).
     fn read_request(&mut self, stream: &mut TcpStream) -> Result<RpcRequest, String> {
+        let request = self.read_request_query(stream)?;
+        let mut reader = ByteReader::new(&request.body);
+        if reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
+            return Err("bukan help.getConfig".into());
+        }
+        reader.finish().map_err(err_core)?;
+        Ok(request)
+    }
+
+    /// Terima satu paket RPC klien, buka `invokeWithLayer(initConnection)``
+    /// bila ada, dan kembalikan query TL mentah di `body`.
+    fn read_request_query(&mut self, stream: &mut TcpStream) -> Result<RpcRequest, String> {
         let packet = read_packet(stream)?;
         let outer = self
             .record
@@ -453,15 +594,26 @@ impl ServerSide {
             Some(_) => {}
         }
         let mut reader = ByteReader::new(&outer.body);
-        if reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
-            return Err("bukan help.getConfig".into());
-        }
-        reader.finish().map_err(err_core)?;
+        let first = reader.read_u32().map_err(err_core)?;
+        let body = if first == INVOKE_WITH_LAYER {
+            reader.read_u32().map_err(err_core)?; // layer
+            if reader.read_u32().map_err(err_core)? != INIT_CONNECTION {
+                return Err("bukan initConnection".into());
+            }
+            reader.read_u32().map_err(err_core)?; // flags
+            reader.read_u32().map_err(err_core)?; // api_id
+            for _ in 0..6 {
+                read_tl_vec(&mut reader)?; // device_model..lang_code
+            }
+            outer.body[reader.position()..].to_vec()
+        } else {
+            outer.body.clone()
+        };
         Ok(RpcRequest {
             msg_id: outer.msg_id,
             msg_id_time: msg_id_time(outer.msg_id),
             seq_no: outer.seq_no,
-            body: outer.body.clone(),
+            body,
         })
     }
 
@@ -511,6 +663,185 @@ fn rpc_result_body(req_msg_id: u64, result: &[u8]) -> Result<Vec<u8>, String> {
     body.write_u64(req_msg_id);
     body.write_bytes(result);
     Ok(body.into_vec())
+}
+
+/// Validasi body `auth.sendCode` persis layout builder klien.
+fn validate_send_code(body: &[u8]) -> Result<(), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_SEND_CODE {
+        return Err("bukan auth.sendCode".into());
+    }
+    let _phone = read_tl_vec(&mut reader)?;
+    reader.read_u32().map_err(err_core)?; // api_id
+    let _api_hash = read_tl_vec(&mut reader)?;
+    if reader.read_u32().map_err(err_core)? != CODE_SETTINGS_CTOR {
+        return Err("bukan codeSettings".into());
+    }
+    reader.read_u32().map_err(err_core)?; // CodeSettings.flags
+    reader.finish().map_err(err_core)?;
+    Ok(())
+}
+
+/// Ambil `phone_code` dari body `auth.signIn` (flags bit0 selalu terisi
+/// pada builder klien).
+fn parse_sign_in_code(body: &[u8]) -> Result<String, String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_SIGN_IN {
+        return Err("bukan auth.signIn".into());
+    }
+    reader.read_u32().map_err(err_core)?; // flags
+    let _phone = read_tl_vec(&mut reader)?;
+    let _hash = read_tl_vec(&mut reader)?;
+    let code = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok(String::from_utf8_lossy(&code).into_owned())
+}
+
+/// Ambil `(A, M1)` dari body `auth.checkPassword` + validasi srp_id.
+fn parse_check_password(body: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_CHECK_PASSWORD {
+        return Err("bukan auth.checkPassword".into());
+    }
+    if reader.read_u32().map_err(err_core)? != INPUT_CHECK_PASSWORD_SRP {
+        return Err("bukan inputCheckPasswordSRP".into());
+    }
+    if reader.read_i64().map_err(err_core)? != SRP_ID {
+        return Err("srp_id tidak cocok".into());
+    }
+    let a_bytes = read_tl_vec(&mut reader)?;
+    let m1 = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok((a_bytes, m1))
+}
+
+/// Body `auth.sentCode` (type sms, timeout 60 hadir).
+fn sent_code_body() -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(AUTH_SENT_CODE);
+    body.write_u32(4); // flags: timeout hadir (bit2)
+    body.write_u32(SENT_CODE_TYPE_SMS);
+    body.write_u32(6); // length
+    write_tl_aligned(&mut body, AUTH_FLOW_PHONE_CODE_HASH.as_bytes())?;
+    body.write_i32(60); // timeout
+    Ok(body.into_vec())
+}
+
+/// Body `auth.authorization` minimal (flags=0, user id tetap).
+fn authorization_body() -> Vec<u8> {
+    let mut body = ByteWriter::new();
+    body.write_u32(AUTH_AUTHORIZATION);
+    body.write_u32(0); // flags
+    body.write_u32(USER_CTOR);
+    body.write_u32(0); // flags
+    body.write_u32(0); // flags2
+    body.write_i64(AUTH_FLOW_USER_ID);
+    body.into_vec()
+}
+
+/// `x` sisi server dari password yang diketahui server (identik rumus
+/// klien: `x = SH(PBKDF2(PH1, salt1, 100000), salt2)`).
+fn srp_server_x() -> num_bigint::BigUint {
+    let inner = sh_srp(AUTH_FLOW_PASSWORD.as_bytes(), &SRP_SALT1);
+    let ph1 = sh_srp(&inner, &SRP_SALT2);
+    let mut rehashed = [0u8; 64];
+    pbkdf2_hmac::<Sha512>(&ph1, &SRP_SALT1, 100_000, &mut rehashed);
+    let x = sh_srp(&rehashed, &SRP_SALT2);
+    num_bigint::BigUint::from_bytes_be(&x)
+}
+
+/// `srp_B = (k*v + g^b) mod p` dengan `k = H(p | g)` — bentuk resmi
+/// yang dikirim server (core.telegram.org/api/srp; diverifikasi pada
+/// `srp_server_side_g_b_reconstructs` di mtproto-core).
+fn srp_big_b(prime: &num_bigint::BigUint) -> num_bigint::BigUint {
+    let g = num_bigint::BigUint::from(SRP_G);
+    let v = g.modpow(&srp_server_x(), prime);
+    let mut k_hasher = Sha256::new();
+    k_hasher.update(num256(prime));
+    k_hasher.update(num256(&g));
+    let k: [u8; 32] = k_hasher.finalize().into();
+    let k_int = num_bigint::BigUint::from_bytes_be(&k);
+    let g_b = g.modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
+    (k_int * v + g_b) % prime
+}
+
+/// Body `account.password` dengan algo SRP tetap skenario AuthFlow.
+fn srp_password_body(prime: &num_bigint::BigUint) -> Result<Vec<u8>, String> {
+    let big_b = srp_big_b(prime);
+    let mut body = ByteWriter::new();
+    body.write_u32(ACCOUNT_PASSWORD);
+    body.write_u32(4); // flags: has_password (bit2)
+    body.write_u32(KDF_ALGO_SHA256_PBKDF2);
+    write_tl_aligned(&mut body, &SRP_SALT1)?;
+    write_tl_aligned(&mut body, &SRP_SALT2)?;
+    body.write_u32(SRP_G);
+    write_tl_aligned(&mut body, &prime.to_bytes_be())?;
+    write_tl_aligned(&mut body, &num256(&big_b))?;
+    body.write_i64(SRP_ID);
+    Ok(body.into_vec())
+}
+
+/// Pad angka big-endian ke 256 byte (aturan `number_bytes` SRP klien).
+fn num256(value: &num_bigint::BigUint) -> Vec<u8> {
+    let raw = value.to_bytes_be();
+    if raw.len() >= 256 {
+        return raw;
+    }
+    let mut out = vec![0u8; 256 - raw.len()];
+    out.extend_from_slice(&raw);
+    out
+}
+
+fn sha256_of(data: &[u8]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(data);
+    hasher.finalize().into()
+}
+
+/// `SH(data, salt) = SHA256(salt | data | salt)` — sama seperti klien.
+fn sh_srp(data: &[u8], salt: &[u8]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(salt);
+    hasher.update(data);
+    hasher.update(salt);
+    hasher.finalize().into()
+}
+
+/// Hitung `M1` yang diharapkan server untuk `A` klien, memakai password
+/// yang diketahui server (`AUTH_FLOW_PASSWORD`) — verifikasi independen
+/// terhadap derivasi klien di `mtproto_core::srp`.
+fn srp_expected_m1(a_bytes: &[u8], prime: &num_bigint::BigUint) -> Result<[u8; 32], String> {
+    let g = num_bigint::BigUint::from(SRP_G);
+    let big_b = srp_big_b(prime);
+    let a_int = num_bigint::BigUint::from_bytes_be(a_bytes);
+    if a_int == num_bigint::BigUint::from(0u32) || a_int >= *prime {
+        return Err("A SRP di luar rentang".into());
+    }
+    let x_int = srp_server_x();
+    let v = g.modpow(&x_int, prime);
+    let mut u_hasher = Sha256::new();
+    u_hasher.update(num256(&a_int));
+    u_hasher.update(num256(&big_b));
+    let u: [u8; 32] = u_hasher.finalize().into();
+    let u_int = num_bigint::BigUint::from_bytes_be(&u);
+    // S = A^b * v^(u*b) mod p — bentuk server yang setara dengan
+    // S klien (B-k*v)^(a+u*x) untuk B = k*v + g^b (terverifikasi).
+    let b_int = num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET);
+    let s_int = (a_int.modpow(&b_int, prime) * v.modpow(&(&u_int * &b_int), prime)) % prime;
+    let session_key = sha256_of(&num256(&s_int));
+    let mut head = sha256_of(&num256(prime));
+    let g_hash = sha256_of(&num256(&g));
+    for (byte, g_byte) in head.iter_mut().zip(g_hash.iter()) {
+        *byte ^= *g_byte;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(head);
+    hasher.update(sha256_of(&SRP_SALT1));
+    hasher.update(sha256_of(&SRP_SALT2));
+    hasher.update(num256(&a_int));
+    hasher.update(num256(&big_b));
+    hasher.update(session_key);
+    Ok(hasher.finalize().into())
 }
 
 /// Body `rpc_error` di dalam `rpc_result`.

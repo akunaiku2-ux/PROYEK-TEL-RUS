@@ -12,12 +12,14 @@ pub mod error;
 pub mod files;
 pub mod migrate;
 pub mod schema;
+pub mod sessions;
 
 pub use cache::{cache_clear_category, cache_evict, cache_insert, cache_touch};
 pub use channels::ChannelRow;
 pub use db::Db;
 pub use error::DbError;
 pub use files::{FileRow, FileRowFull, FolderRow, NewFile, NewPart, PartRow, TombstoneRow};
+pub use sessions::StoredSessionRow;
 
 /// Versi skema database saat ini (migrasi wajib monotik naik).
 pub const SCHEMA_VERSION: u32 = 3;

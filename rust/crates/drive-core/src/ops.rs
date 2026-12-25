@@ -1,7 +1,8 @@
 //! Operasi facade (kontrak `core-api-spec.md` §2–§13) — setiap method
 //! melewati `ensure_running` + validasi + error mapping typed; TANPA stub
-//! `NotImplementedYet` (transport jaringan memakai `Network` jujur).
+//! `NotImplementedYet` (transport DC nyata sejak M7).
 
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
@@ -11,6 +12,7 @@ use crate::dto::{
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
+use crate::events::{AuthState, EngineEvent};
 use crate::logger::LogLevel;
 
 /// Batas token stream (TTL §15.5).
@@ -118,11 +120,27 @@ impl DriveEngine {
             "auto_sync",
             "locale",
             "log_level",
+            // Override endpoint DC (Test DC/mock loopback) — bukan rahasia.
+            "dc_addr",
+            // Keyring RSA publik kustom (Test DC/mock) — bukan rahasia.
+            "mtproto_keyring_json",
         ];
         if !KNOWN.contains(&key) {
             return Err(DriveError::InvalidArgument {
                 field: "key".to_string(),
                 reason: format!("setelan tak dikenal: {key}"),
+            });
+        }
+        if key == "mtproto_keyring_json" && mtproto_core::rsa::Keyring::from_json(value).is_err() {
+            return Err(DriveError::InvalidArgument {
+                field: "value".to_string(),
+                reason: "mtproto_keyring_json bukan Keyring JSON valid".to_string(),
+            });
+        }
+        if key == "dc_addr" && value.parse::<std::net::SocketAddr>().is_err() {
+            return Err(DriveError::InvalidArgument {
+                field: "value".to_string(),
+                reason: "dc_addr harus host:port valid".to_string(),
             });
         }
         if key == "rate_preset" && !["gentle", "balanced", "fast"].contains(&value) {
@@ -947,46 +965,329 @@ impl DriveEngine {
         })
     }
 
-    // ---------- Auth (kontrak §2) — transport jujur ----------
+    // ---------- Auth (kontrak §2) — transport MTProto nyata (M7) ----------
 
-    fn transport_guard(&self) -> Result<(), DriveError> {
+    /// Pemetaan error transport/RPC client → kode kontrak.
+    /// String RPC server diteruskan hanya sebagai pesan diagnostik
+    /// (tidak berisi rahasia milik aplikasi).
+    fn map_client_error(e: mtproto_client::ClientError) -> DriveError {
+        use mtproto_client::ClientError as CE;
+        match e {
+            CE::Rpc { code, message } => match message.as_str() {
+                "PHONE_CODE_INVALID" => DriveError::AuthCodeInvalid,
+                "PHONE_CODE_EXPIRED" => DriveError::AuthCodeExpired,
+                "PASSWORD_HASH_INVALID" => DriveError::AuthPasswordInvalid,
+                "SESSION_PASSWORD_NEEDED" => DriveError::AuthPasswordRequired,
+                "PHONE_NUMBER_INVALID" => DriveError::InvalidArgument {
+                    field: "phone".to_string(),
+                    reason: "nomor ditolak server".to_string(),
+                },
+                _ if message.starts_with("FLOOD_WAIT") || message == "PHONE_NUMBER_FLOOD" => {
+                    DriveError::Network {
+                        message: format!("flood-wait server (rpc {code}: {message})"),
+                    }
+                }
+                _ => DriveError::Network {
+                    message: format!("rpc error {code}: {message}"),
+                },
+            },
+            CE::FloodWait { seconds, premium } => DriveError::Network {
+                message: format!(
+                    "FLOOD_WAIT: tunggu {seconds} dtk{}",
+                    if premium { " (premium)" } else { "" }
+                ),
+            },
+            CE::Timeout(_) => DriveError::Timeout,
+            CE::Transport(m) => DriveError::Network { message: m },
+            CE::Migrate { dc, .. } => DriveError::Network {
+                message: format!("migrasi ke DC{dc} belum ditangani"),
+            },
+            other => DriveError::Network {
+                message: other.to_string(),
+            },
+        }
+    }
+
+    fn account_id_snapshot(&self) -> String {
+        self.account_id
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+            .unwrap_or_else(|| "default".to_string())
+    }
+
+    /// Tetapkan state auth + pancarkan `AuthStateChanged`.
+    fn set_auth_state(&self, state: AuthState) {
+        {
+            let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            auth.state = state.clone();
+        }
+        let sender = self
+            .events
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        if let Some(tx) = sender {
+            let _ = tx.send(EngineEvent::AuthStateChanged {
+                account_id: self.account_id_snapshot(),
+                state,
+            });
+        }
+    }
+
+    /// Kredensial API dari DB (SQLCipher). Tidak pernah keluar proses.
+    fn api_credentials(&self) -> Result<(i32, String), DriveError> {
+        let (api_id, api_hash) = self.with_db(|db| {
+            Ok((
+                db.get_setting("api_id")
+                    .map_err(db_msg)?
+                    .and_then(|v| v.parse::<i32>().ok()),
+                db.get_setting("api_hash").map_err(db_msg)?,
+            ))
+        })?;
+        match (api_id, api_hash) {
+            (Some(id), Some(hash)) => Ok((id, hash)),
+            _ => Err(DriveError::InvalidArgument {
+                field: "api_credentials".to_string(),
+                reason: "belum diatur — panggil set_api_credentials".to_string(),
+            }),
+        }
+    }
+
+    /// Endpoints DC: override setting `dc_addr` ("host:port", untuk
+    /// Test DC / mock loopback) bila ada, selain itu alamat bawaan DC2.
+    fn dc_endpoint(&self, dc_id: i32) -> Result<std::net::SocketAddr, DriveError> {
+        let override_addr = self.with_db(|db| db.get_setting("dc_addr").map_err(db_msg))?;
+        match override_addr {
+            Some(s) => s
+                .parse::<std::net::SocketAddr>()
+                .map_err(|_| DriveError::InvalidArgument {
+                    field: "dc_addr".to_string(),
+                    reason: "setting dc_addr bukan host:port valid".to_string(),
+                }),
+            None => mtproto_client::transport::default_dc_addr(dc_id).ok_or_else(|| {
+                DriveError::Network {
+                    message: format!("DC{dc_id} tidak dikenal"),
+                }
+            }),
+        }
+    }
+
+    /// Ambil driver yang hidup, atau buat baru: restore sesi tersimpan
+    /// (bila ada & diterima) selain itu handshake penuh ke DC2.
+    async fn ensure_transport(&self) -> Result<Arc<mtproto_client::DcDriver>, DriveError> {
         self.ensure_running()?;
-        Err(DriveError::Network {
-            message: "transport MTProto belum tersambung ke DC".to_string(),
+        {
+            let guard = self.transport.lock().unwrap_or_else(|p| p.into_inner());
+            if let Some(driver) = guard.as_ref() {
+                return Ok(Arc::clone(driver));
+            }
+        }
+        let (api_id, _) = self.api_credentials()?;
+        let dc_id: i32 = 2;
+        let addr = self.dc_endpoint(dc_id)?;
+        let init = mtproto_client::InitParams {
+            api_id,
+            device_model: self.config.device_name.clone(),
+            system_version: std::env::consts::OS.to_string(),
+            app_version: self.config.app_version.clone(),
+        };
+        let keyring_json =
+            self.with_db(|db| db.get_setting("mtproto_keyring_json").map_err(db_msg))?;
+        let keyring = match keyring_json {
+            Some(json) => mtproto_core::rsa::Keyring::from_json(&json).map_err(|_| {
+                DriveError::InvalidArgument {
+                    field: "mtproto_keyring_json".to_string(),
+                    reason: "setting keyring tidak valid".to_string(),
+                }
+            })?,
+            None => mtproto_core::rsa::Keyring::production().clone(),
+        };
+        let stored = self.with_db(|db| db.load_session(dc_id).map_err(db_msg))?;
+        let driver = match stored {
+            Some(row) => {
+                let mut auth_key = [0u8; 256];
+                auth_key.copy_from_slice(&row.auth_key);
+                let sid_bytes =
+                    mtproto_client::transport::csprng_bytes(8).map_err(Self::map_client_error)?;
+                let mut sid = [0u8; 8];
+                sid.copy_from_slice(&sid_bytes);
+                let session = mtproto_client::StoredSession {
+                    dc: dc_id,
+                    auth_key,
+                    auth_key_id: 0,
+                    server_salt: row.server_salt,
+                    session_id: u64::from_le_bytes(sid),
+                    time_offset: row.time_offset_secs,
+                };
+                match mtproto_client::DcDriver::restore(
+                    addr,
+                    dc_id,
+                    &session,
+                    keyring.clone(),
+                    init.clone(),
+                )
+                .await
+                {
+                    Ok(d) => d,
+                    Err(_) => {
+                        // Sesi basi/ditolak: handshake penuh.
+                        let entropy = mtproto_client::transport::entropy_from_csprng()
+                            .map_err(Self::map_client_error)?;
+                        mtproto_client::DcDriver::connect(addr, dc_id, keyring, entropy, init)
+                            .await
+                            .map_err(Self::map_client_error)?
+                    }
+                }
+            }
+            None => {
+                let entropy = mtproto_client::transport::entropy_from_csprng()
+                    .map_err(Self::map_client_error)?;
+                mtproto_client::DcDriver::connect(addr, dc_id, keyring, entropy, init)
+                    .await
+                    .map_err(Self::map_client_error)?
+            }
+        };
+        let driver = Arc::new(driver);
+        *self.transport.lock().unwrap_or_else(|p| p.into_inner()) = Some(Arc::clone(&driver));
+        Ok(driver)
+    }
+
+    /// Persistensikan sesi hidup driver ke DB (bila handshake selesai).
+    async fn persist_session(&self, driver: &mtproto_client::DcDriver) -> Result<(), DriveError> {
+        let Some(session) = driver.session().await.map_err(Self::map_client_error)? else {
+            return Ok(());
+        };
+        self.with_db(|db| {
+            db.save_session(
+                session.dc,
+                &session.auth_key,
+                session.server_salt,
+                session.time_offset,
+            )
+            .map_err(db_msg)
         })
     }
 
-    /// Login telepon — memerlukan transport tersambung.
+    /// Login telepon: kirim kode (`auth.sendCode`) via driver live.
     pub async fn start_phone_login(&self, phone: String) -> Result<(), DriveError> {
+        self.ensure_running()?;
         if !phone.starts_with('+') || phone.len() < 9 {
             return Err(DriveError::InvalidArgument {
                 field: "phone".to_string(),
                 reason: "format E.164 (+...)".to_string(),
             });
         }
-        self.transport_guard()
+        let (api_id, api_hash) = self.api_credentials()?;
+        let driver = self.ensure_transport().await?;
+        let body = mtproto_client::rpc::auth_send_code_body(&phone, api_id, &api_hash)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        match mtproto_client::rpc::parse_sent_code(&resp).map_err(Self::map_client_error)? {
+            mtproto_client::rpc::SentCodeParsed::Code(data) => {
+                {
+                    let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+                    auth.phone = Some(phone);
+                    auth.phone_code_hash = Some(data.phone_code_hash);
+                }
+                self.set_auth_state(AuthState::AwaitingCode);
+            }
+            mtproto_client::rpc::SentCodeParsed::Success { .. } => {
+                self.persist_session(&driver).await?;
+                self.set_auth_state(AuthState::Authorized);
+            }
+        }
+        Ok(())
     }
 
-    /// Submit kode login — memerlukan transport tersambung.
+    /// Submit kode login (`auth.signIn`) — sesi disimpan ke DB saat sukses.
     pub async fn submit_login_code(&self, code: String) -> Result<(), DriveError> {
+        self.ensure_running()?;
         if code.is_empty() || code.len() > 32 {
             return Err(DriveError::InvalidArgument {
                 field: "code".to_string(),
                 reason: "1..32 karakter".to_string(),
             });
         }
-        self.transport_guard()
+        let (phone, phone_code_hash) = {
+            let auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            match (&auth.phone, &auth.phone_code_hash) {
+                (Some(p), Some(h)) => (p.clone(), h.clone()),
+                _ => return Err(DriveError::AuthRequired),
+            }
+        };
+        let driver = self.ensure_transport().await?;
+        let body = mtproto_client::rpc::auth_sign_in_body(&phone, &phone_code_hash, &code)
+            .map_err(Self::map_client_error)?;
+        let resp = match driver.call(body).await {
+            Ok(r) => r,
+            Err(mtproto_client::ClientError::Rpc { message, .. })
+                if message == "SESSION_PASSWORD_NEEDED" =>
+            {
+                self.set_auth_state(AuthState::AwaitingPassword);
+                return Err(DriveError::AuthPasswordRequired);
+            }
+            Err(e) => return Err(Self::map_client_error(e)),
+        };
+        mtproto_client::rpc::parse_authorization_body(&resp).map_err(Self::map_client_error)?;
+        self.persist_session(&driver).await?;
+        self.set_auth_state(AuthState::Authorized);
+        Ok(())
     }
 
-    /// Password2FA — memerlukan transport (password TIDAK pernah di-log).
+    /// Password2FA via SRP (`account.getPassword` + `auth.checkPassword`).
+    /// Password TIDAK pernah di-log atau disimpan.
     pub async fn submit_2fa_password(&self, password: String) -> Result<(), DriveError> {
+        self.ensure_running()?;
         if password.is_empty() {
             return Err(DriveError::InvalidArgument {
                 field: "password".to_string(),
                 reason: "wajib".to_string(),
             });
         }
-        self.transport_guard()
+        let driver = self.ensure_transport().await?;
+        let body =
+            mtproto_client::rpc::account_get_password_body().map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        let info = mtproto_client::rpc::parse_password(&resp).map_err(Self::map_client_error)?;
+        if !info.has_password {
+            self.persist_session(&driver).await?;
+            self.set_auth_state(AuthState::Authorized);
+            return Ok(());
+        }
+        let (Some(srp_id), Some(current_b), Some(algo)) = (info.srp_id, info.current_b, info.algo)
+        else {
+            return Err(DriveError::Network {
+                message: "respons account.Password tidak lengkap".to_string(),
+            });
+        };
+        let mtproto_client::rpc::PasswordAlgo::Sha256Pbkdf2ModPow { salt1, salt2, g, p } = algo
+        else {
+            return Err(DriveError::Network {
+                message: "algoritma SRP server tidak dikenal".to_string(),
+            });
+        };
+        let a_bytes =
+            mtproto_client::transport::csprng_bytes(32).map_err(Self::map_client_error)?;
+        let derivs = mtproto_core::srp::client_derivatives(
+            password.as_bytes(),
+            &salt1,
+            &salt2,
+            g,
+            &p,
+            &current_b,
+            &a_bytes,
+        )
+        .map_err(|e| DriveError::Network {
+            message: format!("derivasi SRP gagal: {e}"),
+        })?;
+        let body = mtproto_client::rpc::auth_check_password_body(srp_id, &derivs.g_a, &derivs.m1)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        mtproto_client::rpc::parse_authorization_body(&resp).map_err(Self::map_client_error)?;
+        self.persist_session(&driver).await?;
+        self.set_auth_state(AuthState::Authorized);
+        Ok(())
     }
 
     /// Simpan API credentials — hanya dari konfigurasi/env (kontrak §2);
@@ -1007,5 +1308,56 @@ impl DriveEngine {
         })?;
         self.log_internal("info", "api credentials disimpan (terenkripsi DB)");
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod auth_error_mapping_tests {
+    use super::DriveEngine;
+    use crate::error::DriveError;
+    use mtproto_client::ClientError;
+
+    fn rpc(message: &str) -> ClientError {
+        ClientError::Rpc {
+            code: 400,
+            message: message.to_string(),
+        }
+    }
+
+    #[test]
+    fn kode_auth_terpetakan_ke_kontrak() {
+        assert!(matches!(
+            DriveEngine::map_client_error(rpc("PHONE_CODE_INVALID")),
+            DriveError::AuthCodeInvalid
+        ));
+        assert!(matches!(
+            DriveEngine::map_client_error(rpc("PHONE_CODE_EXPIRED")),
+            DriveError::AuthCodeExpired
+        ));
+        assert!(matches!(
+            DriveEngine::map_client_error(rpc("PASSWORD_HASH_INVALID")),
+            DriveError::AuthPasswordInvalid
+        ));
+        assert!(matches!(
+            DriveEngine::map_client_error(rpc("SESSION_PASSWORD_NEEDED")),
+            DriveError::AuthPasswordRequired
+        ));
+        assert!(matches!(
+            DriveEngine::map_client_error(rpc("PHONE_NUMBER_INVALID")),
+            DriveError::InvalidArgument { .. }
+        ));
+    }
+
+    #[test]
+    fn flood_wait_terstruktur_terpetakan_ke_network() {
+        let e = DriveEngine::map_client_error(ClientError::FloodWait {
+            seconds: 42,
+            premium: false,
+        });
+        assert!(matches!(e, DriveError::Network { .. }));
+        assert!(matches!(
+            DriveEngine::map_client_error(ClientError::Timeout(7)),
+            DriveError::Timeout
+        ));
     }
 }

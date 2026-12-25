@@ -179,7 +179,8 @@ async fn preview_lewat_facade() {
 async fn auth_transport_jujur_bukan_stub() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let e = engine(tmp.path()).await;
-    // Validasi input jalan dulu; tanpa transport → Network jujur.
+    // Validasi input jalan dulu (M7: transport nyata, bukan stub — tanpa
+    // kredensial API hasilnya InvalidArgument jujur, bukan Network palsu).
     let err = e.start_phone_login("bukan-nomor".into()).await;
     assert!(matches!(
         err,
@@ -187,11 +188,12 @@ async fn auth_transport_jujur_bukan_stub() {
     ));
     let err = e.start_phone_login("+6281234567890".into()).await;
     assert!(
-        matches!(err, Err(drive_core::DriveError::Network { .. })),
-        "bukan stub: {err:?}"
+        matches!(err, Err(drive_core::DriveError::InvalidArgument { .. })),
+        "tanpa kredensial harus InvalidArgument: {err:?}"
     );
+    // Kode tanpa alur login berjalan → AuthRequired (bukan Network).
     let err = e.submit_login_code("12345".into()).await;
-    assert!(matches!(err, Err(drive_core::DriveError::Network { .. })));
+    assert!(matches!(err, Err(drive_core::DriveError::AuthRequired)));
     e.shutdown().await;
     // Setelah shutdown → Shutdown di semua method.
     assert!(matches!(
