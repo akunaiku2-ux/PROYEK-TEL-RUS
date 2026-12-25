@@ -17,8 +17,8 @@ pub mod rpc;
 pub mod transport;
 
 pub use engine::{Engine, Entropy, Event, MigrateKind, StoredSession};
-pub use transport::{DcDriver, FrameMode};
 pub use error::ClientError;
+pub use transport::{DcDriver, FrameMode};
 
 /// Timeout koneksi default ke DC (detik) sebelum memicu backoff/reconnect.
 pub const DEFAULT_CONNECT_TIMEOUT_SECS: u64 = 20;

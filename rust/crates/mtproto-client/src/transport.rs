@@ -242,7 +242,10 @@ impl DcDriver {
     pub async fn call(&self, body: Vec<u8>) -> Result<Vec<u8>, ClientError> {
         let (resp_tx, resp_rx) = oneshot::channel();
         self.cmd_tx
-            .send(Cmd::Call { body, resp: resp_tx })
+            .send(Cmd::Call {
+                body,
+                resp: resp_tx,
+            })
             .await
             .map_err(|_| ClientError::Transport("pengendali DC berhenti".to_string()))?;
         timeout(self.rpc_timeout, resp_rx)
@@ -383,9 +386,7 @@ async fn run_actor(
                 ClientError::Transport("tulis ke DC gagal".to_string())
             });
             if let Some(r) = ready.take() {
-                let _ = r.send(Err(ClientError::Transport(
-                    "tulis ke DC gagal".to_string(),
-                )));
+                let _ = r.send(Err(ClientError::Transport("tulis ke DC gagal".to_string())));
             }
             return;
         }

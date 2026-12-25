@@ -68,13 +68,13 @@ pub fn invoke_with_init(
     let mut inner = Writer::new();
     inner.write_u32(INIT_CONNECTION).map_err(tl_err)?;
     inner.write_u32(0).map_err(tl_err)?; // flags: tanpa proxy/params
-    inner
-        .write_u32(params.api_id as u32)
-        .map_err(tl_err)?;
+    inner.write_u32(params.api_id as u32).map_err(tl_err)?;
     inner.write_string(params.device_name).map_err(tl_err)?;
     inner.write_string(params.system_version).map_err(tl_err)?;
     inner.write_string(params.app_version).map_err(tl_err)?;
-    inner.write_string(params.system_lang_code).map_err(tl_err)?;
+    inner
+        .write_string(params.system_lang_code)
+        .map_err(tl_err)?;
     inner.write_string(params.lang_pack).map_err(tl_err)?;
     inner.write_string(params.lang_code).map_err(tl_err)?;
     let mut body = inner.into_vec();
@@ -160,11 +160,7 @@ pub fn account_get_password_body() -> Result<Vec<u8>, ClientError> {
 }
 
 /// `auth.checkPassword` dengan `InputCheckPasswordSRP`.
-pub fn auth_check_password_body(
-    srp_id: i64,
-    a: &[u8],
-    m1: &[u8],
-) -> Result<Vec<u8>, ClientError> {
+pub fn auth_check_password_body(srp_id: i64, a: &[u8], m1: &[u8]) -> Result<Vec<u8>, ClientError> {
     let mut w = Writer::new();
     w.write_u32(AUTH_CHECK_PASSWORD).map_err(tl_err)?;
     w.write_u32(INPUT_CHECK_PASSWORD_SRP).map_err(tl_err)?;

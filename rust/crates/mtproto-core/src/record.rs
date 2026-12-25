@@ -98,7 +98,6 @@ impl RecordLayer {
         self.auth_key
     }
 
-
     /// Bungkus pesan: bangun inner, derivasi kunci, AES-256-IGE, lalu
     /// `auth_key_id || msg_key || encrypted_data`.
     pub fn seal(&self, params: &SealParams) -> Result<Vec<u8>, CoreError> {
