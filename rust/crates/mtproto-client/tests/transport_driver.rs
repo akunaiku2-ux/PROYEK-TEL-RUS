@@ -6,7 +6,7 @@
 mod common;
 
 use common::{Scenario, spawn_mock};
-use mtproto_client::{ClientError, DcDriver, Engine, Entropy, FrameMode, StoredSession};
+use mtproto_client::{ClientError, DcDriver, Engine, Entropy, FrameMode, MigrateKind, StoredSession};
 use mtproto_core::rsa::Keyring;
 
 const KEYRING_JSON: &str = include_str!("fixtures/mock_rsa_key.json");
@@ -99,4 +99,62 @@ fn restore_engine_ready_tanpa_server() {
     assert_ne!(snap.auth_key_id, 0);
     assert_eq!(snap.session_id, 99);
     assert_eq!(snap.server_salt, [7; 8]);
+}
+
+/// `bad_server_salt` di tengah RPC: engine memperbarui salt + kirim ulang
+/// secara internal — pemanggil driver melihat sukses biasa.
+#[tokio::test]
+async fn bad_salt_transparan_via_driver() {
+    let (addr, handle) = spawn_mock(Scenario::BadServerSalt, 0);
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), FrameMode::MockBigEndian)
+        .await
+        .expect("connect + handshake");
+    let body = driver
+        .call(help_get_config_body())
+        .await
+        .expect("getConfig setelah resalt");
+    assert!(!body.is_empty());
+    drop(driver);
+    let _ = handle.join();
+}
+
+/// Resync jam (`bad_msg_notification` 16): transparan di lapisan driver.
+#[tokio::test]
+async fn clock_resync_transparan_via_driver() {
+    let (addr, handle) = spawn_mock(Scenario::ClockResync, 0);
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), FrameMode::MockBigEndian)
+        .await
+        .expect("connect + handshake");
+    let body = driver
+        .call(help_get_config_body())
+        .await
+        .expect("getConfig setelah resync");
+    assert!(!body.is_empty());
+    drop(driver);
+    let _ = handle.join();
+}
+
+/// `FILE_MIGRATE_2` terpetakan menjadi `ClientError::Migrate` terstruktur.
+#[tokio::test]
+async fn migrate_terpetakan_via_driver() {
+    let (addr, handle) = spawn_mock(Scenario::Migrate, 0);
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), FrameMode::MockBigEndian)
+        .await
+        .expect("connect + handshake");
+    let err = driver
+        .call(help_get_config_body())
+        .await
+        .expect_err("FILE_MIGRATE wajib jadi error terstruktur");
+    assert!(
+        matches!(
+            err,
+            ClientError::Migrate {
+                kind: MigrateKind::File,
+                dc: 2
+            }
+        ),
+        "tak disangka: {err:?}"
+    );
+    drop(driver);
+    let _ = handle.join();
 }
