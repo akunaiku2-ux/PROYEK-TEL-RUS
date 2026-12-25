@@ -144,12 +144,41 @@ enum PacketMsg {
     Failed(ClientError),
 }
 
-/// Handle satu koneksi DC hidup. Clone-able secara konseptual lewat
-/// `Arc<DcDriver>` di pemanggil; `call` aman dari banyak tugas.
+/// Parameter `initConnection` milik driver (string milik sendiri).
+#[derive(Debug, Clone)]
+pub struct InitParams {
+    /// `api_id` aplikasi.
+    pub api_id: i32,
+    /// `device_model`.
+    pub device_model: String,
+    /// `system_version`.
+    pub system_version: String,
+    /// `app_version`.
+    pub app_version: String,
+}
+
+impl InitParams {
+    fn as_rpc(&self) -> crate::rpc::InitConnectionParams<'_> {
+        crate::rpc::InitConnectionParams {
+            api_id: self.api_id,
+            device_name: &self.device_model,
+            system_version: &self.system_version,
+            app_version: &self.app_version,
+            system_lang_code: "en",
+            lang_pack: "",
+            lang_code: "en",
+        }
+    }
+}
+
+/// Handle satu koneksi DC hidup. Bungkus dalam `Arc` di pemanggil untuk
+/// dipakai dari banyak tugas; `call` aman dipanggil konkuren.
 pub struct DcDriver {
     cmd_tx: mpsc::Sender<Cmd>,
     dc: i32,
     rpc_timeout: Duration,
+    init: InitParams,
+    inited: std::sync::atomic::AtomicBool,
 }
 
 impl DcDriver {
@@ -160,9 +189,10 @@ impl DcDriver {
         dc: i32,
         keyring: Keyring,
         entropy: Entropy,
+        init: InitParams,
     ) -> Result<Self, ClientError> {
         let engine = Engine::new(keyring, dc, entropy, now_unix())?;
-        Self::spawn(addr, dc, engine).await
+        Self::spawn(addr, dc, engine, init).await
     }
 
     /// Sambungkan ulang dengan sesi tersimpan (tanpa handshake baru);
@@ -172,6 +202,7 @@ impl DcDriver {
         dc: i32,
         stored: &StoredSession,
         keyring: Keyring,
+        init: InitParams,
     ) -> Result<Self, ClientError> {
         let engine = Engine::restore(
             keyring,
@@ -182,13 +213,14 @@ impl DcDriver {
             stored.time_offset,
             csprng_bytes(64 * 1024)?,
         )?;
-        Self::spawn(addr, dc, engine).await
+        Self::spawn(addr, dc, engine, init).await
     }
 
     async fn spawn(
         addr: SocketAddr,
         dc: i32,
         engine: Engine,
+        init: InitParams,
     ) -> Result<Self, ClientError> {
         let stream = timeout(
             Duration::from_secs(crate::DEFAULT_CONNECT_TIMEOUT_SECS),
@@ -204,6 +236,8 @@ impl DcDriver {
             cmd_tx,
             dc,
             rpc_timeout: Duration::from_secs(DEFAULT_RPC_TIMEOUT_SECS),
+            init,
+            inited: std::sync::atomic::AtomicBool::new(false),
         };
         timeout(
             Duration::from_secs(crate::DEFAULT_CONNECT_TIMEOUT_SECS),
@@ -219,6 +253,18 @@ impl DcDriver {
     /// [`DEFAULT_RPC_TIMEOUT_SECS`]). Error server terpetakan:
     /// `Rpc` / `FloodWait` / `Migrate`.
     pub async fn call(&self, body: Vec<u8>) -> Result<Vec<u8>, ClientError> {
+        // RPC api pertama pada koneksi baru wajib dibungkus
+        // invokeWithLayer(initConnection(query)) — server menolak
+        // selain itu (CONNECTION_NOT_INITED).
+        let body = if self.inited.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            body
+        } else {
+            crate::rpc::invoke_with_init(&self.init.as_rpc(), &body)?
+        };
+        self.send_raw(body).await
+    }
+
+    async fn send_raw(&self, body: Vec<u8>) -> Result<Vec<u8>, ClientError> {
         let (resp_tx, resp_rx) = oneshot::channel();
         self.cmd_tx
             .send(Cmd::Call {
@@ -253,7 +299,7 @@ impl DcDriver {
 
     /// `ping`/`pong` sebagai pemeriksaan hidup koneksi.
     pub async fn ping(&self) -> Result<(), ClientError> {
-        self.call(crate::rpc::ping_body(now_unix())?).await?;
+        self.send_raw(crate::rpc::ping_body(now_unix())?).await?;
         Ok(())
     }
 }

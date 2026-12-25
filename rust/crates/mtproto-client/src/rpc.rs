@@ -376,6 +376,12 @@ pub fn parse_authorization(r: &mut Reader<'_>) -> Result<AuthorizedUser, ClientE
     })
 }
 
+/// Parse body hasil RPC langsung sebagai `auth.Authorization`.
+pub fn parse_authorization_body(body: &[u8]) -> Result<AuthorizedUser, ClientError> {
+    let mut r = Reader::new(body).map_err(tl_err)?;
+    parse_authorization(&mut r)
+}
+
 /// Parse body hasil RPC menjadi [`SentCodeParsed`].
 pub fn parse_sent_code(body: &[u8]) -> Result<SentCodeParsed, ClientError> {
     let mut r = Reader::new(body).map_err(tl_err)?;

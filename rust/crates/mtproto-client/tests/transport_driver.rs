@@ -7,7 +7,7 @@ mod common;
 
 use common::{Scenario, spawn_mock};
 use mtproto_client::{
-    ClientError, DcDriver, Engine, Entropy, MigrateKind, StoredSession,
+    ClientError, DcDriver, Engine, Entropy, InitParams, MigrateKind, StoredSession,
 };
 use mtproto_core::rsa::Keyring;
 
@@ -27,6 +27,15 @@ fn entropy() -> Entropy {
     }
 }
 
+fn init_params() -> InitParams {
+    InitParams {
+        api_id: 12345,
+        device_model: "test".to_string(),
+        system_version: "test".to_string(),
+        app_version: "test".to_string(),
+    }
+}
+
 /// Body `help.getConfig#c4f918b6` (tanpa parameter).
 fn help_get_config_body() -> Vec<u8> {
     0xc4f9_186bu32.to_le_bytes().to_vec()
@@ -35,7 +44,7 @@ fn help_get_config_body() -> Vec<u8> {
 #[tokio::test]
 async fn handshake_dan_rpc_ke_mock() {
     let (addr, handle) = spawn_mock(Scenario::Plain, 0);
-    let driver = DcDriver::connect(addr, 2, keyring(), entropy())
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
         .await
         .expect("connect + handshake");
     let body = driver
@@ -54,7 +63,7 @@ async fn handshake_dan_rpc_ke_mock() {
 #[tokio::test]
 async fn flood_wait_terpetakan_via_driver() {
     let (addr, handle) = spawn_mock(Scenario::FloodWait, 0);
-    let driver = DcDriver::connect(addr, 2, keyring(), entropy())
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
         .await
         .expect("connect + handshake");
     let err = driver
@@ -108,7 +117,7 @@ fn restore_engine_ready_tanpa_server() {
 #[tokio::test]
 async fn bad_salt_transparan_via_driver() {
     let (addr, handle) = spawn_mock(Scenario::BadServerSalt, 0);
-    let driver = DcDriver::connect(addr, 2, keyring(), entropy())
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
         .await
         .expect("connect + handshake");
     let body = driver
@@ -124,7 +133,7 @@ async fn bad_salt_transparan_via_driver() {
 #[tokio::test]
 async fn clock_resync_transparan_via_driver() {
     let (addr, handle) = spawn_mock(Scenario::ClockResync, 0);
-    let driver = DcDriver::connect(addr, 2, keyring(), entropy())
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
         .await
         .expect("connect + handshake");
     let body = driver
@@ -140,7 +149,7 @@ async fn clock_resync_transparan_via_driver() {
 #[tokio::test]
 async fn migrate_terpetakan_via_driver() {
     let (addr, handle) = spawn_mock(Scenario::Migrate, 0);
-    let driver = DcDriver::connect(addr, 2, keyring(), entropy())
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
         .await
         .expect("connect + handshake");
     let err = driver

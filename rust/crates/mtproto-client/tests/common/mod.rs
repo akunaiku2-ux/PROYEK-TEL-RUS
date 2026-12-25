@@ -75,6 +75,10 @@ const BAD_SERVER_SALT: u32 = 0xedab_447b;
 const VECTOR_LONG: u32 = 0x1cb5_c415;
 /// `help.getConfig#c4f9186b`.
 pub const HELP_GET_CONFIG: u32 = 0xc4f9_186b;
+/// `invokeWithLayer#da9b0d0d` — pembungkus wajib RPC pertama.
+const INVOKE_WITH_LAYER: u32 = 0xda9b_0d0d;
+/// `initConnection#c1cd5ea9`.
+const INIT_CONNECTION: u32 = 0xc1cd_5ea9;
 /// `boolTrue#997275b5` — objek hasil semu untuk `rpc_result`.
 const BOOL_TRUE: u32 = 0x9972_75b5;
 
@@ -452,8 +456,26 @@ impl ServerSide {
             }
             Some(_) => {}
         }
+        // Server nyata membuka invokeWithLayer(initConnection(query)) —
+        // mock meniru persis itu sebelum memeriksa ctor query.
         let mut reader = ByteReader::new(&outer.body);
-        if reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG {
+        let first = reader.read_u32().map_err(err_core)?;
+        if first == INVOKE_WITH_LAYER {
+            reader.read_u32().map_err(err_core)?; // layer
+            if reader.read_u32().map_err(err_core)? != INIT_CONNECTION {
+                return Err("bukan initConnection".into());
+            }
+            reader.read_u32().map_err(err_core)?; // flags
+            reader.read_u32().map_err(err_core)?; // api_id
+            for _ in 0..6 {
+                read_tl_vec(&mut reader)?; // device_model..lang_code
+            }
+        } else if first != HELP_GET_CONFIG {
+            return Err("bukan help.getConfig".into());
+        }
+        if first != INVOKE_WITH_LAYER
+            && reader.read_u32().map_err(err_core)? != HELP_GET_CONFIG
+        {
             return Err("bukan help.getConfig".into());
         }
         reader.finish().map_err(err_core)?;
