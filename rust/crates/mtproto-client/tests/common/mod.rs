@@ -131,8 +131,10 @@ const SRP_SALT1: [u8; 16] = [0xA1; 16];
 const SRP_SALT2: [u8; 16] = [0xB2; 16];
 /// Rahasia `b` server tetap (`B = g^b mod p`).
 const SRP_B_SECRET: [u8; 32] = [0x33; 32];
-/// Generator SRP skenario AuthFlow.
-const SRP_G: u32 = 2;
+/// Generator SRP skenario AuthFlow. Dipilih valid untuk prima fixture
+/// (`p % 3 == 2` → g=3 residu kuadratik per `validate_dh` mtproto-core;
+/// g=2 tidak valid untuk prima ini karena `p % 8 == 3`).
+const SRP_G: u32 = 3;
 /// `srp_id` tetap skenario AuthFlow.
 const SRP_ID: i64 = 424_242;
 
