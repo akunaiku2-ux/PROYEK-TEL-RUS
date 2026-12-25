@@ -16,8 +16,10 @@ use mtproto_core::msg_id::msg_id_time;
 use mtproto_core::record::{RecordLayer, SealParams, open_unencrypted, seal_unencrypted};
 use mtproto_core::rsa::{rsa_decrypt_private, rsa_unpad};
 use mtproto_core::{CoreError, ige};
+use pbkdf2::pbkdf2_hmac;
 use serde::Deserialize;
 use sha1::{Digest, Sha1};
+use sha2::{Digest as _, Sha256, Sha512};
 
 /// Jam dasar seluruh mock (Unix detik; muat dalam `i32` TL `server_time`).
 pub const TEST_TIME: i64 = 1_800_000_000;
@@ -38,6 +40,9 @@ pub enum Scenario {
     FloodWait,
     /// `rpc_error` `FILE_MIGRATE_2`.
     Migrate,
+    /// Alur auth penuh: sendCode → signIn (salah, lalu benar→2FA) →
+    /// getPassword + checkPassword SRP (salah, lalu benar).
+    AuthFlow,
 }
 
 /// Berkas kunci RSA mock (format `Keyring::from_json` + `d_hex` privat).
@@ -81,6 +86,50 @@ const INVOKE_WITH_LAYER: u32 = 0xda9b_0d0d;
 const INIT_CONNECTION: u32 = 0xc1cd_5ea9;
 /// `boolTrue#997275b5` — objek hasil semu untuk `rpc_result`.
 const BOOL_TRUE: u32 = 0x9972_75b5;
+/// `auth.sendCode#a677244f` (schemas/api.tl).
+const AUTH_SEND_CODE: u32 = 0xa677_244f;
+/// `auth.signIn#8d52a951`.
+const AUTH_SIGN_IN: u32 = 0x8d52_a951;
+/// `auth.checkPassword#d18b4d16`.
+const AUTH_CHECK_PASSWORD: u32 = 0xd18b_4d16;
+/// `account.getPassword#548a30f5`.
+const ACCOUNT_GET_PASSWORD: u32 = 0x548a_30f5;
+/// `codeSettings#ad253d78`.
+const CODE_SETTINGS_CTOR: u32 = 0xad25_3d78;
+/// `auth.sentCode#5e002502`.
+const AUTH_SENT_CODE: u32 = 0x5e00_2502;
+/// `auth.sentCodeTypeSms#c000bba2`.
+const SENT_CODE_TYPE_SMS: u32 = 0xc000_bba2;
+/// `auth.authorization#2ea2c0d4`.
+const AUTH_AUTHORIZATION: u32 = 0x2ea2_c0d4;
+/// `user#31774388`.
+const USER_CTOR: u32 = 0x3177_4388;
+/// `account.password#957b50fb`.
+const ACCOUNT_PASSWORD: u32 = 0x957b_50fb;
+/// `passwordKdfAlgoSHA256...ModPow#3a912d4a`.
+const KDF_ALGO_SHA256_PBKDF2: u32 = 0x3a91_2d4a;
+/// `inputCheckPasswordSRP#d27ff082`.
+const INPUT_CHECK_PASSWORD_SRP: u32 = 0xd27f_f082;
+
+/// Kode telepon benar pada skenario `AuthFlow`.
+pub const AUTH_FLOW_PHONE_CODE_OK: &str = "12345";
+/// Password 2FA benar pada skenario `AuthFlow`.
+pub const AUTH_FLOW_PASSWORD: &str = "secret2fa";
+/// `phone_code_hash` yang dikembalikan mock pada `AuthFlow`.
+pub const AUTH_FLOW_PHONE_CODE_HASH: &str = "test-hash-1";
+/// Id user pada `auth.Authorization` mock.
+pub const AUTH_FLOW_USER_ID: i64 = 777;
+
+/// Salt SRP tetap skenario AuthFlow (deterministik).
+const SRP_SALT1: [u8; 16] = [0xA1; 16];
+/// Salt SRP kedua.
+const SRP_SALT2: [u8; 16] = [0xB2; 16];
+/// Rahasia `b` server tetap (`B = g^b mod p`).
+const SRP_B_SECRET: [u8; 32] = [0x33; 32];
+/// Generator SRP skenario AuthFlow.
+const SRP_G: u32 = 2;
+/// `srp_id` tetap skenario AuthFlow.
+const SRP_ID: i64 = 424_242;
 
 /// Prima `p` dan `q` mock (keduanya prima ganjil; `pq ≤ u64::MAX` agar
 /// faktorisasi Brent di `mtproto-core` menerimanya).
@@ -406,6 +455,55 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             let result = rpc_result_body(request.msg_id, &error)?;
             side.send(&mut stream, &result)?;
         }
+        Scenario::AuthFlow => {
+            // 1) auth.sendCode → auth.SentCode (sms, timeout hadir).
+            let request = side.read_request_query(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            validate_send_code(&request.body)?;
+            let result = rpc_result_body(request.msg_id, &sent_code_body()?)?;
+            side.send(&mut stream, &result)?;
+            // 2) auth.signIn dua kali: kode salah → PHONE_CODE_INVALID,
+            //    kode benar → SESSION_PASSWORD_NEEDED (2FA terpasang).
+            for _ in 0..2 {
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                let code = parse_sign_in_code(&request.body)?;
+                let (ecode, emsg) = if code == AUTH_FLOW_PHONE_CODE_OK {
+                    (401, "SESSION_PASSWORD_NEEDED")
+                } else {
+                    (400, "PHONE_CODE_INVALID")
+                };
+                let error = rpc_error_body(ecode, emsg)?;
+                let result = rpc_result_body(request.msg_id, &error)?;
+                side.send(&mut stream, &result)?;
+            }
+            // 3) Dua putaran account.getPassword + auth.checkPassword.
+            //    M1 diverifikasi kriptografis sisi server: putaran dengan
+            //    password keliru gagal alami (PASSWORD_HASH_INVALID).
+            for _ in 0..2 {
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                if request.body.len() < 4
+                    || u32::from_le_bytes(request.body[..4].try_into().map_err(|_| "body pendek")?)
+                        != ACCOUNT_GET_PASSWORD
+                {
+                    return Err("bukan account.getPassword".into());
+                }
+                let result = rpc_result_body(request.msg_id, &srp_password_body(&prime)?)?;
+                side.send(&mut stream, &result)?;
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                let (a_bytes, m1) = parse_check_password(&request.body)?;
+                let ok = srp_expected_m1(&a_bytes, &prime)? == m1.as_slice();
+                let result_obj = if ok {
+                    authorization_body()
+                } else {
+                    rpc_error_body(401, "PASSWORD_HASH_INVALID")?
+                };
+                let result = rpc_result_body(request.msg_id, &result_obj)?;
+                side.send(&mut stream, &result)?;
+            }
+        }
     }
     Ok(server_auth_key_id)
 }
@@ -539,6 +637,162 @@ fn rpc_result_body(req_msg_id: u64, result: &[u8]) -> Result<Vec<u8>, String> {
     body.write_u64(req_msg_id);
     body.write_bytes(result);
     Ok(body.into_vec())
+}
+
+/// Validasi body `auth.sendCode` persis layout builder klien.
+fn validate_send_code(body: &[u8]) -> Result<(), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_SEND_CODE {
+        return Err("bukan auth.sendCode".into());
+    }
+    let _phone = read_tl_vec(&mut reader)?;
+    reader.read_u32().map_err(err_core)?; // api_id
+    let _api_hash = read_tl_vec(&mut reader)?;
+    if reader.read_u32().map_err(err_core)? != CODE_SETTINGS_CTOR {
+        return Err("bukan codeSettings".into());
+    }
+    reader.read_u32().map_err(err_core)?; // CodeSettings.flags
+    reader.finish().map_err(err_core)?;
+    Ok(())
+}
+
+/// Ambil `phone_code` dari body `auth.signIn` (flags bit0 selalu terisi
+/// pada builder klien).
+fn parse_sign_in_code(body: &[u8]) -> Result<String, String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_SIGN_IN {
+        return Err("bukan auth.signIn".into());
+    }
+    reader.read_u32().map_err(err_core)?; // flags
+    let _phone = read_tl_vec(&mut reader)?;
+    let _hash = read_tl_vec(&mut reader)?;
+    let code = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok(String::from_utf8_lossy(&code).into_owned())
+}
+
+/// Ambil `(A, M1)` dari body `auth.checkPassword` + validasi srp_id.
+fn parse_check_password(body: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_CHECK_PASSWORD {
+        return Err("bukan auth.checkPassword".into());
+    }
+    if reader.read_u32().map_err(err_core)? != INPUT_CHECK_PASSWORD_SRP {
+        return Err("bukan inputCheckPasswordSRP".into());
+    }
+    if reader.read_i64().map_err(err_core)? != SRP_ID {
+        return Err("srp_id tidak cocok".into());
+    }
+    let a_bytes = read_tl_vec(&mut reader)?;
+    let m1 = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok((a_bytes, m1))
+}
+
+/// Body `auth.sentCode` (type sms, timeout 60 hadir).
+fn sent_code_body() -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(AUTH_SENT_CODE);
+    body.write_u32(4); // flags: timeout hadir (bit2)
+    body.write_u32(SENT_CODE_TYPE_SMS);
+    body.write_u32(6); // length
+    write_tl_aligned(&mut body, AUTH_FLOW_PHONE_CODE_HASH.as_bytes())?;
+    body.write_i32(60); // timeout
+    Ok(body.into_vec())
+}
+
+/// Body `auth.authorization` minimal (flags=0, user id tetap).
+fn authorization_body() -> Vec<u8> {
+    let mut body = ByteWriter::new();
+    body.write_u32(AUTH_AUTHORIZATION);
+    body.write_u32(0); // flags
+    body.write_u32(USER_CTOR);
+    body.write_u32(0); // flags
+    body.write_u32(0); // flags2
+    body.write_i64(AUTH_FLOW_USER_ID);
+    body.into_vec()
+}
+
+/// Body `account.password` dengan algo SRP tetap skenario AuthFlow.
+fn srp_password_body(prime: &num_bigint::BigUint) -> Result<Vec<u8>, String> {
+    let big_b = num_bigint::BigUint::from(SRP_G)
+        .modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
+    let mut body = ByteWriter::new();
+    body.write_u32(ACCOUNT_PASSWORD);
+    body.write_u32(4); // flags: has_password (bit2)
+    body.write_u32(KDF_ALGO_SHA256_PBKDF2);
+    write_tl_aligned(&mut body, &SRP_SALT1)?;
+    write_tl_aligned(&mut body, &SRP_SALT2)?;
+    body.write_u32(SRP_G);
+    write_tl_aligned(&mut body, &prime.to_bytes_be())?;
+    write_tl_aligned(&mut body, &num256(&big_b))?;
+    body.write_i64(SRP_ID);
+    Ok(body.into_vec())
+}
+
+/// Pad angka big-endian ke 256 byte (aturan `number_bytes` SRP klien).
+fn num256(value: &num_bigint::BigUint) -> Vec<u8> {
+    let raw = value.to_bytes_be();
+    if raw.len() >= 256 {
+        return raw;
+    }
+    let mut out = vec![0u8; 256 - raw.len()];
+    out.extend_from_slice(&raw);
+    out
+}
+
+fn sha256_of(data: &[u8]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(data);
+    hasher.finalize().into()
+}
+
+/// `SH(data, salt) = SHA256(salt | data | salt)` — sama seperti klien.
+fn sh_srp(data: &[u8], salt: &[u8]) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(salt);
+    hasher.update(data);
+    hasher.update(salt);
+    hasher.finalize().into()
+}
+
+/// Hitung `M1` yang diharapkan server untuk `A` klien, memakai password
+/// yang diketahui server (`AUTH_FLOW_PASSWORD`) — verifikasi independen
+/// terhadap derivasi klien di `mtproto_core::srp`.
+fn srp_expected_m1(a_bytes: &[u8], prime: &num_bigint::BigUint) -> Result<[u8; 32], String> {
+    let g = num_bigint::BigUint::from(SRP_G);
+    let big_b = g.modpow(&num_bigint::BigUint::from_bytes_be(&SRP_B_SECRET), prime);
+    let a_int = num_bigint::BigUint::from_bytes_be(a_bytes);
+    if a_int.is_zero() || a_int >= *prime {
+        return Err("A SRP di luar rentang".into());
+    }
+    let inner = sh_srp(AUTH_FLOW_PASSWORD.as_bytes(), &SRP_SALT1);
+    let ph1 = sh_srp(&inner, &SRP_SALT2);
+    let mut rehashed = [0u8; 64];
+    pbkdf2_hmac::<Sha512>(&ph1, &SRP_SALT1, 100_000, &mut rehashed);
+    let x = sh_srp(&rehashed, &SRP_SALT2);
+    let x_int = num_bigint::BigUint::from_bytes_be(&x);
+    let v = g.modpow(&x_int, prime);
+    let mut u_hasher = Sha256::new();
+    u_hasher.update(num256(&a_int));
+    u_hasher.update(num256(&big_b));
+    let u: [u8; 32] = u_hasher.finalize().into();
+    let u_int = num_bigint::BigUint::from_bytes_be(&u);
+    let s_int = a_int.modpow(&(v + u_int * x_int), prime);
+    let session_key = sha256_of(&num256(&s_int));
+    let mut head = sha256_of(&num256(prime));
+    let g_hash = sha256_of(&num256(&g));
+    for (byte, g_byte) in head.iter_mut().zip(g_hash.iter()) {
+        *byte ^= *g_byte;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(head);
+    hasher.update(sha256_of(&SRP_SALT1));
+    hasher.update(sha256_of(&SRP_SALT2));
+    hasher.update(num256(&a_int));
+    hasher.update(num256(&big_b));
+    hasher.update(session_key);
+    Ok(hasher.finalize().into())
 }
 
 /// Body `rpc_error` di dalam `rpc_result`.
