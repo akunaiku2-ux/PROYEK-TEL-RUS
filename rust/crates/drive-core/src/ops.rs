@@ -1392,7 +1392,7 @@ impl DriveEngine {
         let (token, expires_at) = {
             let auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
             match (&auth.qr_handle_id, &auth.qr_token, auth.qr_expires_at) {
-                (Some(id), Some(tok), Some(exp)) if *id == handle_id => (tok.clone(), *exp),
+                (Some(id), Some(tok), Some(exp)) if *id == handle_id => (tok.clone(), exp),
                 _ => {
                     return Err(DriveError::NotFound {
                         kind: "qr_login".to_string(),
