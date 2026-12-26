@@ -60,7 +60,7 @@ async fn kuota_membaca_ikatan_tersimpan() {
     let mut key = [0u8; 32];
     key.copy_from_slice(&key_bytes);
     {
-        let mut db = drive_db::Db::open_account(tmp.path().join("data"), "default", &key)
+        let mut db = drive_db::Db::open_account(&tmp.path().join("data"), "default", &key)
             .expect("buka db langsung");
         db.insert_channel_bot_binding(&channel_id, "bot-1", true)
             .expect("ikat");
