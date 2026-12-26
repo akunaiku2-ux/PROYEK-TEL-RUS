@@ -1419,11 +1419,7 @@ impl DriveEngine {
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
                 .clone();
-            (
-                auth.phone.clone(),
-                auth.phone_code_hash.clone(),
-                driver,
-            )
+            (auth.phone.clone(), auth.phone_code_hash.clone(), driver)
         };
         if let (Some(phone), Some(hash), Some(driver)) = (phone, phone_code_hash, driver) {
             if let Ok(body) = mtproto_client::rpc::auth_cancel_code_body(&phone, &hash) {
