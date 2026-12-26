@@ -132,8 +132,8 @@ class UniFFIEngineGateway(
             throw e
         } catch (_: LinkageError) {
             throw EngineException(UiError(ErrorCode.Internal))
-        } catch (e: Exception) {
-            throw e.asGatewayException()
+        } catch (_: Exception) {
+            throw EngineException(UiError(ErrorCode.Internal))
         }
     }
 

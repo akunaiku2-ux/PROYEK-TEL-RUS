@@ -40,10 +40,7 @@ impl LiveGateway {
 
 impl Gateway for LiveGateway {
     fn provides(&self, function: &str) -> bool {
-        matches!(
-            function,
-            func::CREATE_CHANNEL | func::SET_PRIMARY | func::SET_ROLLOVER | func::SET_BOT_RATE
-        ) || matches!(function, "list_channels" | "list_bots")
+        matches!(function, func::CREATE_CHANNEL | func::SET_PRIMARY | func::SET_ROLLOVER | func::SET_BOT_RATE) || matches!(function, "list_channels" | "list_bots")
     }
 
     fn query(&self, query: &Query) -> Result<Data, UiError> {
@@ -53,14 +50,8 @@ impl Gateway for LiveGateway {
                 let channels = channels
                     .into_iter()
                     .map(|channel| {
-                        let rollover = if channel.rollover_enabled {
-                            Some(
-                                u8::try_from(channel.rollover_threshold_pct)
-                                    .map_err(|_| UiError::new(ErrorCode::Internal))?,
-                            )
-                        } else {
-                            None
-                        };
+                        let rollover =
+                            if channel.rollover_enabled { Some(u8::try_from(channel.rollover_threshold_pct).map_err(|_| UiError::new(ErrorCode::Internal))?) } else { None };
                         Ok(Channel {
                             id: channel.channel_id,
                             title: channel.title,
@@ -83,28 +74,11 @@ impl Gateway for LiveGateway {
                             "active" => BotState::Healthy,
                             "revoked" | "banned" => BotState::Revoked,
                             "retired" => BotState::Removing,
-                            "pending"
-                            | "registering"
-                            | "cooldown"
-                            | "flood_wait"
-                            | "degraded"
-                            | "not_admin"
-                            | "demoted"
-                            | "offline"
-                            | "disabled" => BotState::Cold,
+                            "pending" | "registering" | "cooldown" | "flood_wait" | "degraded" | "not_admin" | "demoted" | "offline" | "disabled" => BotState::Cold,
                             _ => return Err(UiError::new(ErrorCode::Internal)),
                         };
-                        let wait_until = (bot.cooldown_until_ms > 0 && bot.cooldown_until_ms < u64::MAX)
-                            .then(|| i64::try_from(bot.cooldown_until_ms / 1000).ok())
-                            .flatten();
-                        Ok(Bot {
-                            id: bot.bot_id,
-                            username: bot.username,
-                            state,
-                            wait_until,
-                            interval_ms: bot.rate_interval_ms,
-                            burst: bot.rate_burst,
-                        })
+                        let wait_until = if bot.cooldown_until_ms > 0 && bot.cooldown_until_ms < u64::MAX { i64::try_from(bot.cooldown_until_ms / 1000).ok() } else { None };
+                        Ok(Bot { id: bot.bot_id, username: bot.username, state, wait_until, interval_ms: bot.rate_interval_ms, burst: bot.rate_burst })
                     })
                     .collect::<Result<Vec<_>, UiError>>()?;
                 Ok(Data::Bots(bots))
@@ -115,26 +89,12 @@ impl Gateway for LiveGateway {
 
     fn execute(&self, command: Command) -> Result<Reply, UiError> {
         match command {
-            Command::CreateChannel { title, about } => self
-                .engine
-                .create_storage_channel(title, about)
-                .map(|_| Reply::Done)
-                .map_err(UiError::from),
-            Command::SetPrimary(channel_id) => self
-                .engine
-                .set_primary_channel(channel_id)
-                .map(|()| Reply::Done)
-                .map_err(UiError::from),
-            Command::SetRollover { channel, enabled, percent } => self
-                .engine
-                .update_channel_rollover(channel, enabled, u32::from(percent))
-                .map(|()| Reply::Done)
-                .map_err(UiError::from),
-            Command::SetBotRate { bot, interval_ms, burst } => self
-                .engine
-                .update_bot_rate_limit(bot, interval_ms, burst)
-                .map(|()| Reply::Done)
-                .map_err(UiError::from),
+            Command::CreateChannel { title, about } => self.engine.create_storage_channel(title, about).map(|_| Reply::Done).map_err(UiError::from),
+            Command::SetPrimary(channel_id) => self.engine.set_primary_channel(channel_id).map(|()| Reply::Done).map_err(UiError::from),
+            Command::SetRollover { channel, enabled, percent } => {
+                self.engine.update_channel_rollover(channel, enabled, u32::from(percent)).map(|()| Reply::Done).map_err(UiError::from)
+            }
+            Command::SetBotRate { bot, interval_ms, burst } => self.engine.update_bot_rate_limit(bot, interval_ms, burst).map(|()| Reply::Done).map_err(UiError::from),
             other => Err(UiError::not_provided(other.function())),
         }
     }
