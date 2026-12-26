@@ -1200,8 +1200,8 @@ impl DriveEngine {
         let body = mtproto_client::rpc::messages_get_history_body(&peer, 100)
             .map_err(Self::map_client_error)?;
         let resp = driver.call(body).await.map_err(Self::map_client_error)?;
-        let parsed = mtproto_client::rpc::parse_history_messages(&resp)
-            .map_err(Self::map_client_error)?;
+        let parsed =
+            mtproto_client::rpc::parse_history_messages(&resp).map_err(Self::map_client_error)?;
         if !dry_run && let Some(pts) = parsed.pts {
             self.with_db(|db| {
                 db.update_channel_last_pts(&channel_id, i64::from(pts))

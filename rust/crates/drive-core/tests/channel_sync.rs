@@ -115,7 +115,6 @@ async fn create_send_then_sync_imports_manifest_once() {
         assert!(!fid.is_empty());
     }
 
-
     drop(engine);
     let _ = handle.join();
 }
