@@ -632,11 +632,7 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             // Loop bebas: createChannel → sendMessage… → getHistory…
             let mut stored: Vec<(i32, String)> = Vec::new();
             let mut next_id: i32 = 1000;
-            loop {
-                let request = match side.read_request_query(&mut stream) {
-                    Ok(r) => r,
-                    Err(_) => break,
-                };
+            while let Ok(request) = side.read_request_query(&mut stream) {
                 side.basis = msg_id_time(request.msg_id);
                 let mut rd = ByteReader::new(&request.body);
                 let ctor = rd.read_u32().map_err(err_core)?;
