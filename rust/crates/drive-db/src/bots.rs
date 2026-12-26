@@ -1,9 +1,8 @@
 //! Persistensi worker bot (tabel `bot_workers`, migrasi v1) — kontrak §4.
 //! Pool in-memory `drive-botpool` adalah salinan kerja runtime; tabel ini
 //! sumber kebenaran persisten agar daftar bot + rate-limit terbaca ulang
-//! setelah restart. Kolom `token_sealed` diisi blob kosong pada jalur
-//! `bot_add` saat ini (token bot belum dikelola facade — lihat `bot_workers`
-//! di skema; jalur token menyusul tanpa mengubah baris yang ada).
+//! setelah restart. `token_sealed` diisi AES-GCM oleh facade pada jalur
+//! `add_bot_to_channel` (M7e); jalur `bot_add` lama tetap kosong.
 
 use rusqlite::params;
 
@@ -29,6 +28,10 @@ pub struct BotWorkerRow {
     pub total_uploads: i64,
     /// Total FLOOD_WAIT yang diterima.
     pub total_flood_waits: i64,
+    /// Token bot terseal (AES-GCM); kosong pada jalur tanpa token.
+    pub token_sealed: Vec<u8>,
+    /// Username bot hasil `getMe` (`None` bila belum terverifikasi).
+    pub username: Option<String>,
 }
 
 /// Petakan satu baris SQL ke [`BotWorkerRow`] (indeks kolom tetap).
@@ -42,12 +45,14 @@ fn row_from(r: &rusqlite::Row<'_>) -> rusqlite::Result<BotWorkerRow> {
         max_parallel: r.get(5)?,
         total_uploads: r.get(6)?,
         total_flood_waits: r.get(7)?,
+        token_sealed: r.get(8)?,
+        username: r.get(9)?,
     })
 }
 
 /// Kolom SELECT bersama untuk daftar bot.
 const COLS: &str = "id, status, cooldown_until_ms, rate_interval_ms, rate_burst, \
-     max_parallel, total_uploads, total_flood_waits";
+     max_parallel, total_uploads, total_flood_waits, token_sealed, username";
 
 impl Db {
     /// Semua worker bot — urut id (stabil untuk baca-kembali).
@@ -62,15 +67,19 @@ impl Db {
         Ok(out)
     }
 
-    /// Simpan (atau timpa) satu worker. `token_sealed` hanya ditulis pada
-    /// baris baru (blob kosong) — tidak pernah ditimpa di sini.
+    /// Simpan (atau timpa) satu worker. `token_sealed` kosong tidak pernah
+    /// menimpa token tersimpan; `username` kosong mempertahankan lama.
     pub fn upsert_bot_worker(&mut self, row: &BotWorkerRow) -> Result<(), DbError> {
         self.conn().execute(
             "INSERT INTO bot_workers
-                 (id, token_sealed, status, cooldown_until_ms, rate_interval_ms,
+                 (id, token_sealed, username, status, cooldown_until_ms, rate_interval_ms,
                   rate_burst, max_parallel, total_uploads, total_flood_waits)
-             VALUES (?1, x'', ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT(id) DO UPDATE SET
+                 token_sealed = CASE WHEN length(excluded.token_sealed) > 0
+                                     THEN excluded.token_sealed
+                                     ELSE bot_workers.token_sealed END,
+                 username = COALESCE(excluded.username, bot_workers.username),
                  status = excluded.status,
                  cooldown_until_ms = excluded.cooldown_until_ms,
                  rate_interval_ms = excluded.rate_interval_ms,
@@ -80,6 +89,8 @@ impl Db {
                  total_flood_waits = excluded.total_flood_waits",
             params![
                 row.id,
+                row.token_sealed,
+                row.username,
                 row.status,
                 row.cooldown_until_ms,
                 row.rate_interval_ms,
@@ -119,6 +130,73 @@ impl Db {
                  is_admin_promoted = excluded.is_admin_promoted",
             params![id, channel_id, bot_id, is_admin_promoted as i32],
         )?;
+        Ok(())
+    }
+
+    /// Jumlah channel tempat satu bot terikat.
+    pub fn count_bot_channel_bindings(&mut self, bot_id: &str) -> Result<i64, DbError> {
+        let n: i64 = self.conn().query_row(
+            "SELECT COUNT(*) FROM channel_bot_bindings WHERE bot_id = ?1",
+            params![bot_id],
+            |r| r.get(0),
+        )?;
+        Ok(n)
+    }
+
+    /// Semua pasangan (bot_id, jumlah channel) — untuk `list_bots`.
+    pub fn bot_binding_counts(&mut self) -> Result<Vec<(String, i64)>, DbError> {
+        let mut stmt = self
+            .conn()
+            .prepare("SELECT bot_id, COUNT(*) FROM channel_bot_bindings GROUP BY bot_id")?;
+        let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Apakah ikatan channel↔bot sudah ada.
+    pub fn channel_bot_binding_exists(
+        &mut self,
+        channel_id: &str,
+        bot_id: &str,
+    ) -> Result<bool, DbError> {
+        let n: i64 = self.conn().query_row(
+            "SELECT COUNT(*) FROM channel_bot_bindings \
+             WHERE channel_id = ?1 AND bot_id = ?2",
+            params![channel_id, bot_id],
+            |r| r.get(0),
+        )?;
+        Ok(n > 0)
+    }
+
+    /// Daftar bot_id yang terikat pada satu channel (urut id).
+    pub fn list_channel_bot_bindings(&mut self, channel_id: &str) -> Result<Vec<String>, DbError> {
+        let mut stmt = self.conn().prepare(
+            "SELECT bot_id FROM channel_bot_bindings WHERE channel_id = ?1 ORDER BY bot_id",
+        )?;
+        let rows = stmt.query_map(params![channel_id], |r| r.get::<_, String>(0))?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row?);
+        }
+        Ok(out)
+    }
+
+    /// Hapus ikatan channel↔bot (`NotFound` bila tak ada ikatan).
+    pub fn delete_channel_bot_binding(
+        &mut self,
+        channel_id: &str,
+        bot_id: &str,
+    ) -> Result<(), DbError> {
+        let n = self.conn().execute(
+            "DELETE FROM channel_bot_bindings WHERE channel_id = ?1 AND bot_id = ?2",
+            params![channel_id, bot_id],
+        )?;
+        if n == 0 {
+            return Err(DbError::NotFound("channel_bot_binding"));
+        }
         Ok(())
     }
 

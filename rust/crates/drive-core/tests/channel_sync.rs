@@ -75,13 +75,33 @@ async fn create_send_then_sync_imports_manifest_once() {
         .expect("kirim teks biasa");
     assert_eq!(mid2, 1002);
 
-    // 4) Sinkronisasi: tepat satu impor, satu dilewati.
-    let report = engine.sync_channel_now().await.expect("sync pertama");
-    assert_eq!(report.imported, 1);
-    assert_eq!(report.skipped, 1);
+    // 4) Scan dry_run: menemukan manifest tanpa menulis apa pun.
+    let dry = engine
+        .scan_and_import_channel(info.channel_id.clone(), true)
+        .await
+        .expect("scan dry");
+    assert_eq!(dry.manifests_found, 1);
+    assert_eq!(dry.imported, 0);
+    assert_eq!(dry.messages_scanned, 2);
+
+    // 5) Scan nyata: tepat satu impor; teks biasa dilewati.
+    let scanned = engine
+        .scan_and_import_channel(info.channel_id.clone(), false)
+        .await
+        .expect("scan nyata");
+    assert_eq!(scanned.imported, 1);
+    assert_eq!(scanned.manifests_found, 1);
+    assert_eq!(scanned.skipped, 1);
+    assert_eq!(scanned.messages_scanned, 2);
+
+    // 6) Sync sesudah scan: idempoten — manifest sudah ada (skipped),
+    //    teks biasa juga skipped.
+    let report = engine.sync_channel_now().await.expect("sync");
+    assert_eq!(report.imported, 0);
+    assert_eq!(report.skipped, 2);
     assert_eq!(report.messages_seen, 2);
 
-    // 5) Baris DB terpetakan dari manifest_msg_id.
+    // 7) Baris DB terpetakan dari manifest_msg_id.
     let key_bytes = std::fs::read(root.path().join("data/master.key")).expect("master key");
     let mut key = [0u8; 32];
     key.copy_from_slice(&key_bytes);
@@ -94,10 +114,6 @@ async fn create_send_then_sync_imports_manifest_once() {
             .expect("file terimpor ada");
         assert!(!fid.is_empty());
     }
-
-    // 6) Sinkronisasi kedua idempoten.
-    let report2 = engine.sync_channel_now().await.expect("sync kedua");
-    assert_eq!(report2.imported, 0);
 
     drop(engine);
     let _ = handle.join();

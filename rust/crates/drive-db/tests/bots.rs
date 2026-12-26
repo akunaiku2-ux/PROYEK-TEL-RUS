@@ -21,6 +21,8 @@ fn row(id: &str) -> BotWorkerRow {
         max_parallel: 4,
         total_uploads: 0,
         total_flood_waits: 0,
+        token_sealed: Vec::new(),
+        username: None,
     }
 }
 

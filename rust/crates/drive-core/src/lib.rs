@@ -9,6 +9,7 @@
 //! nyata via `DcDriver` (M7, terverifikasi mock loopback) — tanpa stub
 //! `NotImplementedYet`. Live/soak ke DC nyata menyusul (lihat CHANGELOG).
 
+mod bot_api;
 pub mod config;
 pub mod dto;
 pub mod engine;
@@ -19,9 +20,9 @@ pub mod ops;
 
 pub use config::{DriveConfig, MasterKeyProvider};
 pub use dto::{
-    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelSyncReport, DownloadTaskInfo,
+    AccountInfo, AdminQuota, BackupRule, BotHealth, BotInfo, ChannelSyncReport, DownloadTaskInfo,
     EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
-    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    QrPollResult, ScanReport, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 pub use engine::{ComponentStatus, DriveEngine, EVENT_CHANNEL_CAPACITY, SelfCheckReport};
 pub use error::{DriveError, ErrorCode};

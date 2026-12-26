@@ -66,6 +66,22 @@ pub struct ChannelSyncReport {
     pub messages_seen: u32,
 }
 
+/// Laporan `scan_and_import_channel` (kontrak §3, M7d): impor caption
+/// manifest dari satu channel tertentu; `dry_run` tanpa tulis DB.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ScanReport {
+    /// Channel yang di-scan (id lokal).
+    pub channel_id: String,
+    /// Total pesan ter-scan dari riwayat.
+    pub messages_scanned: u32,
+    /// Manifest valid setelah dedupe LWW per `fid`.
+    pub manifests_found: u32,
+    /// File baru terimpor (0 pada `dry_run`).
+    pub imported: u32,
+    /// Pesan dilewati (bukan manifest, kalah LWW, atau sudah ada).
+    pub skipped: u32,
+}
+
 /// Info bot worker.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BotInfo {
@@ -85,6 +101,21 @@ pub struct BotInfo {
     pub rate_burst: u32,
     /// Cooldown berakhir (ms absolut; 0 = tidak dingin) — issue #9.
     pub cooldown_until_ms: u64,
+}
+
+/// Hasil pemeriksaan satu bot (`check_bots_health`, kontrak §4, M7e).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BotHealth {
+    /// Id worker.
+    pub bot_id: String,
+    /// Username terakhir terverifikasi (`getMe`).
+    pub username: Option<String>,
+    /// Sehat (token valid & terverifikasi)?
+    pub ok: bool,
+    /// State stabil: `active|revoked|banned|unreachable|no_token`.
+    pub state: String,
+    /// Rincian kegagalan (kosong bila sehat).
+    pub detail: String,
 }
 
 /// Handle login QR (kontrak §2): `url` dirender UI sebagai QR;

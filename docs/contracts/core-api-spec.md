@@ -110,11 +110,11 @@ DTO lain (ringkas; field lengkap mengikuti pemakaian method terkait):
 | Method | Signature | Batas / catatan | Error utama | Event | Efek |
 | --- | --- | --- | --- | --- | --- |
 | `list_channels` | `(&self) -> Result<Vec<ChannelInfo>, DriveError>` | — | `Database` | — | baca |
-| `create_storage_channel` | `(title: String, about: String) -> Result<ChannelInfo, DriveError>` | 1..=128 char setelah trim; **v1.0.0: baris lokal** — pembuatan channel Telegram di server menunggu transport DC | `InvalidArgument`, `Database` | `ChannelChanged` | DB |
+| `create_storage_channel` | `(title: String, about: String) -> Result<ChannelInfo, DriveError>` | 1..=128 char setelah trim; baris lokal — pembuatan nyata di server via `create_channel_on_telegram` (M7c) | `InvalidArgument`, `Database` | `ChannelChanged` | DB |
 | `set_primary_channel` | `(channel_id: String) -> Result<(), DriveError>` | satu primary; channel lain jadi rollover | `NotFound`, `Database` | `ChannelChanged` | DB |
 | `update_channel_rollover` | `(channel_id: String, enabled: bool, threshold_pct: u8) -> Result<(), DriveError>` | `threshold_pct` 50..=95 | `InvalidArgument`, `NotFound` | `ChannelChanged` | DB |
-| `sync_channel_now` | `(channel_id: Option<String>) -> Result<SyncReport, DriveError>` | `None` = semua channel; async, dapat dibatalkan; **belum tersedia di API v1.0.0 (transport DC)** | `Rpc`, `Network`, `Cancelled` | `SyncStarted/Progress/Completed/Failed` | jaringan+DB |
-| `scan_and_import_channel` | `(channel_id: String, dry_run: bool) -> Result<ScanReport, DriveError>` | import pesan ber-caption manifest; `dry_run` tanpa tulis; **belum tersedia di API v1.0.0 (transport DC)** | `Rpc`, `Database` | `SyncProgress/Completed` | jaringan+DB |
+| `sync_channel_now` | `(channel_id: Option<String>) -> Result<SyncReport, DriveError>` | `None` = semua channel; async, dapat dibatalkan; implementasi M7c: channel aktif, laporan `ChannelSyncReport` | `Rpc`, `Network`, `Cancelled` | `SyncStarted/Progress/Completed/Failed` | jaringan+DB |
+| `scan_and_import_channel` | `(channel_id: String, dry_run: bool) -> Result<ScanReport, DriveError>` | import pesan ber-caption manifest; `dry_run` tanpa tulis; M7d: terimplementasi (metadata manifest saja) | `Rpc`, `Database` | `SyncProgress/Completed` | jaringan+DB |
 | `get_sync_status` | `(&self) -> Result<Vec<SyncStatus>, DriveError>` | snapshot setelah reconnect | `Database` | — | baca |
 
 ## 4. Bot pool
@@ -122,9 +122,9 @@ DTO lain (ringkas; field lengkap mengikuti pemakaian method terkait):
 | Method | Signature | Batas / catatan | Error utama | Event | Efek |
 | --- | --- | --- | --- | --- | --- |
 | `list_bots` | `(&self) -> Result<Vec<BotInfo>, DriveError>` | pool in-memory; rate terbaca dari bucket efektif | — | — | baca |
-| `add_bot_to_channel` | `(channel_id: String, bot_token: String) -> Result<BotInfo, DriveError>` | token divalidasi `getMe`, disimpan terenkripsi, **tidak pernah dikembalikan** | `InvalidArgument`, `Rpc`, `Conflict` (cap 50) | `BotPoolChanged` | jaringan+DB |
-| `remove_bot_from_channel` | `(channel_id: String, bot_id: i64) -> Result<(), DriveError>` | memicu **demote admin** (ADR 0004) sebelum hapus | `NotFound`, `Rpc` | `BotPoolChanged` | jaringan+DB |
-| `check_bots_health` | `(channel_id: Option<String>) -> Result<Vec<BotHealth>, DriveError>` | verifikasi sesi `getMe` + state | `Network`, `Rpc` | `BotPoolChanged` | jaringan |
+| `add_bot_to_channel` | `(channel_id: String, bot_token: String) -> Result<BotInfo, DriveError>` | token divalidasi `getMe`, disimpan terenkripsi (AES-GCM), **tidak pernah dikembalikan**; M7e: terimplementasi — keanggotaan admin diverifikasi `getChatMember` (bot harus sudah admin) | `InvalidArgument`, `Rpc`, `Conflict` (cap 50) | `BotPoolChanged` | jaringan+DB |
+| `remove_bot_from_channel` | `(channel_id: String, bot_id: i64) -> Result<(), DriveError>` | memicu **demote admin** (ADR 0004) sebelum hapus; M7e: demote Bot API best-effort | `NotFound`, `Rpc` | `BotPoolChanged` | jaringan+DB |
+| `check_bots_health` | `(channel_id: Option<String>) -> Result<Vec<BotHealth>, DriveError>` | verifikasi sesi `getMe` + state; M7e: terimplementasi per bot (401→`revoked`, 403→`banned`, tanpa token→`no_token`) | `Network`, `Rpc` | `BotPoolChanged` | jaringan |
 | `set_rate_limit_preset` | `(preset: RatePreset) -> Result<(), DriveError>` | `Conservative/Balanced/Aggressive` | `InvalidArgument` | — | DB |
 | `update_bot_rate_limit` | `(bot_id: String, interval_ms: u64, burst: u32) -> Result<(), DriveError>` | `interval_ms` 10..=10_000; `burst` 1..=1000 | `InvalidArgument`, `NotFound` | — | pool |
 | `get_channel_admin_quota` | `(channel_id: String) -> Result<AdminQuota, DriveError>` | `{used, limit: 50, warnings}` — sumber kebenaran 49/50 | `NotFound` | — | baca |
