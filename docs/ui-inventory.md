@@ -3,7 +3,7 @@
 Diperbarui: 2026-12-22. Pemilik: AGENT-UI. Kontrak: `core-ready-v1.0.0`.
 
 Status memakai istilah §28.2. `CI VERIFIED` pada layar berarti status dan logikanya lolos CI; label gateway langsung menyebut operasi engine mana yang benar-benar terhubung. Ini bukan bukti koneksi Telegram atau uji perangkat fisik.
-Perubahan adapter Android dan Windows di branch ini memetakan penyimpanan API credentials serta method phone/code/2FA yang ada di FFI/core. Kecocokan binding dan build belum diverifikasi oleh CI pada perubahan ini; auth tetap eksperimental dan hanya pernah diuji oleh core dengan mock, bukan Telegram live. Jangan masukkan kredensial atau akun nyata. Operasi transfer jaringan tetap tidak tersedia, dan record channel baru hanya disimpan lokal.
+Perubahan adapter Android dan Windows di commit kode `bf83ab7` lulus CI Windows, Android, Android arm64 16 KB, Rust, dan `windows-core-check`; CI memeriksa build/binding dan test otomatis, bukan Telegram live atau perangkat nyata. Auth tetap eksperimental dan hanya pernah diuji oleh core dengan mock. Jangan masukkan kredensial atau akun nyata. Operasi transfer jaringan tetap tidak tersedia, dan record channel baru hanya disimpan lokal.
 
 ## Gerbang penerimaan UI v1.0.0
 
@@ -11,7 +11,7 @@ Status pada 2026-12-22: **BELUM DIVERIFIKASI**. Pengujian perangkat fisik dilewa
 
 | Pemeriksaan | Status | Bukti / tindak lanjut |
 |---|---|---|
-| CI integrasi UI pada head PR #41 | LULUS | Android, Android arm64 16 KB, Rust, Windows, dan `windows-core-check` lulus pada `55eb845`. |
+| CI integrasi adapter pada commit `bf83ab7` | LULUS | CI Rust, FFI Android arm64 16 KB, Android arm64, Windows, dan `windows-core-check` sukses; mencakup generate UniFFI bindings, Rust/Windows tests, Android unit tests/lint, dan paket build. Tidak mencakup auth Telegram live atau uji perangkat. |
 | Screenshot Android dan Windows dari CI | BELUM DITINJAU | Artifact dibuat; unduhan untuk inspeksi dari runner ini gagal dengan EOF. Tinjau artifact pada run PR #41 sebelum sign-off visual. |
 | Android fisik (arm64, Android 8.0+) | DILEWATI ATAS INSTRUKSI PENGGUNA | Tidak berstatus `PHYSICAL DEVICE VERIFIED`; CI tetap satu-satunya bukti build Android. |
 | Windows fisik (Windows 10/11 x64) | DILEWATI ATAS INSTRUKSI PENGGUNA | Tidak berstatus `PHYSICAL DEVICE VERIFIED`; CI tetap satu-satunya bukti build Windows. |
@@ -38,8 +38,8 @@ Referensi hanya dipelajari. Tidak ada kode, teks, atau aset yang disalin.
 
 | Fitur | Android | Windows | Kontrak engine | Terhubung |
 |---|---|---|---|---|
-| 14.1 Onboarding dan API Setup | Perubahan memetakan adapter; belum di-build/CI | Perubahan memetakan adapter; belum di-build/CI | `set_api_credentials` tersedia, kredensial belum diuji ke Telegram | Belum diverifikasi |
-| 14.2 Auth Wizard | Perubahan memetakan phone/code/2FA; mock-only; belum di-build/CI | Perubahan memetakan phone/code/2FA; mock-only; belum di-build/CI | Phone/code/2FA tersedia; QR/resend/cancel dan live test belum ada | Belum diverifikasi |
+| 14.1 Onboarding dan API Setup | CI VERIFIED (adapter; no live check) | CI VERIFIED (adapter; no live check) | `set_api_credentials` tersedia, kredensial belum diuji ke Telegram | Sebagian |
+| 14.2 Auth Wizard | CI VERIFIED (phone/code/2FA; mock-only warning) | CI VERIFIED (phone/code/2FA; mock-only warning) | Phone/code/2FA tersedia; QR/resend/cancel dan live test belum ada | Sebagian |
 | 14.3 Home / Drive Browser | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
 | 14.4 Selection Mode dan File Detail | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
 | 14.5 Unified Transfers dan Downloader | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
@@ -138,12 +138,12 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 ### Test
 - Unit dan state: Validasi input (keduanya), redaksi secret, tangkapan layar.
 - UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
-- Pemeriksaan CI untuk perubahan ini belum dijalankan; validasi kredensial ke Telegram live juga belum dilakukan.
+- CI pada `bf83ab7` mencakup test/build adapter; validasi kredensial ke Telegram live belum dilakukan.
 
 ### Acceptance Criteria
 - [x] Layar dan statusnya tergambar dalam EN dan ID.
 - [x] Kontrol tanpa fungsi engine nonaktif dan dijelaskan.
-- [ ] Pemetaan `set_api_credentials` lulus build/test adapter pada Windows dan Android (belum dijalankan).
+- [x] Pemetaan `set_api_credentials` lulus CI build/test adapter Windows dan Android pada `bf83ab7`.
 - [ ] Kredensial diverifikasi terhadap Telegram live.
 - [ ] Diuji pada perangkat fisik (dilewati atas instruksi pengguna).
 
@@ -206,7 +206,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 ### Acceptance Criteria
 - [x] Layar dan statusnya tergambar dalam EN dan ID.
 - [x] Kontrol tanpa fungsi engine nonaktif dan dijelaskan.
-- [ ] Pemetaan API phone/code/2FA lulus build/test adapter Windows dan Android (belum dijalankan).
+- [x] Pemetaan API phone/code/2FA lulus CI build/test adapter Windows dan Android pada `bf83ab7`.
 - [ ] Login berhasil dengan Telegram live; tidak diklaim sampai live/soak test selesai.
 - [ ] Diuji pada perangkat fisik (dilewati atas instruksi pengguna).
 
