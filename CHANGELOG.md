@@ -40,7 +40,7 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
   `check_bots_health` (per bot; 401→`revoked`, 403→`banned`),
   `remove_bot_from_channel` (demote best-effort + lepas ikatan);
   `list_bots` kini mengisi username + `admin_count` dari binding;
-  skema DB v5 (`bot_workers.username`); setting `bot_api_base_url`.
+  setting `bot_api_base_url`.
 - Mock server AuthFlow + integration test auth (driver & drive-core)
   terhadap mock loopback dengan verifikasi SRP sisi-server independen.
 

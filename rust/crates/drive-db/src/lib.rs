@@ -24,7 +24,7 @@ pub use files::{FileRow, FileRowFull, FolderRow, NewFile, NewPart, PartRow, Tomb
 pub use sessions::StoredSessionRow;
 
 /// Versi skema database saat ini (migrasi wajib monotik naik).
-pub const SCHEMA_VERSION: u32 = 5;
+pub const SCHEMA_VERSION: u32 = 4;
 
 /// Panjang kunci database master (256 bit) — dipasok platform (ADR 0003).
 pub const DB_MASTER_KEY_BYTES: usize = 32;
@@ -33,7 +33,7 @@ pub const DB_MASTER_KEY_BYTES: usize = 32;
 // gagal build bila dilanggar — lebih kuat dari unit test runtime, dan
 // bebas dari clippy::assertions_on_constants tanpa perlu #[allow].
 const _: () = {
-    assert!(SCHEMA_VERSION == 5);
+    assert!(SCHEMA_VERSION == 4);
     assert!(SCHEMA_VERSION > 0);
     assert!(DB_MASTER_KEY_BYTES == 32);
 };

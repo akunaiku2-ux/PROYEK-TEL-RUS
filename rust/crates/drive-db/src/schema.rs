@@ -347,19 +347,6 @@ SELECT CASE WHEN
 THEN 1 ELSE 0 END
 ";
 
-/// Skrip migrasi v5: kolom username bot hasil verifikasi Bot API (M7e).
-pub const V5_SQL: &str = "
-ALTER TABLE bot_workers ADD COLUMN username TEXT;
-";
-
-/// Postcondition v5: kolom username benar-benar ada.
-pub const V5_POST: &str = "
-SELECT CASE WHEN
-    (SELECT COUNT(*) FROM pragma_table_info('bot_workers')
-     WHERE name = 'username') = 1
-THEN 1 ELSE 0 END
-";
-
 /// Satu langkah migrasi (immutabel setelah rilis — §11.3).
 #[derive(Debug, Clone)]
 pub struct Migration {
@@ -408,12 +395,6 @@ pub fn migrations() -> Vec<Migration> {
             name: "channel_tg_ref",
             sql: V4_SQL,
             postcondition: V4_POST,
-        },
-        Migration {
-            version: 5,
-            name: "bot_username",
-            sql: V5_SQL,
-            postcondition: V5_POST,
         },
     ]
 }
