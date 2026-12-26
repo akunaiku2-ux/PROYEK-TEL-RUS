@@ -48,6 +48,12 @@ pub enum Scenario {
     /// Alur auth penuh: sendCode → signIn (salah, lalu benar→2FA) →
     /// getPassword + checkPassword SRP (salah, lalu benar).
     AuthFlow,
+    /// Login QR: exportLoginToken → import (pending) → import (authorized).
+    QrLogin,
+    /// Login QR kedaluwarsa: import → rpc_error LOGIN_TOKEN_EXPIRED.
+    QrLoginExpired,
+    /// sendCode (hash-1) → resendCode (hash-2) → signIn(hash-2) sukses.
+    ResendFlow,
 }
 
 /// Berkas kunci RSA mock (format `Keyring::from_json` + `d_hex` privat).
@@ -97,6 +103,8 @@ const AUTH_SEND_CODE: u32 = 0xa677_244f;
 const AUTH_SIGN_IN: u32 = 0x8d52_a951;
 /// `auth.checkPassword#d18b4d16`.
 const AUTH_CHECK_PASSWORD: u32 = 0xd18b_4d16;
+/// `auth.resendCode#cae47523`.
+const AUTH_RESEND_CODE: u32 = 0xcae4_7523;
 /// `account.getPassword#548a30f5`.
 const ACCOUNT_GET_PASSWORD: u32 = 0x548a_30f5;
 /// `codeSettings#ad253d78`.
@@ -115,6 +123,18 @@ const ACCOUNT_PASSWORD: u32 = 0x957b_50fb;
 const KDF_ALGO_SHA256_PBKDF2: u32 = 0x3a91_2d4a;
 /// `inputCheckPasswordSRP#d27ff082`.
 const INPUT_CHECK_PASSWORD_SRP: u32 = 0xd27f_f082;
+/// `auth.exportLoginToken#b7e085fe`.
+const AUTH_EXPORT_LOGIN_TOKEN: u32 = 0xb7e0_85fe;
+/// `auth.importLoginToken#95ac5ce4`.
+const AUTH_IMPORT_LOGIN_TOKEN: u32 = 0x95ac_5ce4;
+/// `auth.loginToken#629f1980`.
+const AUTH_LOGIN_TOKEN: u32 = 0x629f_1980;
+/// `vector#1cb5c415` untuk `except_ids`.
+const VECTOR_LONG_CTOR: u32 = 0x1cb5_c415;
+/// Token QR tetap skenario QrLogin.
+pub const QR_TOKEN: [u8; 32] = [0xAB; 32];
+/// User id hasil otorisasi QR mock.
+pub const QR_USER_ID: i64 = 888;
 
 /// Kode telepon benar pada skenario `AuthFlow`.
 pub const AUTH_FLOW_PHONE_CODE_OK: &str = "12345";
@@ -523,6 +543,63 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
                 side.send(&mut stream, &result)?;
             }
         }
+        Scenario::QrLogin | Scenario::QrLoginExpired => {
+            let expired = scenario == Scenario::QrLoginExpired;
+            // 1) auth.exportLoginToken → auth.loginToken.
+            let request = side.read_request_query(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            validate_export_login_token(&request.body)?;
+            let result = rpc_result_body(request.msg_id, &login_token_body())?;
+            side.send(&mut stream, &result)?;
+            for round in 0..2 {
+                let request = side.read_request_query(&mut stream)?;
+                side.basis = msg_id_time(request.msg_id);
+                let token = parse_import_login_token(&request.body)?;
+                if token != QR_TOKEN.as_slice() {
+                    return Err("token QR import tidak cocok".into());
+                }
+                let result_obj = if expired {
+                    rpc_error_body(401, "LOGIN_TOKEN_EXPIRED")?
+                } else if round == 0 {
+                    login_token_body()
+                } else {
+                    authorization_body_for(QR_USER_ID)
+                };
+                let result = rpc_result_body(request.msg_id, &result_obj)?;
+                side.send(&mut stream, &result)?;
+                if expired {
+                    break;
+                }
+            }
+        }
+        Scenario::ResendFlow => {
+            // 1) sendCode → SentCode(hash-1).
+            let request = side.read_request_query(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            validate_send_code(&request.body)?;
+            let result = rpc_result_body(request.msg_id, &sent_code_body()?)?;
+            side.send(&mut stream, &result)?;
+            // 2) resendCode → SentCode(hash-2).
+            let request = side.read_request_query(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            validate_resend_code(&request.body)?;
+            let result = rpc_result_body(request.msg_id, &sent_code_body_for(RESEND_HASH_2)?)?;
+            side.send(&mut stream, &result)?;
+            // 3) signIn wajib memakai hash-2 (hash-1 basi ditolak mock).
+            let request = side.read_request_query(&mut stream)?;
+            side.basis = msg_id_time(request.msg_id);
+            let (hash, code) = parse_sign_in_full(&request.body)?;
+            if hash != RESEND_HASH_2 {
+                return Err(format!("signIn memakai hash basi: {hash}"));
+            }
+            let result_obj = if code == AUTH_FLOW_PHONE_CODE_OK {
+                authorization_body_for(RESEND_USER_ID)
+            } else {
+                rpc_error_body(400, "PHONE_CODE_INVALID")?
+            };
+            let result = rpc_result_body(request.msg_id, &result_obj)?;
+            side.send(&mut stream, &result)?;
+        }
     }
     // Tahan koneksi sampai klien menutup (server nyata tidak menutup
     // mendadak setelah RPC terakhir) — mencegah race dengan panggilan
@@ -682,6 +759,19 @@ fn validate_send_code(body: &[u8]) -> Result<(), String> {
     Ok(())
 }
 
+/// Validasi body `auth.resendCode` (ctor AUTH_RESEND_CODE, flags, string ×2).
+fn validate_resend_code(body: &[u8]) -> Result<(), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_RESEND_CODE {
+        return Err("bukan auth.resendCode".into());
+    }
+    reader.read_u32().map_err(err_core)?; // flags
+    let _phone = read_tl_vec(&mut reader)?;
+    let _hash = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok(())
+}
+
 /// Ambil `phone_code` dari body `auth.signIn` (flags bit0 selalu terisi
 /// pada builder klien).
 fn parse_sign_in_code(body: &[u8]) -> Result<String, String> {
@@ -695,6 +785,23 @@ fn parse_sign_in_code(body: &[u8]) -> Result<String, String> {
     let code = read_tl_vec(&mut reader)?;
     reader.finish().map_err(err_core)?;
     Ok(String::from_utf8_lossy(&code).into_owned())
+}
+
+/// Ambil `(phone_code_hash, phone_code)` dari body `auth.signIn`.
+fn parse_sign_in_full(body: &[u8]) -> Result<(String, String), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_SIGN_IN {
+        return Err("bukan auth.signIn".into());
+    }
+    reader.read_u32().map_err(err_core)?; // flags
+    let _phone = read_tl_vec(&mut reader)?;
+    let hash = read_tl_vec(&mut reader)?;
+    let code = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok((
+        String::from_utf8_lossy(&hash).into_owned(),
+        String::from_utf8_lossy(&code).into_owned(),
+    ))
 }
 
 /// Ambil `(A, M1)` dari body `auth.checkPassword` + validasi srp_id.
@@ -717,26 +824,79 @@ fn parse_check_password(body: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
 
 /// Body `auth.sentCode` (type sms, timeout 60 hadir).
 fn sent_code_body() -> Result<Vec<u8>, String> {
+    sent_code_body_for(AUTH_FLOW_PHONE_CODE_HASH)
+}
+
+/// Body `auth.sentCode` dengan hash tertentu (alur resend).
+fn sent_code_body_for(phone_code_hash: &str) -> Result<Vec<u8>, String> {
     let mut body = ByteWriter::new();
     body.write_u32(AUTH_SENT_CODE);
     body.write_u32(4); // flags: timeout hadir (bit2)
     body.write_u32(SENT_CODE_TYPE_SMS);
     body.write_u32(6); // length
-    write_tl_aligned(&mut body, AUTH_FLOW_PHONE_CODE_HASH.as_bytes())?;
+    write_tl_aligned(&mut body, phone_code_hash.as_bytes())?;
     body.write_i32(60); // timeout
     Ok(body.into_vec())
 }
 
+/// Hash kedua pada alur resend mock.
+pub const RESEND_HASH_2: &str = "test-hash-2";
+/// User id hasil signIn sukses pada alur resend mock.
+pub const RESEND_USER_ID: i64 = 999;
+
 /// Body `auth.authorization` minimal (flags=0, user id tetap).
 fn authorization_body() -> Vec<u8> {
+    authorization_body_for(AUTH_FLOW_USER_ID)
+}
+
+/// Body `auth.authorization` minimal untuk user tertentu.
+fn authorization_body_for(user_id: i64) -> Vec<u8> {
     let mut body = ByteWriter::new();
     body.write_u32(AUTH_AUTHORIZATION);
     body.write_u32(0); // flags
     body.write_u32(USER_CTOR);
     body.write_u32(0); // flags
     body.write_u32(0); // flags2
-    body.write_i64(AUTH_FLOW_USER_ID);
+    body.write_i64(user_id);
     body.into_vec()
+}
+
+/// Body `auth.loginToken` tetap skenario QR (expires = TEST_TIME+600).
+fn login_token_body() -> Vec<u8> {
+    let mut body = ByteWriter::new();
+    body.write_u32(AUTH_LOGIN_TOKEN);
+    body.write_i32((TEST_TIME + 600) as i32);
+    write_tl_aligned(&mut body, &QR_TOKEN).expect("token aligned");
+    body.into_vec()
+}
+
+/// Validasi body `auth.exportLoginToken` layout builder klien.
+fn validate_export_login_token(body: &[u8]) -> Result<(), String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_EXPORT_LOGIN_TOKEN {
+        return Err("bukan auth.exportLoginToken".into());
+    }
+    reader.read_u32().map_err(err_core)?; // api_id
+    let _api_hash = read_tl_vec(&mut reader)?;
+    if reader.read_u32().map_err(err_core)? != VECTOR_LONG_CTOR {
+        return Err("bukan vector<long> except_ids".into());
+    }
+    if reader.read_u32().map_err(err_core)? != 0 {
+        return Err("except_ids harus kosong di mock".into());
+    }
+    reader.finish().map_err(err_core)?;
+    Ok(())
+}
+
+/// Ambil token dari body `auth.importLoginToken`.
+fn parse_import_login_token(body: &[u8]) -> Result<Vec<u8>, String> {
+    let mut reader = ByteReader::new(body);
+    if reader.read_u32().map_err(err_core)? != AUTH_IMPORT_LOGIN_TOKEN {
+        return Err("bukan auth.importLoginToken".into());
+    }
+    let token = read_tl_vec(&mut reader)?;
+    reader.finish().map_err(err_core)?;
+    Ok(token)
 }
 
 /// `x` sisi server dari password yang diketahui server (identik rumus

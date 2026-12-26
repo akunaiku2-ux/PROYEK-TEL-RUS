@@ -15,11 +15,13 @@ use crate::error::DriveFfiException;
 use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
 use crate::records::{
-    FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
+    FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
 };
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
-use crate::records::{FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32};
+use crate::records::{
+    FfiQrLoginHandle, FfiQrPollResult, FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32,
+};
 
 /// Peta error engine → exception FFI (sekali, dipakai seluruh wrapper).
 fn ffi<T>(r: Result<T, DriveError>) -> Result<T, DriveFfiException> {
@@ -293,6 +295,13 @@ impl EngineHandle {
         })
     }
 
+    pub fn get_channel_admin_quota(
+        &self,
+        channel_id: String,
+    ) -> Result<FfiAdminQuota, DriveFfiException> {
+        ffi_guard(|| ffi(self.engine.get_channel_admin_quota(channel_id)).map(Into::into))
+    }
+
     pub fn bot_add(&self, bot_id: String, rate_preset: String) -> Result<(), DriveFfiException> {
         ffi_guard(|| ffi(self.engine.bot_add(bot_id, rate_preset)))
     }
@@ -458,6 +467,60 @@ impl EngineHandle {
 
     pub async fn submit_2fa_password(&self, password: String) -> Result<(), DriveFfiException> {
         let fut = async { ffi(self.engine.submit_2fa_password(password).await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn start_qr_login(&self) -> Result<FfiQrLoginHandle, DriveFfiException> {
+        let fut = async { ffi(self.engine.start_qr_login().await).map(FfiQrLoginHandle::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn poll_qr_login(
+        &self,
+        handle_id: String,
+    ) -> Result<FfiQrPollResult, DriveFfiException> {
+        let fut =
+            async { ffi(self.engine.poll_qr_login(handle_id).await).map(FfiQrPollResult::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn resend_login_code(&self) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.resend_login_code().await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn cancel_auth(&self) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.cancel_auth().await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn logout_account(&self, confirm: bool) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.logout_account(confirm).await) };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {

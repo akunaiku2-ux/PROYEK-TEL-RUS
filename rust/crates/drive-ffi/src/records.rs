@@ -6,9 +6,9 @@ use std::path::PathBuf;
 
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
-    AccountInfo, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
-    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl,
-    SyncStatus, TransferInfo,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
+    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
+    StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 
@@ -112,6 +112,30 @@ mirror_record!(FfiAccountInfo, AccountInfo,
 mirror_record!(FfiBotInfo, BotInfo,
     bot_id: String, username: Option<String>, state: String, admin_count: u32, rate_preset: String,
     rate_interval_ms: u64, rate_burst: u32, cooldown_until_ms: u64);
+
+mirror_record!(FfiAdminQuota, AdminQuota,
+    used: u32, limit: u32, warnings: Vec<String>);
+
+mirror_record!(FfiQrLoginHandle, QrLoginHandle,
+    handle_id: String, url: String, expires_at: i64);
+
+/// Hasil poll login QR (mirror `QrPollResult`, kontrak §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiQrPollResult {
+    Pending,
+    Expired,
+    Authorized,
+}
+
+impl From<QrPollResult> for FfiQrPollResult {
+    fn from(v: QrPollResult) -> Self {
+        match v {
+            QrPollResult::Pending => Self::Pending,
+            QrPollResult::Expired => Self::Expired,
+            QrPollResult::Authorized => Self::Authorized,
+        }
+    }
+}
 
 mirror_record!(FfiChannelInfo, ChannelInfo,
     channel_id: String, title: String, is_primary: bool, capacity_bytes: u64, used_bytes: u64,

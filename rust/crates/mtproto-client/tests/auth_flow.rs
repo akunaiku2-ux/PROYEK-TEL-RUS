@@ -7,12 +7,13 @@ mod common;
 
 use common::{
     AUTH_FLOW_PASSWORD, AUTH_FLOW_PHONE_CODE_HASH, AUTH_FLOW_PHONE_CODE_OK, AUTH_FLOW_USER_ID,
-    Scenario, spawn_mock,
+    QR_TOKEN, QR_USER_ID, Scenario, spawn_mock,
 };
 use mtproto_client::rpc::{
-    PasswordAlgo, SentCodeParsed, account_get_password_body, auth_check_password_body,
-    auth_send_code_body, auth_sign_in_body, parse_authorization_body, parse_password,
-    parse_sent_code,
+    ImportLoginTokenParsed, PasswordAlgo, SentCodeParsed, account_get_password_body,
+    auth_check_password_body, auth_export_login_token_body, auth_import_login_token_body,
+    auth_send_code_body, auth_sign_in_body, parse_authorization_body, parse_import_login_token,
+    parse_login_token, parse_password, parse_sent_code,
 };
 use mtproto_client::{ClientError, DcDriver, Entropy, InitParams};
 use mtproto_core::rsa::Keyring;
@@ -133,6 +134,51 @@ async fn auth_telepon_kode_2fa_terhadap_mock() {
             let err = call.expect_err("password salah harus ditolak");
             assert_eq!(rpc_err(err), (401, "PASSWORD_HASH_INVALID".to_string()));
         }
+    }
+
+    drop(driver);
+    handle
+        .join()
+        .expect("thread mock selesai")
+        .expect("mock tanpa error");
+}
+
+#[tokio::test]
+async fn login_qr_terhadap_mock() {
+    let (addr, handle) = spawn_mock(Scenario::QrLogin, 0);
+    let driver = DcDriver::connect(addr, 2, keyring(), entropy(), init_params())
+        .await
+        .expect("handshake ke mock");
+
+    let resp = driver
+        .call(auth_export_login_token_body(12345, "api-hash-test-0123456789").expect("body"))
+        .await
+        .expect("exportLoginToken berhasil");
+    let data = parse_login_token(&resp).expect("parse loginToken");
+    assert_eq!(data.token, QR_TOKEN.to_vec());
+
+    // Poll pertama: masih Pending (loginToken baru).
+    let resp = driver
+        .call(auth_import_login_token_body(&data.token).expect("body import"))
+        .await
+        .expect("import pertama");
+    match parse_import_login_token(&resp).expect("parse import 1") {
+        ImportLoginTokenParsed::Pending(next) => {
+            assert_eq!(next.token, QR_TOKEN.to_vec());
+        }
+        other => panic!("import pertama tak terduga: {other:?}"),
+    }
+
+    // Poll kedua: Authorized.
+    let resp = driver
+        .call(auth_import_login_token_body(&QR_TOKEN).expect("body import"))
+        .await
+        .expect("import kedua");
+    match parse_import_login_token(&resp).expect("parse import 2") {
+        ImportLoginTokenParsed::Authorized(user) => {
+            assert_eq!(user.user_id, QR_USER_ID);
+        }
+        other => panic!("import kedua tak terduga: {other:?}"),
     }
 
     drop(driver);

@@ -42,11 +42,33 @@ pub struct SelfCheckReport {
 
 /// Konteks auth berjalan: status + konteks login saat ini (hash kode
 /// telepon — bukan kredensial jangka panjang; hanya di memori).
-#[derive(Debug)]
 pub(crate) struct AuthRuntime {
     pub state: AuthState,
     pub phone: Option<String>,
     pub phone_code_hash: Option<String>,
+    /// Handle poll QR aktif (`None` bila bukan alur QR).
+    pub qr_handle_id: Option<String>,
+    /// Token QR aktif (rahasia sesaat — tidak pernah di-print).
+    pub qr_token: Option<Vec<u8>>,
+    /// Kedaluwarsa token QR (unix detik).
+    pub qr_expires_at: Option<i64>,
+}
+
+/// Debug manual: nilai rahasia sesaat (hash kode, token QR) disensor.
+impl fmt::Debug for AuthRuntime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AuthRuntime")
+            .field("state", &self.state)
+            .field("phone", &self.phone)
+            .field(
+                "phone_code_hash",
+                &self.phone_code_hash.as_ref().map(|_| "[redacted]"),
+            )
+            .field("qr_handle_id", &self.qr_handle_id)
+            .field("qr_token", &self.qr_token.as_ref().map(|_| "[redacted]"))
+            .field("qr_expires_at", &self.qr_expires_at)
+            .finish()
+    }
 }
 
 impl Default for AuthRuntime {
@@ -55,6 +77,9 @@ impl Default for AuthRuntime {
             state: AuthState::LoggedOut,
             phone: None,
             phone_code_hash: None,
+            qr_handle_id: None,
+            qr_token: None,
+            qr_expires_at: None,
         }
     }
 }
@@ -125,7 +150,7 @@ impl DriveEngine {
             db = Some(opened);
             account_id = Some(id);
         }
-        Ok(Arc::new(DriveEngine {
+        let engine = Arc::new(DriveEngine {
             config,
             shutdown: AtomicBool::new(false),
             events: Mutex::new(Some(events)),
@@ -137,7 +162,9 @@ impl DriveEngine {
             stream: Mutex::new(None),
             transport: Mutex::new(None),
             auth: Mutex::new(AuthRuntime::default()),
-        }))
+        });
+        engine.load_bots_into_pool();
+        Ok(engine)
     }
 
     /// Pasok kunci master32-byte (mode `External`, kontrak §1) lalu buka DB
@@ -152,7 +179,56 @@ impl DriveEngine {
         })?;
         *self.db.lock().unwrap_or_else(|p| p.into_inner()) = Some(opened);
         *self.account_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(id);
+        self.load_bots_into_pool();
         Ok(())
+    }
+
+    /// Muat worker bot tersimpan (tabel `bot_workers`) ke pool in-memory.
+    /// Idempoten: worker yang sudah ada dilewati. Kegagalan baca DB
+    /// dibiarkan (pool tetap kosong) — `self_check` komponen database
+    /// tetap sumber kebenaran status DB. Cooldown absolut tidak
+    /// direstorasi (tidak ada API pool untuk itu); status + rate-limit
+    /// yang dipulihkan.
+    pub(crate) fn load_bots_into_pool(&self) {
+        let rows = {
+            let mut guard = self.db.lock().unwrap_or_else(|p| p.into_inner());
+            match guard.as_mut() {
+                Some(db) => match db.list_bot_workers() {
+                    Ok(rows) => rows,
+                    Err(_) => return,
+                },
+                None => return,
+            }
+        };
+        if rows.is_empty() {
+            return;
+        }
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        for row in rows {
+            if pool.worker(&row.id).is_some() {
+                continue;
+            }
+            let preset = match row.rate_interval_ms {
+                200 => drive_botpool::RatePreset::Gentle,
+                40 => drive_botpool::RatePreset::Fast,
+                _ => drive_botpool::RatePreset::Balanced,
+            };
+            if pool.add_worker(&row.id, preset, now_ms).is_err() {
+                continue;
+            }
+            let _ = pool.update_rate_limit(
+                &row.id,
+                row.rate_interval_ms.max(1) as u64,
+                row.rate_burst.max(1) as u32,
+            );
+            if let Some(state) = worker_state_from_str(&row.status) {
+                let _ = pool.set_state(&row.id, state, now_ms);
+            }
+        }
     }
 
     /// Berlangganan bus event (kontrak §13): tidak pernah error; setelah `shutdown`
@@ -272,6 +348,28 @@ impl DriveEngine {
 }
 
 /// Muat/buat kunci master32 byte di `data_dir/master.key` (mode Internal).
+/// Balikan `WorkerState::as_str` — `None` untuk string tak dikenal
+/// (baris lama/rusak dibiarkan `Pending`).
+fn worker_state_from_str(s: &str) -> Option<drive_botpool::WorkerState> {
+    use drive_botpool::WorkerState as W;
+    Some(match s {
+        "pending" => W::Pending,
+        "registering" => W::Registering,
+        "active" => W::Active,
+        "cooldown" => W::Cooldown,
+        "flood_wait" => W::FloodWait,
+        "degraded" => W::Degraded,
+        "revoked" => W::Revoked,
+        "banned" => W::Banned,
+        "not_admin" => W::NotAdmin,
+        "demoted" => W::Demoted,
+        "offline" => W::Offline,
+        "disabled" => W::Disabled,
+        "retired" => W::Retired,
+        _ => return None,
+    })
+}
+
 pub(crate) fn load_or_create_master_key(data_dir: &Path) -> Result<[u8; 32], DriveError> {
     let path = data_dir.join("master.key");
     if path.exists() {

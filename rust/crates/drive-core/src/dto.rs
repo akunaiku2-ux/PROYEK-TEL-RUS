@@ -17,6 +17,18 @@ pub struct AccountInfo {
     pub dc_id: i32,
 }
 
+/// Kuota admin channel (kontrak §4) — satu-satunya sumber kebenaran
+/// pernyataan "49/50" (§12): `used` dihitung dari ikatan bot tersimpan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdminQuota {
+    /// Jumlah bot terikat channel ini.
+    pub used: u32,
+    /// Batas admin per channel (50).
+    pub limit: u32,
+    /// Peringatan mendekati/mencapai batas (kosong bila aman).
+    pub warnings: Vec<String>,
+}
+
 /// Info channel storage.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelInfo {
@@ -57,6 +69,29 @@ pub struct BotInfo {
     pub rate_burst: u32,
     /// Cooldown berakhir (ms absolut; 0 = tidak dingin) — issue #9.
     pub cooldown_until_ms: u64,
+}
+
+/// Handle login QR (kontrak §2): `url` dirender UI sebagai QR;
+/// `handle_id` adalah korelasi untuk `poll_qr_login`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QrLoginHandle {
+    /// Id korelasi poll (bukan token — aman terekspos ke UI).
+    pub handle_id: String,
+    /// URL login (`tg://login?token=...`).
+    pub url: String,
+    /// Kedaluwarsa token (unix detik).
+    pub expires_at: i64,
+}
+
+/// Hasil satu kali poll login QR (kontrak §2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum QrPollResult {
+    /// Belum discan/disetujui — poll lagi.
+    Pending,
+    /// Token kedaluwarsa — mulai ulang dari `start_qr_login`.
+    Expired,
+    /// Terautentikasi; sesi tersimpan.
+    Authorized,
 }
 
 /// Entri folder.

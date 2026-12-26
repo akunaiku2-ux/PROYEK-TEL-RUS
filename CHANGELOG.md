@@ -19,6 +19,12 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
   (repo `drive-db::sessions`) dan di-restore otomatis pada login berikutnya.
 - Setting opsional `dc_addr` (Test DC/mock) dan `mtproto_keyring_json`
   (keyring publik; default keyring produksi Telegram).
+- **Login QR nyata** (`auth.exportLoginToken`/`importLoginToken`):
+  `start_qr_login`/`poll_qr_login` + FFI; state `AwaitingQr`→`Authorized`.
+- Helper auth: `resend_login_code`, `cancel_auth`, `logout_account`
+  (confirm + hapus sesi) + FFI.
+- **Persistensi pool bot** ke tabel `bot_workers` (muat ulang saat init);
+  `get_channel_admin_quota` dari ikatan tersimpan (limit 50, FFI).
 - Mock server AuthFlow + integration test auth (driver & drive-core)
   terhadap mock loopback dengan verifikasi SRP sisi-server independen.
 
@@ -31,7 +37,8 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
 ### Known limitations (jujur)
 - Belum ada live/soak test ke DC Telegram nyata (menunggu kredensial +
   nomor Test DC dari user); seluruh verifikasi terhadap mock loopback.
-- QR login (`exportLoginToken`) belum — pekerjaan lanjutan tercatat di #38.
+- `check_bots_health`/`add_bot_to_channel` (token bot + `getMe`) dan
+  `sync_channel_now`/`scan_and_import_channel` belum — tercatat di #38.
 - Migrasi DC otomatis (`*_MIGRATE_*`) terpetakan sebagai error terstruktur,
   belum dialihkan otomatis.
 

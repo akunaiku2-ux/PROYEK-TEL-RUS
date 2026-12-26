@@ -22,8 +22,13 @@ const AUTH_SEND_CODE: u32 = 0xa677_244f;
 const AUTH_SIGN_IN: u32 = 0x8d52_a951;
 const AUTH_RESEND_CODE: u32 = 0xcae4_7523;
 const AUTH_CANCEL_CODE: u32 = 0x1f04_0578;
+const AUTH_LOG_OUT: u32 = 0x3e72_ba19;
 const AUTH_CHECK_PASSWORD: u32 = 0xd18b_4d16;
 const ACCOUNT_GET_PASSWORD: u32 = 0x548a_30f5;
+const AUTH_EXPORT_LOGIN_TOKEN: u32 = 0xb7e0_85fe;
+const AUTH_IMPORT_LOGIN_TOKEN: u32 = 0x95ac_5ce4;
+const AUTH_LOGIN_TOKEN: u32 = 0x629f_1980;
+const VECTOR_LONG: u32 = 0x1cb5_c415;
 const CODE_SETTINGS: u32 = 0xad25_3d78;
 const INPUT_CHECK_PASSWORD_SRP: u32 = 0xd27f_f082;
 
@@ -168,6 +173,88 @@ pub fn auth_check_password_body(srp_id: i64, a: &[u8], m1: &[u8]) -> Result<Vec<
     w.write_bytes(a).map_err(tl_err)?;
     w.write_bytes(m1).map_err(tl_err)?;
     Ok(w.into_vec())
+}
+
+/// `auth.logOut` (akhiri sesi server; hasil `auth.LoggedOut` diabaikan
+/// pemanggil — cukup tahu RPC selesai).
+pub fn auth_log_out_body() -> Result<Vec<u8>, ClientError> {
+    let mut w = Writer::new();
+    w.write_u32(AUTH_LOG_OUT).map_err(tl_err)?;
+    Ok(w.into_vec())
+}
+
+/// `auth.exportLoginToken` (mulai login QR; `except_ids` kosong).
+pub fn auth_export_login_token_body(api_id: i32, api_hash: &str) -> Result<Vec<u8>, ClientError> {
+    let mut w = Writer::new();
+    w.write_u32(AUTH_EXPORT_LOGIN_TOKEN).map_err(tl_err)?;
+    w.write_u32(api_id as u32).map_err(tl_err)?;
+    w.write_string(api_hash).map_err(tl_err)?;
+    w.write_u32(VECTOR_LONG).map_err(tl_err)?;
+    w.write_u32(0).map_err(tl_err)?; // except_ids kosong
+    Ok(w.into_vec())
+}
+
+/// `auth.importLoginToken` (poll status QR).
+pub fn auth_import_login_token_body(token: &[u8]) -> Result<Vec<u8>, ClientError> {
+    let mut w = Writer::new();
+    w.write_u32(AUTH_IMPORT_LOGIN_TOKEN).map_err(tl_err)?;
+    w.write_bytes(token).map_err(tl_err)?;
+    Ok(w.into_vec())
+}
+
+/// Token login QR dari `auth.loginToken`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoginTokenData {
+    /// Kedaluwarsa (unix detik).
+    pub expires: i32,
+    /// Token mentah (di-URL-kan pemanggil sebagai base64url).
+    pub token: Vec<u8>,
+}
+
+/// Hasil parse respons `auth.importLoginToken`: masih `Pending`
+/// (server mengembalikan `auth.loginToken` baru) atau terautentikasi.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImportLoginTokenParsed {
+    /// Belum discan/disetujui — token + kedaluwarsa baru.
+    Pending(LoginTokenData),
+    /// Terautentikasi.
+    Authorized(AuthorizedUser),
+}
+
+/// Parse body `auth.loginToken`.
+pub fn parse_login_token(body: &[u8]) -> Result<LoginTokenData, ClientError> {
+    let mut r = Reader::new(body).map_err(tl_err)?;
+    parse_login_token_at(&mut r)
+}
+
+fn parse_login_token_at(r: &mut Reader<'_>) -> Result<LoginTokenData, ClientError> {
+    let magic = r.read_u32().map_err(tl_err)?;
+    if magic != AUTH_LOGIN_TOKEN {
+        return Err(ClientError::UnexpectedObject(format!(
+            "loginToken {magic:#010x}"
+        )));
+    }
+    let expires = r.read_u32().map_err(tl_err)? as i32;
+    let token = r.read_bytes().map_err(tl_err)?.to_vec();
+    Ok(LoginTokenData { expires, token })
+}
+
+/// Parse body hasil `auth.importLoginToken` (dua kemungkinan ctor).
+pub fn parse_import_login_token(body: &[u8]) -> Result<ImportLoginTokenParsed, ClientError> {
+    let mut r = Reader::new(body).map_err(tl_err)?;
+    let magic = r.read_u32().map_err(tl_err)?;
+    if magic == AUTH_LOGIN_TOKEN {
+        let expires = r.read_u32().map_err(tl_err)? as i32;
+        let token = r.read_bytes().map_err(tl_err)?.to_vec();
+        return Ok(ImportLoginTokenParsed::Pending(LoginTokenData {
+            expires,
+            token,
+        }));
+    }
+    // Selain loginToken: authorization (parse ulang dari awal body).
+    let mut fresh = Reader::new(body).map_err(tl_err)?;
+    let user = parse_authorization(&mut fresh)?;
+    Ok(ImportLoginTokenParsed::Authorized(user))
 }
 
 /// Hasil parse `auth.SentCode` biasa.
