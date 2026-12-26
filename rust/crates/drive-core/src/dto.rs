@@ -17,6 +17,18 @@ pub struct AccountInfo {
     pub dc_id: i32,
 }
 
+/// Kuota admin channel (kontrak §4) — satu-satunya sumber kebenaran
+/// pernyataan "49/50" (§12): `used` dihitung dari ikatan bot tersimpan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdminQuota {
+    /// Jumlah bot terikat channel ini.
+    pub used: u32,
+    /// Batas admin per channel (50).
+    pub limit: u32,
+    /// Peringatan mendekati/mencapai batas (kosong bila aman).
+    pub warnings: Vec<String>,
+}
+
 /// Info channel storage.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChannelInfo {

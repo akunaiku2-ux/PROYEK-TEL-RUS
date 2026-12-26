@@ -92,6 +92,36 @@ impl Db {
         Ok(())
     }
 
+    /// Jumlah ikatan bot pada satu channel (dasar `AdminQuota.used`).
+    pub fn count_channel_bot_bindings(&mut self, channel_id: &str) -> Result<i64, DbError> {
+        let n: i64 = self.conn().query_row(
+            "SELECT COUNT(*) FROM channel_bot_bindings WHERE channel_id = ?1",
+            params![channel_id],
+            |r| r.get(0),
+        )?;
+        Ok(n)
+    }
+
+    /// Catat ikatan bot↔channel (untuk `AdminQuota` + demote tunda).
+    /// Id ikatan = `channel:bot` (idempoten terhadap UNIQUE pasangan).
+    pub fn insert_channel_bot_binding(
+        &mut self,
+        channel_id: &str,
+        bot_id: &str,
+        is_admin_promoted: bool,
+    ) -> Result<(), DbError> {
+        let id = format!("{channel_id}:{bot_id}");
+        self.conn().execute(
+            "INSERT INTO channel_bot_bindings
+                 (id, channel_id, bot_id, is_admin_promoted)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(channel_id, bot_id) DO UPDATE SET
+                 is_admin_promoted = excluded.is_admin_promoted",
+            params![id, channel_id, bot_id, is_admin_promoted as i32],
+        )?;
+        Ok(())
+    }
+
     /// Hapus worker dari persistensi (`NotFound` bila tidak ada baris).
     pub fn delete_bot_worker(&mut self, id: &str) -> Result<(), DbError> {
         let n = self

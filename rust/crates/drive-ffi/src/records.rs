@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
-    AccountInfo, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
     EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
     StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
@@ -112,6 +112,9 @@ mirror_record!(FfiAccountInfo, AccountInfo,
 mirror_record!(FfiBotInfo, BotInfo,
     bot_id: String, username: Option<String>, state: String, admin_count: u32, rate_preset: String,
     rate_interval_ms: u64, rate_burst: u32, cooldown_until_ms: u64);
+
+mirror_record!(FfiAdminQuota, AdminQuota,
+    used: u32, limit: u32, warnings: Vec<String>);
 
 mirror_record!(FfiQrLoginHandle, QrLoginHandle,
     handle_id: String, url: String, expires_at: i64);

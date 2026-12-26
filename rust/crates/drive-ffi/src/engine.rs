@@ -15,7 +15,7 @@ use crate::error::DriveFfiException;
 use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
 use crate::records::{
-    FfiAccountInfo, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
+    FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
 };
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
@@ -293,6 +293,13 @@ impl EngineHandle {
             let v = ffi(self.engine.list_bots())?;
             Ok(v.into_iter().map(Into::into).collect())
         })
+    }
+
+    pub fn get_channel_admin_quota(
+        &self,
+        channel_id: String,
+    ) -> Result<FfiAdminQuota, DriveFfiException> {
+        ffi_guard(|| ffi(self.engine.get_channel_admin_quota(channel_id)).map(Into::into))
     }
 
     pub fn bot_add(&self, bot_id: String, rate_preset: String) -> Result<(), DriveFfiException> {

@@ -58,3 +58,26 @@ fn upsert_list_rate_hapus() {
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].id, "bot-b");
 }
+
+#[test]
+fn ikatan_bot_channel_terhitung() {
+    let (_dir, mut db) = buka();
+    let ch = db.insert_channel("utama", "").expect("channel");
+    db.upsert_bot_worker(&row("bot-a")).expect("bot a");
+    db.upsert_bot_worker(&row("bot-b")).expect("bot b");
+
+    assert_eq!(db.count_channel_bot_bindings(&ch.id).expect("count0"), 0);
+    db.insert_channel_bot_binding(&ch.id, "bot-a", true)
+        .expect("ikat a");
+    db.insert_channel_bot_binding(&ch.id, "bot-b", false)
+        .expect("ikat b");
+    // Idempoten pasangan yang sama.
+    db.insert_channel_bot_binding(&ch.id, "bot-a", true)
+        .expect("ikat a lagi");
+    assert_eq!(db.count_channel_bot_bindings(&ch.id).expect("count"), 2);
+    assert_eq!(
+        db.count_channel_bot_bindings("channel-hantu")
+            .expect("count hantu"),
+        0
+    );
+}

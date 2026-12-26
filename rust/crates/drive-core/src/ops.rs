@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
-    AccountInfo, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
     EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
     StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
@@ -810,6 +810,31 @@ impl DriveEngine {
                 kind: "bot".to_string(),
                 id: bot_id,
             })
+    }
+
+    /// Kuota admin channel dari ikatan bot tersimpan (kontrak §4).
+    /// Channel tak dikenal → `NotFound`. Peringatan menyala pada 49/50
+    /// dan penuh 50/50.
+    pub fn get_channel_admin_quota(&self, channel_id: String) -> Result<AdminQuota, DriveError> {
+        self.ensure_running()?;
+        const LIMIT: u32 = drive_botpool::MAX_CHANNEL_ADMINS;
+        let used_raw = self.with_db(|db| {
+            db.channel_by_id(&channel_id).map_err(db_err)?;
+            db.count_channel_bot_bindings(&channel_id).map_err(db_msg)
+        })?;
+        let used = used_raw.clamp(0, i64::from(u32::MAX)) as u32;
+        let warnings = if used >= LIMIT {
+            vec![format!("batas {LIMIT} admin tercapai untuk channel ini")]
+        } else if used + 1 >= LIMIT {
+            vec![format!("satu slot admin tersisa ({used}/{LIMIT})")]
+        } else {
+            Vec::new()
+        };
+        Ok(AdminQuota {
+            used,
+            limit: LIMIT,
+            warnings,
+        })
     }
 
     // ---------- Channel (kontrak §3) ----------

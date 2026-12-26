@@ -19,7 +19,8 @@ pub mod ops;
 
 pub use config::{DriveConfig, MasterKeyProvider};
 pub use dto::{
-    AccountInfo, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, DownloadTaskInfo, EncryptionStatus,
+    EngineSettings, FileInfo,
     FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult, StorageBreakdown, StreamUrl,
     SyncStatus, TransferInfo,
 };
