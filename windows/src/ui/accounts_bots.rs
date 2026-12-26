@@ -123,7 +123,7 @@ impl App {
 
     fn bot_card(&mut self, ui: &mut Ui, bot: &Bot, channel: Option<&str>) {
         let p = self.palette;
-        let bot_label = bot.username.as_ref().map(|name| format!("@{name}")).unwrap_or_else(|| bot.id.clone());
+        let bot_label = bot.username.as_ref().map_or_else(|| bot.id.clone(), |name| format!("@{name}"));
         card(ui, &p, |ui| {
             ui.horizontal(|ui| {
                 let roomy = ui.available_width() > 520.0;
