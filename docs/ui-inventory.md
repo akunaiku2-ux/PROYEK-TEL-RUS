@@ -1,9 +1,26 @@
 # Inventaris UI
 
-Diperbarui: 2026-12-26. Pemilik: AGENT-UI. Kontrak: `core-ready-v1.0.0`.
+Diperbarui: 2026-12-22. Pemilik: AGENT-UI. Kontrak: `core-ready-v1.0.0`.
 
 Status memakai istilah §28.2. `CI VERIFIED` pada layar berarti status dan logikanya lolos CI; label gateway langsung menyebut operasi engine mana yang benar-benar terhubung. Ini bukan bukti koneksi Telegram atau uji perangkat fisik.
 Gateway Android dan Windows mulai menghubungkan operasi lokal channel dan baca/tulis laju bot. Operasi jaringan/Telegram yang belum tersedia tetap dinonaktifkan, dan record channel baru hanya disimpan lokal sampai sinkronisasi transport diterapkan.
+
+## Gerbang penerimaan UI v1.0.0
+
+Status pada 2026-12-22: **BLOCKED — belum ada validasi perangkat fisik atau aksesibilitas**. Tag `core-ready-v1.0.0` tersedia; tag `ui-android-ready-v1.0.0` dan `ui-windows-ready-v1.0.0` belum dibuat. CI hijau membuktikan build/test otomatis saja, bukan kesiapan UI pada perangkat nyata.
+
+| Pemeriksaan | Status | Bukti / tindak lanjut |
+|---|---|---|
+| CI integrasi UI pada head PR #41 | LULUS | Android, Android arm64 16 KB, Rust, Windows, dan `windows-core-check` lulus pada `55eb845`. |
+| Screenshot Android dan Windows dari CI | BELUM DITINJAU | Artifact dibuat; unduhan untuk inspeksi dari runner ini gagal dengan EOF. Tinjau artifact pada run PR #41 sebelum sign-off visual. |
+| Android fisik (arm64, Android 8.0+) | BELUM DIJALANKAN | Catat model, versi OS, build/commit, hasil alur channel/bot lokal, lifecycle, dan bukti. |
+| Windows fisik (Windows 10/11 x64) | BELUM DIJALANKAN | Catat model, versi OS, build/commit, portable startup, alur channel/bot lokal, dan bukti. |
+| TalkBack dan Narrator | BELUM DIJALANKAN | Periksa nama kontrol, urutan fokus, status dinamis, skala teks, keyboard, dan tidak adanya aksi palsu. |
+| Kesiapan Telegram live | TIDAK TERMASUK | Jangan gunakan kredensial nyata atau klaim auth, upload/download, scan, dan sync; adapter UI belum mengeksposnya dan live/soak test belum dilakukan. |
+
+### Form bukti manual sebelum tag UI
+
+Untuk setiap perangkat, simpan: platform/model, versi OS, commit aplikasi, versi APK/ZIP, tester dan tanggal; hasil lulus/gagal per alur; hasil TalkBack/Narrator; serta lokasi screenshot/log yang telah disamarkan. Uji hanya fungsi yang memang terhubung: daftar channel/bot, buat record channel lokal, primary/rollover, dan batas laju bot. Pastikan operasi Telegram yang belum tersedia tetap tidak aktif dan tidak mengirim request jaringan. Jangan tandai `PHYSICAL DEVICE VERIFIED` atau buat tag UI tanpa bukti ini.
 
 ## Sumber inspirasi
 
