@@ -6,9 +6,9 @@ use std::path::PathBuf;
 
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
-    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
-    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
-    StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
+    EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
+    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 
@@ -139,7 +139,11 @@ impl From<QrPollResult> for FfiQrPollResult {
 
 mirror_record!(FfiChannelInfo, ChannelInfo,
     channel_id: String, title: String, is_primary: bool, capacity_bytes: u64, used_bytes: u64,
-    part_limit: u32, rollover_enabled: bool, rollover_threshold_pct: u32);
+    part_limit: u32, rollover_enabled: bool, rollover_threshold_pct: u32,
+    tg_channel_id: Option<i64>, tg_access_hash: Option<i64>);
+
+mirror_record!(FfiChannelSyncReport, ChannelSyncReport,
+    imported: u32, skipped: u32, messages_seen: u32);
 
 mirror_record!(FfiFolderEntry, FolderEntry,
     id: String, parent_id: Option<String>, name: String, mtime_ms: i64);

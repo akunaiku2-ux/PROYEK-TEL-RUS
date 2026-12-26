@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
-    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
-    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
-    StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
+    EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
+    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -62,6 +62,22 @@ fn db_err(e: drive_db::DbError) -> DriveError {
         },
         drive_db::DbError::Conflict(reason) => DriveError::Conflict { reason },
         other => db_msg(other),
+    }
+}
+
+/// Petakan baris DB channel → DTO kontrak (§3 + referensi TG M7c).
+fn channel_info_from_row(r: drive_db::ChannelRow) -> ChannelInfo {
+    ChannelInfo {
+        channel_id: r.id,
+        title: r.title,
+        is_primary: r.is_primary,
+        capacity_bytes: r.capacity_bytes,
+        used_bytes: r.used_bytes,
+        part_limit: r.part_limit,
+        rollover_enabled: r.rollover_enabled,
+        rollover_threshold_pct: r.rollover_threshold_pct,
+        tg_channel_id: r.tg_channel_id,
+        tg_access_hash: r.tg_access_hash,
     }
 }
 
@@ -843,25 +859,12 @@ impl DriveEngine {
     pub fn list_channels(&self) -> Result<Vec<ChannelInfo>, DriveError> {
         self.with_db(|db| {
             let rows = db.list_channels().map_err(db_err)?;
-            Ok(rows
-                .into_iter()
-                .map(|r| ChannelInfo {
-                    channel_id: r.id,
-                    title: r.title,
-                    is_primary: r.is_primary,
-                    capacity_bytes: r.capacity_bytes,
-                    used_bytes: r.used_bytes,
-                    part_limit: r.part_limit,
-                    rollover_enabled: r.rollover_enabled,
-                    rollover_threshold_pct: r.rollover_threshold_pct,
-                })
-                .collect())
+            Ok(rows.into_iter().map(channel_info_from_row).collect())
         })
     }
 
-    /// Buat channel penyimpan lokal (kontrak §3). Pembuatan channel
-    /// Telegram aktif di server menunggu transport DC tersambung
-    /// (batasan v1.0.0); baris lokal langsung dapat dikelola penuh.
+    /// Buat channel penyimpan lokal (kontrak §3). Untuk pembuatan nyata
+    /// di server Telegram, pakai `create_channel_on_telegram` (M7c).
     /// Judul 1..=128 karakter setelah trim.
     pub fn create_storage_channel(
         &self,
@@ -884,16 +887,7 @@ impl DriveEngine {
         }
         self.with_db(|db| {
             let r = db.insert_channel(&title, &about).map_err(db_err)?;
-            Ok(ChannelInfo {
-                channel_id: r.id,
-                title: r.title,
-                is_primary: r.is_primary,
-                capacity_bytes: r.capacity_bytes,
-                used_bytes: r.used_bytes,
-                part_limit: r.part_limit,
-                rollover_enabled: r.rollover_enabled,
-                rollover_threshold_pct: r.rollover_threshold_pct,
-            })
+            Ok(channel_info_from_row(r))
         })
     }
 
@@ -919,6 +913,244 @@ impl DriveEngine {
         self.with_db(|db| {
             db.update_channel_rollover(&channel_id, enabled, threshold_pct)
                 .map_err(db_err)
+        })
+    }
+
+    /// Buat channel Telegram nyata via `channels.createChannel` (M7c):
+    /// baris lokal dibuat setelah respons ter-parse, referensi TG
+    /// disimpan, dan channel menjadi aktif. Respons tak dikenali →
+    /// error `Network` tanpa membuat baris (aman diulang).
+    pub async fn create_channel_on_telegram(
+        &self,
+        title: String,
+        about: String,
+    ) -> Result<ChannelInfo, DriveError> {
+        self.ensure_running()?;
+        let title = title.trim().to_string();
+        if !(1..=128).contains(&title.chars().count()) {
+            return Err(DriveError::InvalidArgument {
+                field: "title".to_string(),
+                reason: "1..=128 karakter".to_string(),
+            });
+        }
+        if about.chars().count() > 512 {
+            return Err(DriveError::InvalidArgument {
+                field: "about".to_string(),
+                reason: "maks 512 karakter".to_string(),
+            });
+        }
+        let driver = self.ensure_transport().await?;
+        let body = mtproto_client::rpc::channels_create_channel_body(&title, &about)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        let (tg_id, access) =
+            mtproto_client::rpc::parse_updates_channel_ref(&resp).ok_or(DriveError::Network {
+                message: "respons createChannel tak dikenali".to_string(),
+            })?;
+        let info = self.with_db(|db| {
+            let row = db.insert_channel(&title, &about).map_err(db_err)?;
+            db.update_channel_tg_ref(&row.id, tg_id, access)
+                .map_err(db_err)?;
+            db.channel_by_id(&row.id)
+                .map_err(db_err)
+                .map(channel_info_from_row)
+        })?;
+        {
+            let mut msg = self.messaging.lock().unwrap_or_else(|p| p.into_inner());
+            msg.channel_id = Some(info.channel_id.clone());
+            msg.next_msg_id = 1;
+        }
+        self.emit(EngineEvent::ChannelChanged {
+            channel_id: info.channel_id.clone(),
+        });
+        Ok(info)
+    }
+
+    /// Tetapkan channel Telegram aktif untuk kirim teks & sinkronisasi.
+    /// Counter pesan di-prime dari riwayat (best-effort: gagal → mulai 1).
+    pub async fn set_active_channel(&self, channel_id: String) -> Result<ChannelInfo, DriveError> {
+        self.ensure_running()?;
+        let row = self.with_db(|db| db.channel_by_id(&channel_id).map_err(db_err))?;
+        let info = channel_info_from_row(row.clone());
+        let mut next = 1;
+        if let (Some(tg_id), Some(access)) = (row.tg_channel_id, row.tg_access_hash)
+            && let Ok(driver) = self.ensure_transport().await
+            && let Ok(peer) = mtproto_client::rpc::input_peer_channel_body(tg_id, access)
+            && let Ok(body) = mtproto_client::rpc::messages_get_history_body(&peer, 1)
+            && let Ok(resp) = driver.call(body).await.map_err(Self::map_client_error)
+            && let Ok(parsed) = mtproto_client::rpc::parse_history_messages(&resp)
+            && let Some(m) = parsed.messages.iter().max_by_key(|m| m.id)
+        {
+            next = i64::from(m.id) + 1;
+        }
+        {
+            let mut msg = self.messaging.lock().unwrap_or_else(|p| p.into_inner());
+            msg.channel_id = Some(channel_id);
+            msg.next_msg_id = next;
+        }
+        Ok(info)
+    }
+
+    /// Referensi Telegram channel aktif: (id lokal, tg id, access hash).
+    fn active_channel_ref(&self) -> Result<(String, i64, i64), DriveError> {
+        let local_id = {
+            let msg = self.messaging.lock().unwrap_or_else(|p| p.into_inner());
+            msg.channel_id.clone()
+        };
+        let Some(local_id) = local_id else {
+            return Err(DriveError::InvalidArgument {
+                field: "channel".to_string(),
+                reason: "belum ada channel aktif — panggil create/set_active_channel".to_string(),
+            });
+        };
+        let row = self.with_db(|db| db.channel_by_id(&local_id).map_err(db_err))?;
+        match (row.tg_channel_id, row.tg_access_hash) {
+            (Some(tg), Some(access)) => Ok((local_id, tg, access)),
+            _ => Err(DriveError::InvalidArgument {
+                field: "channel".to_string(),
+                reason: "channel aktif belum terhubung ke Telegram (access hash kosong)"
+                    .to_string(),
+            }),
+        }
+    }
+
+    /// Kirim satu pesan teks ke channel aktif; mengembalikan id pesan
+    /// server. Dipakai sinkronisasi manifest & pengujian round-trip.
+    pub async fn send_channel_text(&self, text: String) -> Result<i64, DriveError> {
+        self.ensure_running()?;
+        let (_local_id, tg_id, access) = self.active_channel_ref()?;
+        let driver = self.ensure_transport().await?;
+        let peer = mtproto_client::rpc::input_peer_channel_body(tg_id, access)
+            .map_err(Self::map_client_error)?;
+        let mut rnd = [0u8; 8];
+        rnd.copy_from_slice(
+            &mtproto_client::transport::csprng_bytes(8).map_err(Self::map_client_error)?,
+        );
+        let random_id = i64::from_le_bytes(rnd);
+        let body = mtproto_client::rpc::messages_send_message_body(&peer, &text, random_id)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        let id = mtproto_client::rpc::parse_updates_sent_message_id(&resp).ok_or_else(|| {
+            DriveError::Network {
+                message: "respons sendMessage tak dikenali (pesan mungkin sudah terkirim — jalankan sinkronisasi untuk rekonsiliasi)".to_string(),
+            }
+        })?;
+        {
+            let mut msg = self.messaging.lock().unwrap_or_else(|p| p.into_inner());
+            msg.next_msg_id = msg.next_msg_id.max(i64::from(id) + 1);
+        }
+        Ok(i64::from(id))
+    }
+
+    /// Sinkronkan channel aktif (M7c): scan riwayat terbaru, impor caption
+    /// manifest yang belum dikenal (idempoten via `manifest_msg_id`),
+    /// dedupe LWW per `fid`. Part fisik tidak ikut terimpor — hanya
+    /// metadata manifest; unggahan part adalah jalur transfer terpisah.
+    pub async fn sync_channel_now(&self) -> Result<ChannelSyncReport, DriveError> {
+        self.ensure_running()?;
+        let (local_id, tg_id, access) = self.active_channel_ref()?;
+        self.emit(EngineEvent::SyncStarted {
+            channel_id: local_id.clone(),
+        });
+        let result = self.sync_channel_inner(&local_id, tg_id, access).await;
+        match &result {
+            Ok(report) => {
+                self.emit(EngineEvent::SyncProgress {
+                    channel_id: local_id.clone(),
+                    scanned: u64::from(report.messages_seen),
+                    imported: u64::from(report.imported),
+                });
+                self.emit(EngineEvent::SyncCompleted {
+                    channel_id: local_id.clone(),
+                    imported: u64::from(report.imported),
+                    removed: 0,
+                });
+            }
+            Err(e) => {
+                self.emit(EngineEvent::SyncFailed {
+                    channel_id: local_id.clone(),
+                    code: e.code(),
+                    message: format!("{e}"),
+                });
+            }
+        }
+        result
+    }
+
+    async fn sync_channel_inner(
+        &self,
+        local_id: &str,
+        tg_id: i64,
+        access: i64,
+    ) -> Result<ChannelSyncReport, DriveError> {
+        let driver = self.ensure_transport().await?;
+        let peer = mtproto_client::rpc::input_peer_channel_body(tg_id, access)
+            .map_err(Self::map_client_error)?;
+        let body = mtproto_client::rpc::messages_get_history_body(&peer, 100)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        let parsed =
+            mtproto_client::rpc::parse_history_messages(&resp).map_err(Self::map_client_error)?;
+        let messages_seen = parsed.messages.len() as u32;
+        if let Some(pts) = parsed.pts {
+            self.with_db(|db| {
+                db.update_channel_last_pts(local_id, i64::from(pts))
+                    .map_err(db_err)?;
+                Ok(())
+            })?;
+        }
+        // Dedupe LWW: per `fid` hanya entri dengan `ts` terbesar yang diimpor.
+        let mut by_fid: std::collections::HashMap<String, (i32, drive_sync::ManifestEntry)> =
+            std::collections::HashMap::new();
+        let mut skipped = 0u32;
+        for m in &parsed.messages {
+            match drive_sync::ManifestEntry::from_caption(&m.text) {
+                Ok(entry) => {
+                    let replace = match by_fid.get(&entry.fid) {
+                        Some((_, cur)) => entry.ts > cur.ts,
+                        None => true,
+                    };
+                    if replace {
+                        by_fid.insert(entry.fid.clone(), (m.id, entry));
+                    } else {
+                        skipped += 1;
+                    }
+                }
+                Err(_) => skipped += 1,
+            }
+        }
+        let entries: Vec<(i32, drive_sync::ManifestEntry)> = by_fid.into_values().collect();
+        let imported = self.with_db(|db| {
+            let mut n = 0u32;
+            for (msg_id, e) in &entries {
+                if db
+                    .file_id_by_manifest_msg(i64::from(*msg_id))
+                    .map_err(db_err)?
+                    .is_none()
+                {
+                    db.insert_file(&drive_db::NewFile {
+                        name: &e.n,
+                        folder_id: if e.p.is_empty() { None } else { Some(&e.p) },
+                        size_bytes: e.s,
+                        original_mime: None,
+                        is_encrypted: false,
+                        enc_salt_hex: None,
+                        blake3_hash: if e.b3.is_empty() { None } else { Some(&e.b3) },
+                        sha256_hash: None,
+                        source_origin: Some("telegram_sync"),
+                        manifest_msg_id: Some(i64::from(*msg_id)),
+                        mtime_ms: e.m,
+                    })
+                    .map_err(db_err)?;
+                    n += 1;
+                }
+            }
+            Ok(n)
+        })?;
+        Ok(ChannelSyncReport {
+            imported,
+            skipped,
+            messages_seen,
         })
     }
 
@@ -1122,6 +1354,18 @@ impl DriveEngine {
                 account_id: self.account_id_snapshot(),
                 state,
             });
+        }
+    }
+
+    /// Pancarkan event bila bus aktif (best-effort, tak pernah gagal).
+    fn emit(&self, event: EngineEvent) {
+        let sender = self
+            .events
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        if let Some(tx) = sender {
+            let _ = tx.send(event);
         }
     }
 

@@ -14,6 +14,7 @@ drive-preview = { path = "../drive-preview" }
 drive-stream = { path = "../drive-stream" }
 getrandom = "=0.4.4"
 mtproto-client = { path = "../mtproto-client" }
+drive-sync = { path = "../drive-sync" }
 mtproto-core = { path = "../mtproto-core" }
 serde = { version = "=1.0.230", features = ["derive"] }
 thiserror = "2.0.21"

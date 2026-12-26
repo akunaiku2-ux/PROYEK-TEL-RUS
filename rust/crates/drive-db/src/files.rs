@@ -211,6 +211,24 @@ pub struct FolderRow {
 
 impl Db {
     /// Sisipkan file logis (part_count = 0).
+    /// Id file logis pemilik `manifest_msg_id` tertentu (impor sinkronisasi
+    /// M7c — dipakai untuk idempotensi: caption yang sama tak diimpor ulang).
+    pub fn file_id_by_manifest_msg(
+        &mut self,
+        manifest_msg_id: i64,
+    ) -> Result<Option<String>, DbError> {
+        let v: Option<String> = self
+            .conn()
+            .query_row(
+                "SELECT id FROM logical_files WHERE manifest_msg_id = ?1 \
+             ORDER BY id LIMIT 1",
+                [manifest_msg_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(v)
+    }
+
     pub fn insert_file(&mut self, f: &NewFile<'_>) -> Result<String, DbError> {
         let id = new_id();
         self.conn().execute(

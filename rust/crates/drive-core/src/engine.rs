@@ -106,10 +106,31 @@ pub struct DriveEngine {
     pub(crate) transport: Mutex<Option<Arc<mtproto_client::DcDriver>>>,
     /// Konteks auth berjalan (M7).
     pub(crate) auth: Mutex<AuthRuntime>,
+    /// Konteks channel Telegram aktif (M7c).
+    pub(crate) messaging: Mutex<MsgRuntime>,
 }
 
 /// Debug manual: slot transport tidak pernah dicetak (driver memegang
 /// sesi jaringan; cukup nama komponennya di ringkasan).
+/// Konteks channel Telegram aktif (M7c): channel lokal terpilih untuk
+/// kirim teks & sinkronisasi manifest.
+#[derive(Debug, Clone)]
+pub(crate) struct MsgRuntime {
+    /// Id channel lokal aktif (`None` = belum dipilih).
+    pub channel_id: Option<String>,
+    /// Perkiraan id pesan berikutnya (dijaga segar oleh respons server).
+    pub next_msg_id: i64,
+}
+
+impl Default for MsgRuntime {
+    fn default() -> Self {
+        Self {
+            channel_id: None,
+            next_msg_id: 1,
+        }
+    }
+}
+
 impl fmt::Debug for DriveEngine {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DriveEngine")
@@ -124,6 +145,7 @@ impl fmt::Debug for DriveEngine {
             .field("stream", &self.stream)
             .field("transport", &"<slot>")
             .field("auth", &self.auth)
+            .field("messaging", &self.messaging)
             .finish()
     }
 }
@@ -162,6 +184,7 @@ impl DriveEngine {
             stream: Mutex::new(None),
             transport: Mutex::new(None),
             auth: Mutex::new(AuthRuntime::default()),
+            messaging: Mutex::new(MsgRuntime::default()),
         });
         engine.load_bots_into_pool();
         Ok(engine)

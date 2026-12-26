@@ -54,6 +54,8 @@ pub enum Scenario {
     QrLoginExpired,
     /// sendCode (hash-1) → resendCode (hash-2) → signIn(hash-2) sukses.
     ResendFlow,
+    /// Channel nyata: createChannel → sendMessage → getHistory berulang.
+    ChannelCreate,
 }
 
 /// Berkas kunci RSA mock (format `Keyring::from_json` + `d_hex` privat).
@@ -91,6 +93,32 @@ const BAD_SERVER_SALT: u32 = 0xedab_447b;
 const VECTOR_LONG: u32 = 0x1cb5_c415;
 /// `help.getConfig#c4f9186b`.
 pub const HELP_GET_CONFIG: u32 = 0xc4f9_186b;
+/// Ctor `channels.createChannel` (skenario `ChannelCreate`).
+const CHANNELS_CREATE_CHANNEL: u32 = 0x9100_6707;
+/// Ctor `messages.sendMessage`.
+const MESSAGES_SEND_MESSAGE: u32 = 0x545c_d15a;
+/// Ctor `messages.getHistory`.
+const MESSAGES_GET_HISTORY: u32 = 0x4423_e6c5;
+/// Ctor `inputPeerChannel`.
+const INPUT_PEER_CHANNEL: u32 = 0x27bc_bbfc;
+/// Ctor `peerChannel`.
+const PEER_CHANNEL: u32 = 0xa2a5_371e;
+/// Ctor `updates.Updates`.
+const UPDATES_CTOR: u32 = 0x74ae_4240;
+/// Ctor `updateChannelTooLong`.
+const UPDATE_CHANNEL_TOO_LONG: u32 = 0x108d_941f;
+/// Ctor `updateNewChannelMessage`.
+const UPDATE_NEW_CHANNEL_MESSAGE: u32 = 0x62ba_04d9;
+/// Ctor `message`.
+const MESSAGE_CTOR_MOCK: u32 = 0x95ef_6f2b;
+/// Ctor `messages.messages`.
+const MESSAGES_MESSAGES_MOCK: u32 = 0x1d73_e7ea;
+/// Ctor `channel`.
+const CHANNEL_CTOR_MOCK: u32 = 0x1c32_b11c;
+/// Id channel Telegram mock (skenario `ChannelCreate`).
+pub const MOCK_CHANNEL_ID: i64 = 777001;
+/// Access hash channel mock.
+pub const MOCK_ACCESS_HASH: i64 = 555000111;
 /// `invokeWithLayer#da9b0d0d` — pembungkus wajib RPC pertama.
 const INVOKE_WITH_LAYER: u32 = 0xda9b_0d0d;
 /// `initConnection#c1cd5ea9`.
@@ -600,6 +628,61 @@ fn serve(mut stream: TcpStream, scenario: Scenario, jump: i64) -> Result<i64, St
             let result = rpc_result_body(request.msg_id, &result_obj)?;
             side.send(&mut stream, &result)?;
         }
+        Scenario::ChannelCreate => {
+            // Loop bebas: createChannel → sendMessage… → getHistory…
+            let mut stored: Vec<(i32, String)> = Vec::new();
+            let mut next_id: i32 = 1000;
+            while let Ok(request) = side.read_request_query(&mut stream) {
+                side.basis = msg_id_time(request.msg_id);
+                let mut rd = ByteReader::new(&request.body);
+                let ctor = rd.read_u32().map_err(err_core)?;
+                let result_obj = match ctor {
+                    CHANNELS_CREATE_CHANNEL => {
+                        rd.read_u32().map_err(err_core)?; // flags
+                        rd.read_tl_bytes().map_err(err_core)?; // title
+                        rd.read_tl_bytes().map_err(err_core)?; // about
+                        mock_create_channel_updates()
+                    }
+                    MESSAGES_SEND_MESSAGE => {
+                        rd.read_u32().map_err(err_core)?; // flags
+                        let pctor = rd.read_u32().map_err(err_core)?;
+                        let pid = rd.read_i64().map_err(err_core)?;
+                        rd.read_i64().map_err(err_core)?; // access_hash
+                        if pctor != INPUT_PEER_CHANNEL || pid != MOCK_CHANNEL_ID {
+                            return Err("sendMessage ke peer salah".into());
+                        }
+                        let text = rd.read_tl_bytes().map_err(err_core)?;
+                        let text = String::from_utf8_lossy(text).into_owned();
+                        rd.read_i64().map_err(err_core)?; // random_id
+                        next_id += 1;
+                        stored.push((next_id, text.clone()));
+                        mock_send_message_updates(next_id, &text)
+                    }
+                    MESSAGES_GET_HISTORY => {
+                        let pctor = rd.read_u32().map_err(err_core)?;
+                        let pid = rd.read_i64().map_err(err_core)?;
+                        rd.read_i64().map_err(err_core)?; // access_hash
+                        if pctor != INPUT_PEER_CHANNEL || pid != MOCK_CHANNEL_ID {
+                            return Err("getHistory ke peer salah".into());
+                        }
+                        let mut limit: Option<u32> = None;
+                        for i in 0..6 {
+                            let v = rd.read_u32().map_err(err_core)?;
+                            if i == 3 {
+                                limit = Some(v);
+                            }
+                        }
+                        rd.read_i64().map_err(err_core)?; // hash
+                        mock_history_messages(&stored, limit.unwrap_or(100))
+                    }
+                    other => {
+                        return Err(format!("ctor tak dikenal di ChannelCreate: {other:#010x}"));
+                    }
+                };
+                let result = rpc_result_body(request.msg_id, &result_obj?)?;
+                side.send(&mut stream, &result)?;
+            }
+        }
     }
     // Tahan koneksi sampai klien menutup (server nyata tidak menutup
     // mendadak setelah RPC terakhir) — mencegah race dengan panggilan
@@ -823,6 +906,82 @@ fn parse_check_password(body: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
 }
 
 /// Body `auth.sentCode` (type sms, timeout 60 hadir).
+/// Ctor vektor terkotak TL (`Vector<T>` di wire selalu terkotak).
+const VECTOR_CTOR_MOCK: u32 = 0x1cb5_c415;
+
+/// Tulis header vektor terkotak (ctor + jumlah).
+fn write_vec_len(body: &mut ByteWriter, count: u32) {
+    body.write_u32(VECTOR_CTOR_MOCK);
+    body.write_u32(count);
+}
+
+/// Body `message` teks-polos untuk channel mock.
+fn mock_message_body(id: i32, text: &str) -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(MESSAGE_CTOR_MOCK);
+    body.write_u32(0); // flags
+    body.write_u32(0); // flags2
+    body.write_i32(id);
+    body.write_u32(PEER_CHANNEL);
+    body.write_i64(MOCK_CHANNEL_ID);
+    body.write_u32(TEST_TIME as u32); // date
+    write_tl_aligned(&mut body, text.as_bytes())?;
+    Ok(body.into_vec())
+}
+
+/// Respons `updates` untuk `channels.createChannel`: updateChannelTooLong
+/// + channel di vektor chats (bentuk nyata layer 181).
+fn mock_create_channel_updates() -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(UPDATES_CTOR);
+    write_vec_len(&mut body, 1); // updates
+    body.write_u32(UPDATE_CHANNEL_TOO_LONG);
+    body.write_u32(1); // flags: pts hadir
+    body.write_i64(MOCK_CHANNEL_ID);
+    body.write_u32(7); // pts
+    write_vec_len(&mut body, 0); // users
+    write_vec_len(&mut body, 1); // chats
+    body.write_u32(CHANNEL_CTOR_MOCK);
+    body.write_u32(0x2001); // flags: creator + access_hash (bit13)
+    body.write_u32(0); // flags2
+    body.write_i64(MOCK_CHANNEL_ID);
+    body.write_i64(MOCK_ACCESS_HASH);
+    body.write_u32(TEST_TIME as u32); // date
+    body.write_u32(0); // seq
+    Ok(body.into_vec())
+}
+
+/// Respons `updates` untuk `messages.sendMessage` (satu pesan channel baru).
+fn mock_send_message_updates(id: i32, text: &str) -> Result<Vec<u8>, String> {
+    let mut body = ByteWriter::new();
+    body.write_u32(UPDATES_CTOR);
+    write_vec_len(&mut body, 1); // updates
+    body.write_u32(UPDATE_NEW_CHANNEL_MESSAGE);
+    body.write_bytes(&mock_message_body(id, text)?);
+    body.write_i32(100 + id); // pts
+    body.write_i32(1); // pts_count
+    write_vec_len(&mut body, 0); // users
+    write_vec_len(&mut body, 0); // chats
+    body.write_u32(TEST_TIME as u32); // date
+    body.write_u32(0); // seq
+    Ok(body.into_vec())
+}
+
+/// Respons `messages.messages` dari pesan tersimpan (terbaru lebih dulu).
+fn mock_history_messages(stored: &[(i32, String)], limit: u32) -> Result<Vec<u8>, String> {
+    let take = limit.min(stored.len() as u32) as usize;
+    let mut body = ByteWriter::new();
+    body.write_u32(MESSAGES_MESSAGES_MOCK);
+    write_vec_len(&mut body, take as u32);
+    for (id, text) in stored.iter().rev().take(take) {
+        body.write_bytes(&mock_message_body(*id, text)?);
+    }
+    write_vec_len(&mut body, 0); // topics
+    write_vec_len(&mut body, 0); // chats
+    write_vec_len(&mut body, 0); // users
+    Ok(body.into_vec())
+}
+
 fn sent_code_body() -> Result<Vec<u8>, String> {
     sent_code_body_for(AUTH_FLOW_PHONE_CODE_HASH)
 }
