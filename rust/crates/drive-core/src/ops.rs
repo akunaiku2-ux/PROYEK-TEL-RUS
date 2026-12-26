@@ -1058,13 +1058,13 @@ impl DriveEngine {
                             now_ms() as u64,
                         );
                     }
-                    if me.username != username {
-                        if let Some(row) = self.bot_worker_row(&bot_id) {
-                            let _ = self.with_db(|db| {
-                                db.upsert_bot_worker(&row).map_err(db_err)?;
-                                Ok(())
-                            });
-                        }
+                    if me.username != username
+                        && let Some(row) = self.bot_worker_row(&bot_id)
+                    {
+                        let _ = self.with_db(|db| {
+                            db.upsert_bot_worker(&row).map_err(db_err)?;
+                            Ok(())
+                        });
                     }
                     out.push(BotHealth {
                         bot_id,

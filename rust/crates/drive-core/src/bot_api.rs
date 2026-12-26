@@ -70,9 +70,13 @@ impl BotApiClient {
             }
             let mut roots = rustls::RootCertStore::empty();
             roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-            let config = rustls::ClientConfig::builder()
-                .with_root_certificates(roots)
-                .with_no_client_auth();
+            let config = rustls::ClientConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .expect("versi protokol TLS valid")
+            .with_root_certificates(roots)
+            .with_no_client_auth();
             Some(Arc::new(config))
         } else if let Some(rest) = base.strip_prefix("http://") {
             if rest.is_empty() || rest.contains(['/', '?', '#', '@']) {
