@@ -1421,10 +1421,10 @@ impl DriveEngine {
                 .clone();
             (auth.phone.clone(), auth.phone_code_hash.clone(), driver)
         };
-        if let (Some(phone), Some(hash), Some(driver)) = (phone, phone_code_hash, driver) {
-            if let Ok(body) = mtproto_client::rpc::auth_cancel_code_body(&phone, &hash) {
-                let _ = driver.call(body).await;
-            }
+        if let (Some(phone), Some(hash), Some(driver)) = (phone, phone_code_hash, driver)
+            && let Ok(body) = mtproto_client::rpc::auth_cancel_code_body(&phone, &hash)
+        {
+            let _ = driver.call(body).await;
         }
         {
             let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
@@ -1453,10 +1453,10 @@ impl DriveEngine {
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .clone();
-        if let Some(driver) = driver {
-            if let Ok(body) = mtproto_client::rpc::auth_log_out_body() {
-                let _ = driver.call(body).await;
-            }
+        if let Some(driver) = driver
+            && let Ok(body) = mtproto_client::rpc::auth_log_out_body()
+        {
+            let _ = driver.call(body).await;
         }
         *self.transport.lock().unwrap_or_else(|p| p.into_inner()) = None;
         self.with_db(|db| db.delete_all_user_sessions().map_err(db_msg))?;
