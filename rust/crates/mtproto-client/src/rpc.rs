@@ -705,7 +705,7 @@ fn parse_channel_ref_structural(body: &[u8]) -> Result<Option<(i64, Option<i64>)
             "vektor chats tak wajar".into(),
         ));
     }
-    for _ in 0..n_chats {
+    if n_chats > 0 {
         return Ok(Some(read_channel_header(&mut r)?));
     }
     Ok(None)
@@ -731,10 +731,10 @@ fn scan_channel_ref(body: &[u8]) -> Option<(i64, Option<i64>)> {
     let needle = CHANNEL_CTOR.to_le_bytes();
     let mut i = 0;
     while i + 24 <= body.len() {
-        if body[i..i + 4] == needle {
-            if let Some(found) = try_channel_at(body, i + 4) {
-                return Some(found);
-            }
+        if body[i..i + 4] == needle
+            && let Some(found) = try_channel_at(body, i + 4)
+        {
+            return Some(found);
         }
         i += 1;
     }
