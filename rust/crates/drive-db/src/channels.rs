@@ -28,6 +28,10 @@ pub struct ChannelRow {
     pub rollover_enabled: bool,
     /// Ambang rollover persen (50..=95 — divalidasi facade).
     pub rollover_threshold_pct: u32,
+    /// Id channel Telegram (`None` = baris lokal belum terhubung server).
+    pub tg_channel_id: Option<i64>,
+    /// Access hash untuk `inputPeerChannel` (`None` bila tak diketahui).
+    pub tg_access_hash: Option<i64>,
 }
 
 /// Petakan satu baris SQL ke [`ChannelRow`] (indeks kolom tetap).
@@ -41,12 +45,15 @@ fn row_from(r: &rusqlite::Row<'_>) -> rusqlite::Result<ChannelRow> {
         part_limit: r.get::<_, i64>(5)?.max(0) as u32,
         rollover_enabled: r.get::<_, i32>(6)? != 0,
         rollover_threshold_pct: r.get::<_, i64>(7)?.max(0) as u32,
+        tg_channel_id: r.get(8)?,
+        tg_access_hash: r.get(9)?,
     })
 }
 
 /// Kolom SELECT bersama untuk daftar/detail.
 const COLS: &str = "id, title, is_primary, capacity_bytes, used_bytes, \
-     part_limit_threshold, auto_rollover_enabled, rollover_threshold_pct";
+     part_limit_threshold, auto_rollover_enabled, rollover_threshold_pct, \
+     tg_channel_id, tg_access_hash";
 
 impl Db {
     /// Semua channel — primer lebih dulu, lalu judul.
@@ -114,6 +121,40 @@ impl Db {
             params![channel_id],
         )?;
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Simpan referensi Telegram hasil `channels.createChannel` (M7c).
+    pub fn update_channel_tg_ref(
+        &mut self,
+        channel_id: &str,
+        tg_channel_id: i64,
+        tg_access_hash: Option<i64>,
+    ) -> Result<(), DbError> {
+        let n = self.conn().execute(
+            "UPDATE storage_channels SET tg_channel_id = ?2, tg_access_hash = ?3 \
+             WHERE id = ?1",
+            params![channel_id, tg_channel_id, tg_access_hash],
+        )?;
+        if n == 0 {
+            return Err(DbError::NotFound("channel"));
+        }
+        Ok(())
+    }
+
+    /// Perbarui `last_pts` channel setelah sinkronisasi riwayat (M7c).
+    pub fn update_channel_last_pts(
+        &mut self,
+        channel_id: &str,
+        pts: i64,
+    ) -> Result<(), DbError> {
+        let n = self.conn().execute(
+            "UPDATE storage_channels SET last_pts = ?2 WHERE id = ?1",
+            params![channel_id, pts],
+        )?;
+        if n == 0 {
+            return Err(DbError::NotFound("channel"));
+        }
         Ok(())
     }
 

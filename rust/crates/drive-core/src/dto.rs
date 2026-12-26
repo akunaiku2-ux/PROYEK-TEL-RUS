@@ -48,6 +48,22 @@ pub struct ChannelInfo {
     pub rollover_enabled: bool,
     /// Ambang rollover persen, 50..=95. (baca-kembali, issue #9)
     pub rollover_threshold_pct: u32,
+    /// Id channel Telegram (`None` = baris lokal belum terhubung server).
+    pub tg_channel_id: Option<i64>,
+    /// Access hash untuk `inputPeerChannel` (`None` bila tak diketahui).
+    pub tg_access_hash: Option<i64>,
+}
+
+/// Laporan `sync_channel_now` (M7c): impor caption manifest dari riwayat
+/// channel Telegram aktif.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChannelSyncReport {
+    /// Jumlah file baru terimpor.
+    pub imported: u32,
+    /// Pesan dilewati (bukan manifest valid atau kalah dedupe LWW).
+    pub skipped: u32,
+    /// Total pesan ter-scan dari riwayat.
+    pub messages_seen: u32,
 }
 
 /// Info bot worker.

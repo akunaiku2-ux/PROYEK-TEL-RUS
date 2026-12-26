@@ -499,6 +499,53 @@ impl EngineHandle {
         }
     }
 
+    pub async fn create_channel_on_telegram(
+        &self,
+        title: String,
+        about: String,
+    ) -> Result<FfiChannelInfo, DriveFfiException> {
+        let fut = async { ffi(self.engine.create_channel_on_telegram(title, about).await).map(FfiChannelInfo::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn set_active_channel(
+        &self,
+        channel_id: String,
+    ) -> Result<FfiChannelInfo, DriveFfiException> {
+        let fut = async { ffi(self.engine.set_active_channel(channel_id).await).map(FfiChannelInfo::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn send_channel_text(&self, text: String) -> Result<i64, DriveFfiException> {
+        let fut = async { ffi(self.engine.send_channel_text(text).await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn sync_channel_now(&self) -> Result<FfiChannelSyncReport, DriveFfiException> {
+        let fut = async { ffi(self.engine.sync_channel_now().await).map(FfiChannelSyncReport::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
     pub async fn resend_login_code(&self) -> Result<(), DriveFfiException> {
         let fut = async { ffi(self.engine.resend_login_code().await) };
         match AssertUnwindSafe(fut).catch_unwind().await {

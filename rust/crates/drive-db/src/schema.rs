@@ -332,6 +332,21 @@ SELECT CASE WHEN
 THEN 1 ELSE 0 END
 ";
 
+/// Skrip migrasi v4: referensi Telegram channel (id + access hash) untuk
+/// pembuatan channel nyata & sinkronisasi (M7c).
+pub const V4_SQL: &str = "
+ALTER TABLE storage_channels ADD COLUMN tg_channel_id INTEGER;
+ALTER TABLE storage_channels ADD COLUMN tg_access_hash INTEGER;
+";
+
+/// Postcondition v4: kedua kolom baru benar-benar ada.
+pub const V4_POST: &str = "
+SELECT CASE WHEN
+    (SELECT COUNT(*) FROM pragma_table_info('storage_channels')
+     WHERE name IN ('tg_channel_id', 'tg_access_hash')) = 2
+THEN 1 ELSE 0 END
+";
+
 /// Satu langkah migrasi (immutabel setelah rilis — §11.3).
 #[derive(Debug, Clone)]
 pub struct Migration {
@@ -374,6 +389,12 @@ pub fn migrations() -> Vec<Migration> {
             name: "channel_readback_columns",
             sql: V3_SQL,
             postcondition: V3_POST,
+        },
+        Migration {
+            version: 4,
+            name: "channel_tg_ref",
+            sql: V4_SQL,
+            postcondition: V4_POST,
         },
     ]
 }
