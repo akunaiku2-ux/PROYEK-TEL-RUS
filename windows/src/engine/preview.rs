@@ -108,11 +108,11 @@ impl Gateway for PreviewGateway {
                 Data::Channels(vec![channel("c1", "Sample channel", true, 48_000_000_000, Some(now - 600)), channel("c2", "Sample archive", false, 9_000_000_000, None)])
             }
             Query::Bots => {
-                let bot = |id, name: &str, state, wait_until| Bot { id: id.to_string(), username: Some(name.into()), state, wait_until, interval_ms: 60, burst: 5 };
+                let bot = |id: &str, name: &str, state, wait_until| Bot { id: id.into(), username: Some(name.into()), state, wait_until, interval_ms: 60, burst: 5 };
                 Data::Bots(vec![
-                    bot(1, "sample_one_bot", BotState::Healthy, None),
-                    bot(2, "sample_two_bot", BotState::Healthy, Some(now + 600)),
-                    bot(3, "sample_three_bot", BotState::Revoked, None),
+                    bot("1", "sample_one_bot", BotState::Healthy, None),
+                    bot("2", "sample_two_bot", BotState::Healthy, Some(now + 600)),
+                    bot("3", "sample_three_bot", BotState::Revoked, None),
                 ])
             }
             Query::AdminQuota(_) => Data::AdminQuota(AdminQuota { used: 48, limit: 50 }),
