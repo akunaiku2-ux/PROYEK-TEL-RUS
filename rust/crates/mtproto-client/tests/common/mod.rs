@@ -906,6 +906,15 @@ fn parse_check_password(body: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
 }
 
 /// Body `auth.sentCode` (type sms, timeout 60 hadir).
+/// Ctor vektor terkotak TL (`Vector<T>` di wire selalu terkotak).
+const VECTOR_CTOR_MOCK: u32 = 0x1cb5_c415;
+
+/// Tulis header vektor terkotak (ctor + jumlah).
+fn write_vec_len(body: &mut ByteWriter, count: u32) {
+    body.write_u32(VECTOR_CTOR_MOCK);
+    body.write_u32(count);
+}
+
 /// Body `message` teks-polos untuk channel mock.
 fn mock_message_body(id: i32, text: &str) -> Result<Vec<u8>, String> {
     let mut body = ByteWriter::new();
@@ -925,13 +934,13 @@ fn mock_message_body(id: i32, text: &str) -> Result<Vec<u8>, String> {
 fn mock_create_channel_updates() -> Result<Vec<u8>, String> {
     let mut body = ByteWriter::new();
     body.write_u32(UPDATES_CTOR);
-    body.write_u32(1); // updates
+    write_vec_len(&mut body, 1); // updates
     body.write_u32(UPDATE_CHANNEL_TOO_LONG);
     body.write_u32(1); // flags: pts hadir
     body.write_i64(MOCK_CHANNEL_ID);
     body.write_u32(7); // pts
-    body.write_u32(0); // users
-    body.write_u32(1); // chats
+    write_vec_len(&mut body, 0); // users
+    write_vec_len(&mut body, 1); // chats
     body.write_u32(CHANNEL_CTOR_MOCK);
     body.write_u32(0x2001); // flags: creator + access_hash (bit13)
     body.write_u32(0); // flags2
@@ -946,13 +955,13 @@ fn mock_create_channel_updates() -> Result<Vec<u8>, String> {
 fn mock_send_message_updates(id: i32, text: &str) -> Result<Vec<u8>, String> {
     let mut body = ByteWriter::new();
     body.write_u32(UPDATES_CTOR);
-    body.write_u32(1); // updates
+    write_vec_len(&mut body, 1); // updates
     body.write_u32(UPDATE_NEW_CHANNEL_MESSAGE);
     body.write_bytes(&mock_message_body(id, text)?);
     body.write_i32(100 + id); // pts
     body.write_i32(1); // pts_count
-    body.write_u32(0); // users
-    body.write_u32(0); // chats
+    write_vec_len(&mut body, 0); // users
+    write_vec_len(&mut body, 0); // chats
     body.write_u32(TEST_TIME as u32); // date
     body.write_u32(0); // seq
     Ok(body.into_vec())
@@ -963,13 +972,13 @@ fn mock_history_messages(stored: &[(i32, String)], limit: u32) -> Result<Vec<u8>
     let take = limit.min(stored.len() as u32) as usize;
     let mut body = ByteWriter::new();
     body.write_u32(MESSAGES_MESSAGES_MOCK);
-    body.write_u32(take as u32);
+    write_vec_len(&mut body, take as u32);
     for (id, text) in stored.iter().rev().take(take) {
         body.write_bytes(&mock_message_body(*id, text)?);
     }
-    body.write_u32(0); // topics
-    body.write_u32(0); // chats
-    body.write_u32(0); // users
+    write_vec_len(&mut body, 0); // topics
+    write_vec_len(&mut body, 0); // chats
+    write_vec_len(&mut body, 0); // users
     Ok(body.into_vec())
 }
 
