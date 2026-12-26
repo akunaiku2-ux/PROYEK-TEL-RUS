@@ -63,7 +63,14 @@ async fn spawn_bot_api_mock() -> (std::net::SocketAddr, Arc<AtomicUsize>) {
                 }
                 let req = String::from_utf8_lossy(&received).into_owned();
                 let first = req.lines().next().unwrap_or_default().to_string();
-                let path = first.split_whitespace().nth(1).unwrap_or_default();
+                let path = first
+                    .split_whitespace()
+                    .nth(1)
+                    .unwrap_or_default()
+                    .split('?')
+                    .next()
+                    .unwrap_or_default()
+                    .to_string();
                 let (status, body): (&str, &str) = if path.ends_with("/getMe") {
                     (
                         "200 OK",
