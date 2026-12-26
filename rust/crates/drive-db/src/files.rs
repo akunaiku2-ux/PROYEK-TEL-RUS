@@ -217,12 +217,15 @@ impl Db {
         &mut self,
         manifest_msg_id: i64,
     ) -> Result<Option<String>, DbError> {
-        let v: Option<String> = self.conn().query_row(
-            "SELECT id FROM logical_files WHERE manifest_msg_id = ?1 \
+        let v: Option<String> = self
+            .conn()
+            .query_row(
+                "SELECT id FROM logical_files WHERE manifest_msg_id = ?1 \
              ORDER BY id LIMIT 1",
-            [manifest_msg_id],
-            |r| r.get(0),
-        ).optional()?;
+                [manifest_msg_id],
+                |r| r.get(0),
+            )
+            .optional()?;
         Ok(v)
     }
 

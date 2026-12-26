@@ -143,11 +143,7 @@ impl Db {
     }
 
     /// Perbarui `last_pts` channel setelah sinkronisasi riwayat (M7c).
-    pub fn update_channel_last_pts(
-        &mut self,
-        channel_id: &str,
-        pts: i64,
-    ) -> Result<(), DbError> {
+    pub fn update_channel_last_pts(&mut self, channel_id: &str, pts: i64) -> Result<(), DbError> {
         let n = self.conn().execute(
             "UPDATE storage_channels SET last_pts = ?2 WHERE id = ?1",
             params![channel_id, pts],

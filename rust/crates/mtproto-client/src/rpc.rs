@@ -582,10 +582,7 @@ pub fn channels_create_channel_body(title: &str, about: &str) -> Result<Vec<u8>,
 }
 
 /// `inputPeerChannel(channel_id, access_hash)`.
-pub fn input_peer_channel_body(
-    channel_id: i64,
-    access_hash: i64,
-) -> Result<Vec<u8>, ClientError> {
+pub fn input_peer_channel_body(channel_id: i64, access_hash: i64) -> Result<Vec<u8>, ClientError> {
     let mut w = Writer::new();
     w.write_u32(INPUT_PEER_CHANNEL).map_err(tl_err)?;
     w.write_u64(channel_id as u64).map_err(tl_err)?;
@@ -673,9 +670,7 @@ fn skip_channel_too_long(r: &mut Reader<'_>) -> Result<(), ClientError> {
     Ok(())
 }
 
-fn parse_channel_ref_structural(
-    body: &[u8],
-) -> Result<Option<(i64, Option<i64>)>, ClientError> {
+fn parse_channel_ref_structural(body: &[u8]) -> Result<Option<(i64, Option<i64>)>, ClientError> {
     let mut r = Reader::new(body).map_err(tl_err)?;
     if r.read_u32().map_err(tl_err)? != UPDATES {
         return Err(ClientError::UnexpectedObject(

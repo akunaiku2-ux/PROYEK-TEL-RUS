@@ -6,10 +6,9 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
-    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport,
-    DownloadTaskInfo, EncryptionStatus,
-    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
-    StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
+    EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
+    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -944,16 +943,17 @@ impl DriveEngine {
         let body = mtproto_client::rpc::channels_create_channel_body(&title, &about)
             .map_err(Self::map_client_error)?;
         let resp = driver.call(body).await.map_err(Self::map_client_error)?;
-        let (tg_id, access) = mtproto_client::rpc::parse_updates_channel_ref(&resp).ok_or(
-            DriveError::Network {
+        let (tg_id, access) =
+            mtproto_client::rpc::parse_updates_channel_ref(&resp).ok_or(DriveError::Network {
                 message: "respons createChannel tak dikenali".to_string(),
-            },
-        )?;
+            })?;
         let info = self.with_db(|db| {
             let row = db.insert_channel(&title, &about).map_err(db_err)?;
             db.update_channel_tg_ref(&row.id, tg_id, access)
                 .map_err(db_err)?;
-            db.channel_by_id(&row.id).map_err(db_err).map(channel_info_from_row)
+            db.channel_by_id(&row.id)
+                .map_err(db_err)
+                .map(channel_info_from_row)
         })?;
         {
             let mut msg = self.messaging.lock().unwrap_or_else(|p| p.into_inner());
@@ -968,10 +968,7 @@ impl DriveEngine {
 
     /// Tetapkan channel Telegram aktif untuk kirim teks & sinkronisasi.
     /// Counter pesan di-prime dari riwayat (best-effort: gagal → mulai 1).
-    pub async fn set_active_channel(
-        &self,
-        channel_id: String,
-    ) -> Result<ChannelInfo, DriveError> {
+    pub async fn set_active_channel(&self, channel_id: String) -> Result<ChannelInfo, DriveError> {
         self.ensure_running()?;
         let row = self.with_db(|db| db.channel_by_id(&channel_id).map_err(db_err))?;
         let info = channel_info_from_row(row.clone());
@@ -1003,8 +1000,7 @@ impl DriveEngine {
         let Some(local_id) = local_id else {
             return Err(DriveError::InvalidArgument {
                 field: "channel".to_string(),
-                reason: "belum ada channel aktif — panggil create/set_active_channel"
-                    .to_string(),
+                reason: "belum ada channel aktif — panggil create/set_active_channel".to_string(),
             });
         };
         let row = self.with_db(|db| db.channel_by_id(&local_id).map_err(db_err))?;
@@ -1093,8 +1089,8 @@ impl DriveEngine {
         let body = mtproto_client::rpc::messages_get_history_body(&peer, 100)
             .map_err(Self::map_client_error)?;
         let resp = driver.call(body).await.map_err(Self::map_client_error)?;
-        let parsed = mtproto_client::rpc::parse_history_messages(&resp)
-            .map_err(Self::map_client_error)?;
+        let parsed =
+            mtproto_client::rpc::parse_history_messages(&resp).map_err(Self::map_client_error)?;
         let messages_seen = parsed.messages.len() as u32;
         if let Some(pts) = parsed.pts {
             self.with_db(|db| {

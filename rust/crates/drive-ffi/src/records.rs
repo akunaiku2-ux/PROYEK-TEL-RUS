@@ -6,10 +6,9 @@ use std::path::PathBuf;
 
 use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
-    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport,
-    DownloadTaskInfo, EncryptionStatus,
-    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
-    StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
+    EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
+    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 

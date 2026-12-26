@@ -504,7 +504,10 @@ impl EngineHandle {
         title: String,
         about: String,
     ) -> Result<FfiChannelInfo, DriveFfiException> {
-        let fut = async { ffi(self.engine.create_channel_on_telegram(title, about).await).map(FfiChannelInfo::from) };
+        let fut = async {
+            ffi(self.engine.create_channel_on_telegram(title, about).await)
+                .map(FfiChannelInfo::from)
+        };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
@@ -517,7 +520,9 @@ impl EngineHandle {
         &self,
         channel_id: String,
     ) -> Result<FfiChannelInfo, DriveFfiException> {
-        let fut = async { ffi(self.engine.set_active_channel(channel_id).await).map(FfiChannelInfo::from) };
+        let fut = async {
+            ffi(self.engine.set_active_channel(channel_id).await).map(FfiChannelInfo::from)
+        };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
@@ -537,7 +542,8 @@ impl EngineHandle {
     }
 
     pub async fn sync_channel_now(&self) -> Result<FfiChannelSyncReport, DriveFfiException> {
-        let fut = async { ffi(self.engine.sync_channel_now().await).map(FfiChannelSyncReport::from) };
+        let fut =
+            async { ffi(self.engine.sync_channel_now().await).map(FfiChannelSyncReport::from) };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
