@@ -21,7 +21,8 @@ use crate::records::{
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
 use crate::records::{
-    FfiQrLoginHandle, FfiQrPollResult, FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32,
+    FfiQrLoginHandle, FfiQrPollResult, FfiScanReport, FfiStreamUrl, FfiSyncStatus,
+    FfiTransferInfo, key32,
 };
 
 /// Peta error engine → exception FFI (sekali, dipakai seluruh wrapper).
@@ -545,6 +546,20 @@ impl EngineHandle {
     pub async fn sync_channel_now(&self) -> Result<FfiChannelSyncReport, DriveFfiException> {
         let fut =
             async { ffi(self.engine.sync_channel_now().await).map(FfiChannelSyncReport::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn scan_and_import_channel(
+        &self,
+        channel_id: String,
+        dry_run: bool,
+    ) -> Result<FfiScanReport, DriveFfiException> {
+        let fut = async { ffi(self.engine.scan_and_import_channel(channel_id, dry_run).await).map(FfiScanReport::from) };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {

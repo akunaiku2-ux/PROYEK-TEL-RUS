@@ -8,7 +8,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use crate::dto::{
     AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
     EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
-    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    QrPollResult, ScanReport, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -1099,7 +1099,24 @@ impl DriveEngine {
                 Ok(())
             })?;
         }
-        // Dedupe LWW: per `fid` hanya entri dengan `ts` terbesar yang diimpor.
+        let (_found, imported, skipped) = self.import_manifests_from_history(&parsed, false)?;
+        Ok(ChannelSyncReport {
+            imported,
+            skipped,
+            messages_seen,
+        })
+    }
+
+    /// Impor caption manifest valid dari riwayat ter-parse (dedupe LWW per
+    /// `fid`, idempoten via `manifest_msg_id`). Mengembalikan
+    /// `(found, imported, skipped)`; `dry_run` tidak menulis apa pun
+    /// (kandidat impor dihitung sebagai `skipped`).
+    fn import_manifests_from_history(
+        &self,
+        parsed: &mtproto_client::rpc::ParsedHistory,
+        dry_run: bool,
+    ) -> Result<(u32, u32, u32), DriveError> {
+        // Dedupe LWW: per `fid` hanya entri dengan `ts` terbesar berlaku.
         let mut by_fid: std::collections::HashMap<String, (i32, drive_sync::ManifestEntry)> =
             std::collections::HashMap::new();
         let mut skipped = 0u32;
@@ -1119,15 +1136,19 @@ impl DriveEngine {
                 Err(_) => skipped += 1,
             }
         }
+        let found = by_fid.len() as u32;
         let entries: Vec<(i32, drive_sync::ManifestEntry)> = by_fid.into_values().collect();
-        let imported = self.with_db(|db| {
+        let (imported, present) = self.with_db(|db| {
             let mut n = 0u32;
+            let mut present = 0u32;
             for (msg_id, e) in &entries {
                 if db
                     .file_id_by_manifest_msg(i64::from(*msg_id))
                     .map_err(db_err)?
-                    .is_none()
+                    .is_some()
                 {
+                    present += 1;
+                } else if !dry_run {
                     db.insert_file(&drive_db::NewFile {
                         name: &e.n,
                         folder_id: if e.p.is_empty() { None } else { Some(&e.p) },
@@ -1145,13 +1166,68 @@ impl DriveEngine {
                     n += 1;
                 }
             }
-            Ok(n)
+            Ok((n, present))
         })?;
-        Ok(ChannelSyncReport {
+        skipped += present;
+        if dry_run {
+            skipped += found - present;
+        }
+        Ok((found, imported, skipped))
+    }
+
+    /// Scan & impor satu channel tertentu (kontrak §3): seperti
+    /// `sync_channel_now` tetapi eksplisit per channel; `dry_run` tanpa
+    /// tulis DB. Event `SyncProgress`/`SyncCompleted`.
+    pub async fn scan_and_import_channel(
+        &self,
+        channel_id: String,
+        dry_run: bool,
+    ) -> Result<ScanReport, DriveError> {
+        self.ensure_running()?;
+        let row = self.with_db(|db| db.channel_by_id(&channel_id).map_err(db_err))?;
+        let (tg_id, access) = match (row.tg_channel_id, row.tg_access_hash) {
+            (Some(t), Some(a)) => (t, a),
+            _ => {
+                return Err(DriveError::InvalidArgument {
+                    field: "channel_id".to_string(),
+                    reason: "channel belum terhubung ke Telegram (access hash kosong)".to_string(),
+                });
+            }
+        };
+        let driver = self.ensure_transport().await?;
+        let peer = mtproto_client::rpc::input_peer_channel_body(tg_id, access)
+            .map_err(Self::map_client_error)?;
+        let body = mtproto_client::rpc::messages_get_history_body(&peer, 100)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        let parsed = mtproto_client::rpc::parse_history_messages(&resp)
+            .map_err(Self::map_client_error)?;
+        if !dry_run && let Some(pts) = parsed.pts {
+            self.with_db(|db| {
+                db.update_channel_last_pts(&channel_id, i64::from(pts))
+                    .map_err(db_err)?;
+                Ok(())
+            })?;
+        }
+        let (found, imported, skipped) = self.import_manifests_from_history(&parsed, dry_run)?;
+        let report = ScanReport {
+            channel_id: channel_id.clone(),
+            messages_scanned: parsed.messages.len() as u32,
+            manifests_found: found,
             imported,
             skipped,
-            messages_seen,
-        })
+        };
+        self.emit(EngineEvent::SyncProgress {
+            channel_id: channel_id.clone(),
+            scanned: u64::from(report.messages_scanned),
+            imported: u64::from(report.imported),
+        });
+        self.emit(EngineEvent::SyncCompleted {
+            channel_id,
+            imported: u64::from(report.imported),
+            removed: 0,
+        });
+        Ok(report)
     }
 
     // ---------- Transfer / unduh / sync / backup (query §6–§8, §10) ----------

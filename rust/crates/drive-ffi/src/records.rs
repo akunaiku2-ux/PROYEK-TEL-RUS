@@ -8,7 +8,7 @@ use drive_core::config::{DriveConfig, MasterKeyProvider};
 use drive_core::dto::{
     AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
     EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
-    QrPollResult, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    QrPollResult, ScanReport, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use drive_core::engine::SelfCheckReport;
 
@@ -144,6 +144,10 @@ mirror_record!(FfiChannelInfo, ChannelInfo,
 
 mirror_record!(FfiChannelSyncReport, ChannelSyncReport,
     imported: u32, skipped: u32, messages_seen: u32);
+
+mirror_record!(FfiScanReport, ScanReport,
+    channel_id: String, messages_scanned: u32, manifests_found: u32, imported: u32,
+    skipped: u32);
 
 mirror_record!(FfiFolderEntry, FolderEntry,
     id: String, parent_id: Option<String>, name: String, mtime_ms: i64);

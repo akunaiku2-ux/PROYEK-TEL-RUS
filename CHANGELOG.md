@@ -30,6 +30,9 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
   `sync_channel_now` (impor caption manifest idempoten + dedupe LWW) + FFI;
   skema DB v4 (`tg_channel_id`/`tg_access_hash`); parser `FragmentSms`
   diperbaiki (baca `length:int`).
+- **`scan_and_import_channel`** (kontrak §3): scan per channel eksplisit +
+  `dry_run` tanpa tulis DB; DTO `ScanReport` + FFI. Helper impor manifest
+  dipakai bersama oleh `sync_channel_now`.
 - Mock server AuthFlow + integration test auth (driver & drive-core)
   terhadap mock loopback dengan verifikasi SRP sisi-server independen.
 
