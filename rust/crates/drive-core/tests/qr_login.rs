@@ -52,9 +52,7 @@ async fn setup(
     (root, engine, events, handle)
 }
 
-async fn next_auth_state(
-    rx: &mut tokio::sync::broadcast::Receiver<EngineEvent>,
-) -> AuthState {
+async fn next_auth_state(rx: &mut tokio::sync::broadcast::Receiver<EngineEvent>) -> AuthState {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(20);
     loop {
         let Some(remaining) = deadline.checked_duration_since(tokio::time::Instant::now()) else {
@@ -87,11 +85,17 @@ async fn qr_pending_lalu_authorized() {
     assert!(matches!(err, DriveError::NotFound { .. }), "{err:?}");
 
     assert_eq!(
-        engine.poll_qr_login(qr.handle_id.clone()).await.expect("poll 1"),
+        engine
+            .poll_qr_login(qr.handle_id.clone())
+            .await
+            .expect("poll 1"),
         QrPollResult::Pending
     );
     assert_eq!(
-        engine.poll_qr_login(qr.handle_id.clone()).await.expect("poll 2"),
+        engine
+            .poll_qr_login(qr.handle_id.clone())
+            .await
+            .expect("poll 2"),
         QrPollResult::Authorized
     );
     assert_eq!(next_auth_state(&mut events).await, AuthState::Authorized);

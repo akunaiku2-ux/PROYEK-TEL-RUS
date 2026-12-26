@@ -27,8 +27,7 @@ fn now_ms() -> i64 {
 
 /// Base64URL tanpa padding (encoding token URL QR resmi Telegram).
 fn base64url_nopad(data: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut out = String::with_capacity(data.len() * 4 / 3 + 4);
     for chunk in data.chunks(3) {
         let b0 = u32::from(chunk[0]);
@@ -1365,11 +1364,10 @@ impl DriveEngine {
         let body = mtproto_client::rpc::auth_export_login_token_body(api_id, &api_hash)
             .map_err(Self::map_client_error)?;
         let resp = driver.call(body).await.map_err(Self::map_client_error)?;
-        let data =
-            mtproto_client::rpc::parse_login_token(&resp).map_err(Self::map_client_error)?;
+        let data = mtproto_client::rpc::parse_login_token(&resp).map_err(Self::map_client_error)?;
         let handle_id = {
-            let bytes = mtproto_client::transport::csprng_bytes(8)
-                .map_err(Self::map_client_error)?;
+            let bytes =
+                mtproto_client::transport::csprng_bytes(8).map_err(Self::map_client_error)?;
             bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
         };
         let url = format!("tg://login?token={}", base64url_nopad(&data.token));

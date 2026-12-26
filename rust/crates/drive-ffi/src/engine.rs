@@ -469,9 +469,7 @@ impl EngineHandle {
     }
 
     pub async fn start_qr_login(&self) -> Result<FfiQrLoginHandle, DriveFfiException> {
-        let fut = async {
-            ffi(self.engine.start_qr_login().await).map(FfiQrLoginHandle::from)
-        };
+        let fut = async { ffi(self.engine.start_qr_login().await).map(FfiQrLoginHandle::from) };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
@@ -484,9 +482,8 @@ impl EngineHandle {
         &self,
         handle_id: String,
     ) -> Result<FfiQrPollResult, DriveFfiException> {
-        let fut = async {
-            ffi(self.engine.poll_qr_login(handle_id).await).map(FfiQrPollResult::from)
-        };
+        let fut =
+            async { ffi(self.engine.poll_qr_login(handle_id).await).map(FfiQrPollResult::from) };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
