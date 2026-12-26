@@ -3,7 +3,7 @@
 Diperbarui: 2026-12-22. Pemilik: AGENT-UI. Kontrak: `core-ready-v1.0.0`.
 
 Status memakai istilah §28.2. `CI VERIFIED` pada layar berarti status dan logikanya lolos CI; label gateway langsung menyebut operasi engine mana yang benar-benar terhubung. Ini bukan bukti koneksi Telegram atau uji perangkat fisik.
-Perubahan adapter Android dan Windows di commit kode `bf83ab7` lulus CI Windows, Android, Android arm64 16 KB, Rust, dan `windows-core-check`; CI memeriksa build/binding dan test otomatis, bukan Telegram live atau perangkat nyata. Auth tetap eksperimental dan hanya pernah diuji oleh core dengan mock. Jangan masukkan kredensial atau akun nyata. Operasi transfer jaringan tetap tidak tersedia, dan record channel baru hanya disimpan lokal.
+Adapter Android dan Windows di commit kode `bf83ab7` sebelumnya lulus CI Windows, Android, Android arm64 16 KB, Rust, dan `windows-core-check`; perubahan lanjutan setelah commit tersebut memerlukan CI baru. Android kini memetakan metode FFI QR, polling QR, kirim ulang kode, dan pembatalan auth yang tersedia di core. CI hanya membuktikan build/binding dan tes otomatis, bukan Telegram live atau perangkat nyata. Auth tetap eksperimental dan belum diverifikasi live. Jangan masukkan kredensial atau akun nyata. Operasi transfer jaringan tetap tidak tersedia, dan record channel baru hanya disimpan lokal.
 
 ## Gerbang penerimaan UI v1.0.0
 
@@ -39,7 +39,7 @@ Referensi hanya dipelajari. Tidak ada kode, teks, atau aset yang disalin.
 | Fitur | Android | Windows | Kontrak engine | Terhubung |
 |---|---|---|---|---|
 | 14.1 Onboarding dan API Setup | CI VERIFIED (adapter; no live check) | CI VERIFIED (adapter; no live check) | `set_api_credentials` tersedia, kredensial belum diuji ke Telegram | Sebagian |
-| 14.2 Auth Wizard | CI VERIFIED (phone/code/2FA; mock-only warning) | CI VERIFIED (phone/code/2FA; mock-only warning) | Phone/code/2FA tersedia; QR/resend/cancel dan live test belum ada | Sebagian |
+| 14.2 Auth Wizard | Adapter Android memetakan phone/code/2FA/QR/resend/cancel; belum CI untuk perubahan ini, no live check | Phone/code/2FA; QR/resend/cancel belum tersedia di gateway Windows | Core/FFI menyediakan operasi auth yang dipetakan Android; Telegram live belum diverifikasi | Sebagian |
 | 14.3 Home / Drive Browser | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
 | 14.4 Selection Mode dan File Detail | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
 | 14.5 Unified Transfers dan Downloader | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
@@ -163,13 +163,13 @@ Masuk ke Telegram dengan nomor telepon atau QR.
 Setelah API Setup, atau Tambah akun.
 
 ### Komponen
-- Langkah telepon, kode, kata sandi 2FA dengan peringatan bahwa jalur ini hanya diuji terhadap mock.
-- QR, kirim ulang, dan pembatalan belum diekspos oleh kontrak FFI/core yang dipakai adapter produksi; kontrolnya tidak ditampilkan.
+- Langkah telepon, kode, kata sandi 2FA dengan peringatan bahwa jalur auth belum diverifikasi terhadap Telegram live.
+- Android memetakan QR, kirim ulang, dan pembatalan melalui FFI; Windows gateway live belum menyediakan aksi tersebut dan UI menahannya.
 
 ### Aksi
 - Simpan API credentials terenkripsi.
 - Kirim telepon, kirim kode, dan kirim kata sandi 2FA melalui method core yang tersedia.
-- Kirim ulang, QR, dan batalkan tetap tidak tersedia dan tidak aktif.
+- Android: kirim ulang, QR, polling QR, dan batalkan dikirim ke gateway produksi yang memetakan API FFI. Windows: aksi tersebut tetap tidak tersedia dan dinonaktifkan/ditahan oleh gateway.
 
 ### State
 - Loading: Tombol langkah aktif terkunci.
@@ -188,8 +188,9 @@ Nomor E.164, kode numerik 5–6 digit, dan kata sandi 2FA tidak kosong. Aksi IME
 - API: `set_api_credentials`, `start_phone_login`, `submit_login_code`, `submit_2fa_password`.
 - Event: `AuthStateChanged` dan `AccountChanged`; event menentukan transisi menunggu kata sandi/authorized.
 - Error: dipetakan lewat `ErrorCode`; `AuthPassword` pada submit kode diperlakukan sebagai transisi 2FA, bukan kegagalan; error lain tetap ditampilkan.
-- Belum diekspos oleh adapter: `resend_login_code`, `start_qr_login`, `poll_qr_login`, `cancel_auth`.
-- Status: jalur dipetakan ke metode core di Android/Windows; uji otomatis CORE memakai mock. Tidak ada live/soak test Telegram.
+- Android FFI adapter memanggil `resend_login_code`, `start_qr_login`, `poll_qr_login`, dan `cancel_auth`; hasil pending/expired/authorized dipetakan ke state UI.
+- Windows live gateway belum memetakan resend/QR/poll/cancel, jadi kontrol tersebut tidak boleh dianggap tersedia pada Windows.
+- Status: Android adapter mapping masih menunggu CI setelah perubahan ini. Uji otomatis CORE sebelumnya memakai mock; tidak ada live/soak test Telegram pada platform mana pun.
 
 ### Keamanan
 Peringatan EN/ID melarang memasukkan kredensial/akun nyata selama belum ada live test. Nomor, kode dan kata sandi tidak masuk log; nomor hanya ditampilkan tersamarkan. `api_hash` disimpan terenkripsi dan tidak dibaca kembali. Jangan memasukkan nilai nyata pada build ini.
