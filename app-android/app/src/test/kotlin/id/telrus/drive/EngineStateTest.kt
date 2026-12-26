@@ -251,6 +251,8 @@ class EngineStateTest {
             partLimit = 4u,
             rolloverEnabled = true,
             rolloverThresholdPct = 75u,
+            tgChannelId = null, // M7c: baris lokal belum terhubung server
+            tgAccessHash = null,
         ).let { gateway.run { it.toUiChannel() } }
         assertEquals("local-channel", channel.id)
         assertEquals(75, channel.rollover)
