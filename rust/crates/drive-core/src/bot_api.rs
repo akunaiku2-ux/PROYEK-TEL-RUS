@@ -70,9 +70,11 @@ impl BotApiClient {
             }
             let mut roots = rustls::RootCertStore::empty();
             roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-            let config = rustls::ClientConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
-            ))
+            // Provider ring: tanpa suite post-quantum (cukup untuk Bot
+            // API) dan tanpa dependensi build aws-lc/cmake.
+            #[allow(deprecated)]
+            let provider = Arc::new(rustls::crypto::ring::default_provider());
+            let config = rustls::ClientConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
             .expect("versi protokol TLS valid")
             .with_root_certificates(roots)
