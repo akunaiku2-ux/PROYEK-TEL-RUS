@@ -110,7 +110,7 @@ fun BotsScreen(onBack: () -> Unit) {
     val target = removing
     if (target != null && channel != null) {
         Confirm(
-            stringResource(R.string.bots_remove_confirm, "@${target.username}"), stringResource(R.string.bots_remove_body), R.string.action_delete, Fn.REMOVE_BOT,
+            stringResource(R.string.bots_remove_confirm, target.displayName), stringResource(R.string.bots_remove_body), R.string.action_delete, Fn.REMOVE_BOT,
             onDismiss = { removing = null },
         ) { vm.store.execute(Command.RemoveBot(channel, target.id)) }
     }
@@ -137,7 +137,7 @@ private fun BotCard(bot: Bot, wait: Long?, removable: Boolean, onPace: () -> Uni
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
         Glyph(R.drawable.ic_smart_toy, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
-            Text("@${bot.username}", style = MaterialTheme.typography.titleSmall)
+            Text(bot.displayName, style = MaterialTheme.typography.titleSmall)
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             when {
                 wait != null -> StatusLabel(R.drawable.ic_schedule, stringResource(R.string.bot_state_cooldown, rememberFormat().duration(wait)), warning)
@@ -177,7 +177,7 @@ private fun PaceSheet(bot: Bot, onDismiss: () -> Unit) {
     var interval by remember { mutableIntStateOf(bot.intervalMs) }
     var burst by remember { mutableIntStateOf(bot.burst) }
     Sheet(stringResource(R.string.bots_advanced), onDismiss) {
-        Text("@${bot.username}", style = MaterialTheme.typography.titleSmall)
+        Text(bot.displayName, style = MaterialTheme.typography.titleSmall)
         Steps(interval.toFloat(), 10f..maxOf(1000f, bot.intervalMs.toFloat()), 0, { stringResource(R.string.bots_interval, it.roundToInt().toString()) }) {
             interval = it.roundToInt()
         }

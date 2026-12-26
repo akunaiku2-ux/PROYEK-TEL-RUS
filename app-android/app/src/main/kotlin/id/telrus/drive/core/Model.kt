@@ -12,7 +12,7 @@ class Secret(val value: String) {
 /** Error codes of `drive-core`, `DriveError::code()`. */
 enum class ErrorCode {
     InvalidArgument, AuthRequired, AuthCode, AuthPassword, AuthQr, NotAuthorized, Network, Proxy, DcMigrate, Rpc,
-    FloodWait, Database, NotFound, Integrity, KeyUnavailable, Io, PathBlocked, Cancelled, Shutdown, Conflict,
+    FloodWait, Database, NotFound, Integrity, Crypto, KeyUnavailable, Io, PathBlocked, Cancelled, Shutdown, Conflict,
     NotImplemented, Unsupported, Internal,
 }
 
@@ -48,7 +48,9 @@ data class Channel(
 
 enum class BotState { Healthy, Cold, Revoked, Removing }
 
-data class Bot(val id: Long, val username: String, val state: BotState, val waitUntil: Long?, val intervalMs: Int, val burst: Int) {
+data class Bot(val id: String, val username: String?, val state: BotState, val waitUntil: Long?, val intervalMs: Int, val burst: Int) {
+    val displayName: String get() = username?.let { "@$it" } ?: id
+
     /** Seconds this bot still has to wait, or null. */
     fun wait(now: Long): Long? {
         if (state == BotState.Revoked || state == BotState.Removing) return null
@@ -315,11 +317,11 @@ sealed class Command(val function: String) {
     data class SyncChannel(val id: String) : Command(Fn.SYNC_CHANNEL)
     data class ScanChannel(val id: String, val dryRun: Boolean) : Command(Fn.SCAN_CHANNEL)
     data class AddBot(val channel: String, val token: Secret) : Command(Fn.ADD_BOT)
-    data class RemoveBot(val channel: String, val bot: Long) : Command(Fn.REMOVE_BOT)
+    data class RemoveBot(val channel: String, val bot: String) : Command(Fn.REMOVE_BOT)
     data object CheckBots : Command(Fn.CHECK_BOTS)
     data class SetPreset(val preset: RatePreset) : Command(Fn.SET_PRESET)
     data class SetAutoSync(val enabled: Boolean) : Command(Fn.UPDATE_SETTINGS)
-    data class SetBotRate(val bot: Long, val intervalMs: Int, val burst: Int) : Command(Fn.SET_BOT_RATE)
+    data class SetBotRate(val bot: String, val intervalMs: Int, val burst: Int) : Command(Fn.SET_BOT_RATE)
     data class CreateFolder(val parent: String?, val name: String) : Command(Fn.CREATE_FOLDER)
     data class Rename(val id: String, val folder: Boolean, val name: String) : Command(if (folder) Fn.RENAME_FOLDER else Fn.RENAME_FILE)
     data class Move(val ids: List<String>, val to: String?, val folders: Boolean = false) : Command(if (folders) Fn.MOVE_FOLDER else Fn.MOVE)

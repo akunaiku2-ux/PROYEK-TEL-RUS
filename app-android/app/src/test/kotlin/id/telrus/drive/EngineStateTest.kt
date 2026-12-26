@@ -22,6 +22,8 @@ import id.telrus.drive.core.TransferState
 import id.telrus.drive.core.UiError
 import id.telrus.drive.core.UniFFIEngineGateway
 import id.telrus.drive.core.asUiError
+import uniffi.drive_ffi.FfiBotInfo
+import uniffi.drive_ffi.FfiChannelInfo
 import id.telrus.drive.core.moveFunctionFor
 import id.telrus.drive.platform.AppSettings
 import id.telrus.drive.work.BackupSchedule
@@ -215,7 +217,7 @@ class EngineStateTest {
 
     @Test
     fun `bot cooldown ends and does not hide a revoked token`() {
-        val bot = Bot(1, "x_bot", BotState.Healthy, NOW + 10, 60, 5)
+        val bot = Bot("1", "x_bot", BotState.Healthy, NOW + 10, 60, 5)
         assertEquals(10L, bot.wait(NOW))
         assertNull(bot.wait(NOW + 10))
         assertNull(bot.copy(state = BotState.Revoked).wait(NOW))
@@ -237,9 +239,43 @@ class EngineStateTest {
     }
 
     @Test
-    fun `production gateway offers nothing the engine lacks`() = runBlocking {
+    fun `uniffi channel and bot records map their v1 fields without inventing remote status`() {
+        val dir = Files.createTempDirectory("engine-mapping").toFile()
+        val gateway = UniFFIEngineGateway(dir, dir, loadNative = {}, supportedFunctions = emptySet())
+        val channel = FfiChannelInfo(
+            channelId = "local-channel",
+            title = "Local storage",
+            isPrimary = true,
+            capacityBytes = 10_000uL,
+            usedBytes = 2_500uL,
+            partLimit = 4u,
+            rolloverEnabled = true,
+            rolloverThresholdPct = 75u,
+        ).let { gateway.run { it.toUiChannel() } }
+        assertEquals("local-channel", channel.id)
+        assertEquals(75, channel.rollover)
+        assertNull(channel.lastSync)
+
+        val bot = FfiBotInfo(
+            botId = "123456789",
+            username = null,
+            state = "active",
+            adminCount = 0u,
+            ratePreset = "balanced",
+            rateIntervalMs = 125uL,
+            rateBurst = 9u,
+            cooldownUntilMs = (NOW * 1000 + 30_000).toULong(),
+        ).let { gateway.run { it.toUiBot() } }
+        assertEquals("123456789", bot.displayName)
+        assertEquals(125, bot.intervalMs)
+        assertEquals(9, bot.burst)
+        assertEquals(NOW + 30, bot.waitUntil)
+    }
+
+    @Test
+    fun `production gateway offers nothing the test engine lacks`() = runBlocking {
         val dir = Files.createTempDirectory("engine").toFile()
-        val real = UniFFIEngineGateway(dir, dir) { throw UnsatisfiedLinkError("no library") }
+        val real = UniFFIEngineGateway(dir, dir, loadNative = { throw UnsatisfiedLinkError("no library") }, supportedFunctions = emptySet())
         assertFalse(real.isPreview)
         assertTrue(Fn.all.none(real::provides))
         val error = real.store().fetch(Query.Transfers).exceptionOrNull()?.asUiError()

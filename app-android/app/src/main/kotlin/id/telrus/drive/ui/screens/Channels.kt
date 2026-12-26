@@ -128,6 +128,7 @@ private fun CreateChannelSheet(onDismiss: () -> Unit) {
     var about by remember { mutableStateOf("") }
     val problem = Validate.channelTitle(title)
     Sheet(stringResource(R.string.channels_create), onDismiss) {
+        Muted(stringResource(R.string.channels_local_note))
         Input(title, { title = it }, R.string.channels_name, problem = problem)
         Input(about, { about = it.take(255) }, R.string.channels_about, lines = 2)
         EngineButton(Fn.CREATE_CHANNEL, R.string.files_create, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null) {
