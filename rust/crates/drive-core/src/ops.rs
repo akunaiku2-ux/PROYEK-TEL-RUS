@@ -698,24 +698,54 @@ impl DriveEngine {
                 });
             }
         };
-        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
-        pool.add_worker(&bot_id, preset, now_ms() as u64)
-            .map_err(|e| DriveError::InvalidState {
-                reason: e.to_string(),
-            })?;
+        let row = {
+            let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            pool.add_worker(&bot_id, preset, now_ms() as u64)
+                .map_err(|e| DriveError::InvalidState {
+                    reason: e.to_string(),
+                })?;
+            let w = pool
+                .worker(&bot_id)
+                .expect("worker baru saja ditambahkan")
+                .clone();
+            drive_db::BotWorkerRow {
+                id: w.id,
+                status: w.state.as_str().to_string(),
+                cooldown_until_ms: w.cooldown_until_ms as i64,
+                rate_interval_ms: w.bucket.rate_interval_ms as i64,
+                rate_burst: w.bucket.burst as i64,
+                max_parallel: w.max_parallel as i64,
+                total_uploads: 0,
+                total_flood_waits: 0,
+            }
+        };
+        // Persistensi (kontrak §4): gagal DB → rollback pool, error jujur.
+        if let Err(e) = self.with_db(|db| db.upsert_bot_worker(&row).map_err(db_msg)) {
+            let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            let _ = pool.remove_worker(&bot_id);
+            return Err(e);
+        }
         Ok(())
     }
 
-    /// Hapus worker bot dari pool (demote DB diselaraskan M4).
+    /// Hapus worker bot dari pool + persistensi (demote DB diselaraskan M4).
     pub fn bot_remove(&self, bot_id: String) -> Result<(), DriveError> {
         self.ensure_running()?;
-        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
-        pool.remove_worker(&bot_id)
-            .map_err(|_| DriveError::NotFound {
-                kind: "bot".to_string(),
-                id: bot_id,
-            })?;
-        Ok(())
+        {
+            let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            pool.remove_worker(&bot_id)
+                .map_err(|_| DriveError::NotFound {
+                    kind: "bot".to_string(),
+                    id: bot_id.clone(),
+                })?;
+        }
+        // Baris hilang di DB (sudah bersih) bukan error; error DB lain
+        // diteruskan jujur (baris akan termuat lagi saat restart).
+        match self.with_db(|db| db.delete_bot_worker(&bot_id).map_err(db_err)) {
+            Ok(()) => Ok(()),
+            Err(DriveError::NotFound { .. }) => Ok(()),
+            Err(e) => Err(e),
+        }
     }
 
     /// Ubah rate-limit worker (kontrak §4, issue #9) — nilai terbaca
@@ -740,6 +770,19 @@ impl DriveEngine {
                 reason: "1..=1000".to_string(),
             });
         }
+        {
+            let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            if pool.worker(&bot_id).is_none() {
+                return Err(DriveError::NotFound {
+                    kind: "bot".to_string(),
+                    id: bot_id,
+                });
+            }
+        }
+        self.with_db(|db| {
+            db.update_bot_worker_rate_limit(&bot_id, interval_ms as i64, burst as i64)
+                .map_err(db_err)
+        })?;
         let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
         pool.update_rate_limit(&bot_id, interval_ms, burst)
             .map_err(|_| DriveError::NotFound {

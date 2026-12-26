@@ -5,6 +5,7 @@
 //! SQLCipher AES-256 (kunci dari platform, ADR 0003), batas transaksi tegas,
 //! FTS5 pencarian, dan cache berkuota.
 
+pub mod bots;
 pub mod cache;
 pub mod channels;
 pub mod db;
@@ -14,6 +15,7 @@ pub mod migrate;
 pub mod schema;
 pub mod sessions;
 
+pub use bots::BotWorkerRow;
 pub use cache::{cache_clear_category, cache_evict, cache_insert, cache_touch};
 pub use channels::ChannelRow;
 pub use db::Db;
