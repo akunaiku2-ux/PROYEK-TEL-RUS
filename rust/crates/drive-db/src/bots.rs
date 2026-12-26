@@ -98,7 +98,7 @@ impl Db {
             .conn()
             .execute("DELETE FROM bot_workers WHERE id = ?1", params![id])?;
         if n == 0 {
-            return Err(DbError::NotFound("bot_worker".to_string()));
+            return Err(DbError::NotFound("bot_worker"));
         }
         Ok(())
     }
@@ -115,7 +115,7 @@ impl Db {
             params![id, rate_interval_ms, rate_burst],
         )?;
         if n == 0 {
-            return Err(DbError::NotFound("bot_worker".to_string()));
+            return Err(DbError::NotFound("bot_worker"));
         }
         Ok(())
     }
