@@ -93,7 +93,7 @@ jobs:
           for name in fmt clippy; do
             file="$RUNNER_TEMP/logs/$name.log"
             if test -f "$file"; then
-              if grep -E -C 3 'error|warning|failed|could not|cannot|not found|Command failed' "$file" > "$RUNNER_TEMP/logs/$name-diagnostics.log"; then
+              if grep -E -C 3 'error(\\[[A-Z0-9]+\\])?:|warning:|type annotations needed|cannot infer|failed to compile|could not compile|Command failed' "$file" > "$RUNNER_TEMP/logs/$name-diagnostics.log"; then
                 tail -80 "$RUNNER_TEMP/logs/$name-diagnostics.log"
               else
                 tail -40 "$file"
