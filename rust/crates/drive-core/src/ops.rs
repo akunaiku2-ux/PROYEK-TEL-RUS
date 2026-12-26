@@ -7,8 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
     AccountInfo, BackupRule, BotInfo, ChannelInfo, DownloadTaskInfo, EncryptionStatus,
-    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, StorageBreakdown, StreamUrl,
-    SyncStatus, TransferInfo,
+    EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle, QrPollResult,
+    StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -23,6 +23,28 @@ fn now_ms() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+/// Base64URL tanpa padding (encoding token URL QR resmi Telegram).
+fn base64url_nopad(data: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] =
+        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::with_capacity(data.len() * 4 / 3 + 4);
+    for chunk in data.chunks(3) {
+        let b0 = u32::from(chunk[0]);
+        let b1 = u32::from(*chunk.get(1).unwrap_or(&0));
+        let b2 = u32::from(*chunk.get(2).unwrap_or(&0));
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        if chunk.len() > 1 {
+            out.push(ALPHABET[(n >> 6) as usize & 63] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(ALPHABET[n as usize & 63] as char);
+        }
+    }
+    out
 }
 
 fn db_msg(e: impl std::fmt::Display) -> DriveError {
@@ -1021,6 +1043,7 @@ impl DriveEngine {
                 "PHONE_CODE_EXPIRED" => DriveError::AuthCodeExpired,
                 "PASSWORD_HASH_INVALID" => DriveError::AuthPasswordInvalid,
                 "SESSION_PASSWORD_NEEDED" => DriveError::AuthPasswordRequired,
+                "LOGIN_TOKEN_EXPIRED" => DriveError::AuthQrExpired,
                 "PHONE_NUMBER_INVALID" => DriveError::InvalidArgument {
                     field: "phone".to_string(),
                     reason: "nomor ditolak server".to_string(),
@@ -1331,6 +1354,102 @@ impl DriveEngine {
         self.persist_session(&driver).await?;
         self.set_auth_state(AuthState::Authorized);
         Ok(())
+    }
+
+    /// Mulai login QR: `auth.exportLoginToken` → handle berisi URL
+    /// (`tg://login?token=...`) untuk dirender UI sebagai QR.
+    pub async fn start_qr_login(&self) -> Result<QrLoginHandle, DriveError> {
+        self.ensure_running()?;
+        let (api_id, api_hash) = self.api_credentials()?;
+        let driver = self.ensure_transport().await?;
+        let body = mtproto_client::rpc::auth_export_login_token_body(api_id, &api_hash)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        let data =
+            mtproto_client::rpc::parse_login_token(&resp).map_err(Self::map_client_error)?;
+        let handle_id = {
+            let bytes = mtproto_client::transport::csprng_bytes(8)
+                .map_err(Self::map_client_error)?;
+            bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+        };
+        let url = format!("tg://login?token={}", base64url_nopad(&data.token));
+        {
+            let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            auth.qr_handle_id = Some(handle_id.clone());
+            auth.qr_token = Some(data.token);
+            auth.qr_expires_at = Some(data.expires as i64);
+        }
+        self.set_auth_state(AuthState::AwaitingQr);
+        Ok(QrLoginHandle {
+            handle_id,
+            url,
+            expires_at: data.expires as i64,
+        })
+    }
+
+    /// Poll satu kali status QR (`auth.importLoginToken`). Token baru
+    /// pada respons Pending menggantikan token tersimpan (perpanjang).
+    pub async fn poll_qr_login(&self, handle_id: String) -> Result<QrPollResult, DriveError> {
+        self.ensure_running()?;
+        let (token, expires_at) = {
+            let auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            match (&auth.qr_handle_id, &auth.qr_token, auth.qr_expires_at) {
+                (Some(id), Some(tok), Some(exp)) if *id == handle_id => (tok.clone(), *exp),
+                _ => {
+                    return Err(DriveError::NotFound {
+                        kind: "qr_login".to_string(),
+                        id: handle_id,
+                    });
+                }
+            }
+        };
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        if now > expires_at {
+            self.clear_qr_runtime();
+            self.set_auth_state(AuthState::LoggedOut);
+            return Ok(QrPollResult::Expired);
+        }
+        let driver = self.ensure_transport().await?;
+        let body = mtproto_client::rpc::auth_import_login_token_body(&token)
+            .map_err(Self::map_client_error)?;
+        let resp = match driver.call(body).await {
+            Ok(r) => r,
+            Err(mtproto_client::ClientError::Rpc { message, .. })
+                if message == "LOGIN_TOKEN_EXPIRED" =>
+            {
+                self.clear_qr_runtime();
+                self.set_auth_state(AuthState::LoggedOut);
+                return Ok(QrPollResult::Expired);
+            }
+            Err(e) => return Err(Self::map_client_error(e)),
+        };
+        match mtproto_client::rpc::parse_import_login_token(&resp)
+            .map_err(Self::map_client_error)?
+        {
+            mtproto_client::rpc::ImportLoginTokenParsed::Pending(data) => {
+                let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+                auth.qr_token = Some(data.token);
+                auth.qr_expires_at = Some(data.expires as i64);
+                Ok(QrPollResult::Pending)
+            }
+            mtproto_client::rpc::ImportLoginTokenParsed::Authorized(_) => {
+                self.persist_session(&driver).await?;
+                self.clear_qr_runtime();
+                self.set_auth_state(AuthState::Authorized);
+                Ok(QrPollResult::Authorized)
+            }
+        }
+    }
+
+    /// Bersihkan konteks QR berjalan (token dimusnahkan bersama Vec).
+    fn clear_qr_runtime(&self) {
+        let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+        auth.qr_handle_id = None;
+        auth.qr_token = None;
+        auth.qr_expires_at = None;
     }
 
     /// Simpan API credentials — hanya dari konfigurasi/env (kontrak §2);

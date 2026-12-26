@@ -19,7 +19,9 @@ use crate::records::{
 };
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
-use crate::records::{FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32};
+use crate::records::{
+    FfiQrLoginHandle, FfiQrPollResult, FfiStreamUrl, FfiSyncStatus, FfiTransferInfo, key32,
+};
 
 /// Peta error engine → exception FFI (sekali, dipakai seluruh wrapper).
 fn ffi<T>(r: Result<T, DriveError>) -> Result<T, DriveFfiException> {
@@ -458,6 +460,33 @@ impl EngineHandle {
 
     pub async fn submit_2fa_password(&self, password: String) -> Result<(), DriveFfiException> {
         let fut = async { ffi(self.engine.submit_2fa_password(password).await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn start_qr_login(&self) -> Result<FfiQrLoginHandle, DriveFfiException> {
+        let fut = async {
+            ffi(self.engine.start_qr_login().await).map(FfiQrLoginHandle::from)
+        };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn poll_qr_login(
+        &self,
+        handle_id: String,
+    ) -> Result<FfiQrPollResult, DriveFfiException> {
+        let fut = async {
+            ffi(self.engine.poll_qr_login(handle_id).await).map(FfiQrPollResult::from)
+        };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {

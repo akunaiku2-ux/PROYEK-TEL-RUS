@@ -42,11 +42,33 @@ pub struct SelfCheckReport {
 
 /// Konteks auth berjalan: status + konteks login saat ini (hash kode
 /// telepon — bukan kredensial jangka panjang; hanya di memori).
-#[derive(Debug)]
 pub(crate) struct AuthRuntime {
     pub state: AuthState,
     pub phone: Option<String>,
     pub phone_code_hash: Option<String>,
+    /// Handle poll QR aktif (`None` bila bukan alur QR).
+    pub qr_handle_id: Option<String>,
+    /// Token QR aktif (rahasia sesaat — tidak pernah di-print).
+    pub qr_token: Option<Vec<u8>>,
+    /// Kedaluwarsa token QR (unix detik).
+    pub qr_expires_at: Option<i64>,
+}
+
+/// Debug manual: nilai rahasia sesaat (hash kode, token QR) disensor.
+impl fmt::Debug for AuthRuntime {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AuthRuntime")
+            .field("state", &self.state)
+            .field("phone", &self.phone)
+            .field(
+                "phone_code_hash",
+                &self.phone_code_hash.as_ref().map(|_| "[redacted]"),
+            )
+            .field("qr_handle_id", &self.qr_handle_id)
+            .field("qr_token", &self.qr_token.as_ref().map(|_| "[redacted]"))
+            .field("qr_expires_at", &self.qr_expires_at)
+            .finish()
+    }
 }
 
 impl Default for AuthRuntime {
@@ -55,6 +77,9 @@ impl Default for AuthRuntime {
             state: AuthState::LoggedOut,
             phone: None,
             phone_code_hash: None,
+            qr_handle_id: None,
+            qr_token: None,
+            qr_expires_at: None,
         }
     }
 }
