@@ -21,6 +21,7 @@ val UiError.textRes: Int
         ErrorCode.Database -> R.string.error_database
         ErrorCode.NotFound -> R.string.error_not_found
         ErrorCode.Integrity -> R.string.error_integrity
+        ErrorCode.Crypto -> R.string.error_crypto
         ErrorCode.KeyUnavailable -> R.string.error_key_unavailable
         ErrorCode.Io -> R.string.error_io
         ErrorCode.PathBlocked -> R.string.error_path_blocked

@@ -112,7 +112,7 @@ impl App {
                     return;
                 }
                 for bot in bots {
-                    ui.push_id(bot.id, |ui| self.bot_card(ui, bot, channel.as_deref()));
+                    ui.push_id(&bot.id, |ui| self.bot_card(ui, bot, channel.as_deref()));
                 }
                 ui.add_space(space::M);
                 self.pace(ui);
@@ -123,11 +123,12 @@ impl App {
 
     fn bot_card(&mut self, ui: &mut Ui, bot: &Bot, channel: Option<&str>) {
         let p = self.palette;
+        let bot_label = bot.username.as_ref().map(|name| format!("@{name}")).unwrap_or_else(|| bot.id.clone());
         card(ui, &p, |ui| {
             ui.horizontal(|ui| {
                 let roomy = ui.available_width() > 520.0;
                 ui.label(icon(icons::BOT, 18.0, p.text_muted));
-                ui.label(RichText::new(format!("@{}", bot.username)).font(semibold(14.0)));
+                ui.label(RichText::new(&bot_label).font(semibold(14.0)));
                 if let Some(wait) = bot_wait(bot, self.now) {
                     badge(ui, icons::CLOCK, &self.tf("bot_state_cooldown", &[&format::duration(wait, self.lang)]), p.warning);
                 } else {
@@ -145,15 +146,15 @@ impl App {
                         && icon_button(ui, &p, icons::TRASH_2, self.t("action_delete"), removable).clicked()
                     {
                         self.dialog = Some(Dialog::Confirm(Confirm {
-                            title: self.tf("bots_remove_confirm", &[&format!("@{}", bot.username)]),
+                            title: self.tf("bots_remove_confirm", &[&bot_label]),
                             body: "bots_remove_body",
                             action: "action_delete",
                             danger: true,
-                            command: Command::RemoveBot { channel: channel.to_string(), bot: bot.id },
+                            command: Command::RemoveBot { channel: channel.to_string(), bot: bot.id.clone() },
                         }));
                     }
                     if icon_button(ui, &p, icons::SLIDERS_HORIZONTAL, self.t("bots_advanced"), self.engine.provides(func::SET_BOT_RATE)).clicked() {
-                        self.dialog = Some(Dialog::BotRate { bot: bot.id, interval_ms: bot.interval_ms, burst: bot.burst });
+                        self.dialog = Some(Dialog::BotRate { bot: bot.id.clone(), interval_ms: bot.interval_ms, burst: bot.burst });
                     }
                     // The pace dialog shows it too, so it goes first when space is short.
                     if roomy {

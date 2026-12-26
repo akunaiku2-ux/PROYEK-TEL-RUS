@@ -74,9 +74,9 @@ class PreviewGateway(private val now: Long) : CoreEngineGateway {
             Channel("c2", "Sample archive", false, 9_000_000_000, null, null, null),
         )
         Query.Bots -> listOf(
-            Bot(1, "sample_one_bot", BotState.Healthy, null, 60, 5),
-            Bot(2, "sample_two_bot", BotState.Healthy, now + 600, 60, 5),
-            Bot(3, "sample_three_bot", BotState.Revoked, null, 60, 5),
+            Bot("1", "sample_one_bot", BotState.Healthy, null, 60, 5),
+            Bot("2", "sample_two_bot", BotState.Healthy, now + 600, 60, 5),
+            Bot("3", "sample_three_bot", BotState.Revoked, null, 60, 5),
         )
         is Query.Quota -> AdminQuota(48, 50)
         is Query.Folder -> if (query.id == null) files else emptyList()

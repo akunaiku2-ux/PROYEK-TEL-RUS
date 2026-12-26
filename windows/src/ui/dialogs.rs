@@ -124,7 +124,7 @@ pub enum Dialog {
     Rollover { channel: String, enabled: bool, percent: u8 },
     Scan(String),
     AddBot(Secret),
-    BotRate { bot: i64, interval_ms: u64, burst: u32 },
+    BotRate { bot: String, interval_ms: u64, burst: u32 },
     Key(KeyForm),
     Rule(RuleForm),
     Link(LinkForm),
@@ -341,6 +341,7 @@ impl App {
             }
             Dialog::CreateChannel { title, about } => {
                 self.dialog_title(ui, self.t("channels_create"));
+                muted(ui, &p, self.t("channels_local_note"));
                 let error = self.problem(&validate::channel_title(title));
                 input(self, ui, title, Field { label: self.t("channels_name"), error, ..Field::default() }, &mut entered);
                 input(self, ui, about, Field { label: self.t("channels_about"), rows: 3, ..Field::default() }, &mut entered);
@@ -374,7 +375,7 @@ impl App {
                 ui.add(Slider::new(burst, 1..=1_000).logarithmic(true).show_value(false)).labelled_by(label.id);
                 muted(ui, &p, self.t("bots_preset_fast_note"));
                 let answer = self.footer(ui, Footer { action: "action_save", kind: Kind::Primary, ready: true, function: Some(func::SET_BOT_RATE), entered });
-                self.finish(answer, || Command::SetBotRate { bot: *bot, interval_ms: *interval_ms, burst: *burst })
+                self.finish(answer, || Command::SetBotRate { bot: bot.clone(), interval_ms: *interval_ms, burst: *burst })
             }
             Dialog::SpeedLimit(limit) => {
                 self.dialog_title(ui, self.t("transfer_limit"));

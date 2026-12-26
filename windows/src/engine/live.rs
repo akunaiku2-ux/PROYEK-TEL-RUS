@@ -1,8 +1,8 @@
 //! Production gateway over `drive-core`.
 //!
-//! This UI gateway currently exposes lifecycle, events and the self-check. Other operations
-//! remain unavailable through the UI adapter and are reported as not provided; no result is
-//! invented here.
+//! This UI gateway exposes lifecycle, self-check, local channel settings, and bot-pool reads / rate
+//! limits. Telegram transport actions and other operations remain unavailable through the UI adapter
+//! and are reported as not provided; no result is invented here.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -10,7 +10,7 @@ use drive_core::{DriveConfig, DriveEngine, EngineEvent, MasterKeyProvider, SelfC
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 
 use super::{EngineNotice, Gateway};
-use crate::model::{Command, Data, Query, Reply, UiError};
+use crate::model::{Bot, BotState, Channel, Command, Data, ErrorCode, Query, Reply, UiError, func};
 use crate::portable::DataPaths;
 
 pub struct LiveGateway {
@@ -39,16 +39,104 @@ impl LiveGateway {
 }
 
 impl Gateway for LiveGateway {
-    fn provides(&self, _function: &str) -> bool {
-        false
+    fn provides(&self, function: &str) -> bool {
+        matches!(
+            function,
+            func::CREATE_CHANNEL | func::SET_PRIMARY | func::SET_ROLLOVER | func::SET_BOT_RATE
+        ) || matches!(function, "list_channels" | "list_bots")
     }
 
     fn query(&self, query: &Query) -> Result<Data, UiError> {
-        Err(UiError::not_provided(query.function()))
+        match query {
+            Query::Channels => {
+                let channels = self.engine.list_channels().map_err(UiError::from)?;
+                let channels = channels
+                    .into_iter()
+                    .map(|channel| {
+                        let rollover = if channel.rollover_enabled {
+                            Some(
+                                u8::try_from(channel.rollover_threshold_pct)
+                                    .map_err(|_| UiError::new(ErrorCode::Internal))?,
+                            )
+                        } else {
+                            None
+                        };
+                        Ok(Channel {
+                            id: channel.channel_id,
+                            title: channel.title,
+                            primary: channel.is_primary,
+                            used_bytes: channel.used_bytes,
+                            capacity_bytes: Some(channel.capacity_bytes),
+                            rollover,
+                            last_sync: None,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, UiError>>()?;
+                Ok(Data::Channels(channels))
+            }
+            Query::Bots => {
+                let bots = self.engine.list_bots().map_err(UiError::from)?;
+                let bots = bots
+                    .into_iter()
+                    .map(|bot| {
+                        let state = match bot.state.as_str() {
+                            "active" => BotState::Healthy,
+                            "revoked" | "banned" => BotState::Revoked,
+                            "retired" => BotState::Removing,
+                            "pending"
+                            | "registering"
+                            | "cooldown"
+                            | "flood_wait"
+                            | "degraded"
+                            | "not_admin"
+                            | "demoted"
+                            | "offline"
+                            | "disabled" => BotState::Cold,
+                            _ => return Err(UiError::new(ErrorCode::Internal)),
+                        };
+                        let wait_until = (bot.cooldown_until_ms > 0 && bot.cooldown_until_ms < u64::MAX)
+                            .then(|| i64::try_from(bot.cooldown_until_ms / 1000).ok())
+                            .flatten();
+                        Ok(Bot {
+                            id: bot.bot_id,
+                            username: bot.username,
+                            state,
+                            wait_until,
+                            interval_ms: bot.rate_interval_ms,
+                            burst: bot.rate_burst,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, UiError>>()?;
+                Ok(Data::Bots(bots))
+            }
+            _ => Err(UiError::not_provided(query.function())),
+        }
     }
 
     fn execute(&self, command: Command) -> Result<Reply, UiError> {
-        Err(UiError::not_provided(command.function()))
+        match command {
+            Command::CreateChannel { title, about } => self
+                .engine
+                .create_storage_channel(title, about)
+                .map(|_| Reply::Done)
+                .map_err(UiError::from),
+            Command::SetPrimary(channel_id) => self
+                .engine
+                .set_primary_channel(channel_id)
+                .map(|()| Reply::Done)
+                .map_err(UiError::from),
+            Command::SetRollover { channel, enabled, percent } => self
+                .engine
+                .update_channel_rollover(channel, enabled, u32::from(percent))
+                .map(|()| Reply::Done)
+                .map_err(UiError::from),
+            Command::SetBotRate { bot, interval_ms, burst } => self
+                .engine
+                .update_bot_rate_limit(bot, interval_ms, burst)
+                .map(|()| Reply::Done)
+                .map_err(UiError::from),
+            other => Err(UiError::not_provided(other.function())),
+        }
     }
 
     fn self_check(&self) -> Result<SelfCheckReport, UiError> {
@@ -87,6 +175,48 @@ mod tests {
         let database = report.components.iter().find(|component| component.name == "database").expect("database status");
         assert_eq!(database.status, if report.db_open { "ok" } else { "error" });
         assert!(report.components.iter().any(|component| { component.name == "mtproto" && component.status == "error" }));
+    }
+
+    #[test]
+    fn live_gateway_round_trips_local_channel_settings() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let live = gateway(dir.path());
+        assert!(live.provides("list_channels"));
+        assert!(live.provides(func::CREATE_CHANNEL));
+        assert!(!live.provides(func::SYNC_CHANNEL));
+        assert_eq!(live.query(&Query::Channels).expect("empty channels"), Data::Channels(vec![]));
+
+        live.execute(Command::CreateChannel { title: "First".into(), about: "local".into() }).expect("create first");
+        live.execute(Command::CreateChannel { title: "Second".into(), about: String::new() }).expect("create second");
+        let Data::Channels(channels) = live.query(&Query::Channels).expect("channels") else { panic!("channel data") };
+        assert_eq!(channels.len(), 2);
+        let second = channels.iter().find(|channel| channel.title == "Second").expect("second channel");
+        live.execute(Command::SetPrimary(second.id.clone())).expect("set primary");
+        live.execute(Command::SetRollover { channel: second.id.clone(), enabled: true, percent: 75 }).expect("set rollover");
+
+        let Data::Channels(channels) = live.query(&Query::Channels).expect("updated channels") else { panic!("channel data") };
+        let second = channels.iter().find(|channel| channel.title == "Second").expect("second channel");
+        assert!(second.primary);
+        assert_eq!(second.rollover, Some(75));
+        assert!(second.capacity_bytes.is_some());
+        assert_eq!(second.last_sync, None);
+    }
+
+    #[test]
+    fn live_gateway_reads_bot_dto_and_updates_rate_limit() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let live = gateway(dir.path());
+        live.engine.bot_add("123456".into(), "balanced".into()).expect("add test worker");
+        let Data::Bots(bots) = live.query(&Query::Bots).expect("bot list") else { panic!("bot data") };
+        let bot = bots.into_iter().next().expect("bot");
+        assert_eq!(bot.id, "123456");
+        assert_eq!(bot.username, None);
+        assert_eq!(bot.state, BotState::Cold);
+        assert!(live.provides(func::SET_BOT_RATE));
+        live.execute(Command::SetBotRate { bot: bot.id.clone(), interval_ms: 125, burst: 9 }).expect("rate limit");
+        let Data::Bots(bots) = live.query(&Query::Bots).expect("updated bot list") else { panic!("bot data") };
+        assert_eq!(bots[0].interval_ms, 125);
+        assert_eq!(bots[0].burst, 9);
     }
 
     #[test]

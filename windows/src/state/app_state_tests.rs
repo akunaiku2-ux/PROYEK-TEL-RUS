@@ -151,7 +151,7 @@ fn log_holds_codes_but_no_input() {
 
 #[test]
 fn bot_cooldown() {
-    let mut bot = Bot { id: 1, username: "b".into(), state: BotState::Healthy, wait_until: Some(100), interval_ms: 50, burst: 5 };
+    let mut bot = Bot { id: "1".into(), username: Some("b".into()), state: BotState::Healthy, wait_until: Some(100), interval_ms: 50, burst: 5 };
     assert_eq!(bot_wait(&bot, 70), Some(30));
     assert_eq!(bot_wait(&bot, 100), None);
     bot.state = BotState::Revoked;

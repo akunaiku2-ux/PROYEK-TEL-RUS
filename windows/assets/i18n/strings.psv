@@ -71,6 +71,7 @@ error_flood_wait | Too many requests. Telegram asked us to wait. | Terlalu banya
 error_database | The local index could not be read. Your files on Telegram are not affected. | Indeks lokal tidak dapat dibaca. File Anda di Telegram tidak terpengaruh.
 error_not_found | This item no longer exists. Refresh the list and try again. | Item ini sudah tidak ada. Perbarui daftar lalu coba lagi.
 error_integrity | The file did not pass its integrity check, so it was not opened. | File tidak lolos pemeriksaan integritas, jadi tidak dibuka.
+error_crypto | The encryption operation could not be completed. Review Diagnostics before trying again. | Operasi enkripsi tidak dapat diselesaikan. Periksa Diagnostik sebelum mencoba lagi.
 error_key_unavailable | The encryption key is not available on this device. Unlock the drive or restore a key backup. | Kunci enkripsi tidak tersedia di perangkat ini. Buka kunci drive atau pulihkan backup kunci.
 error_io | The file could not be read or written. Check free space and folder access. | File tidak dapat dibaca atau ditulis. Periksa ruang kosong dan akses folder.
 error_path_blocked | That location is outside the allowed folders. | Lokasi itu berada di luar folder yang diizinkan.
@@ -364,8 +365,9 @@ bots_burst | Burst: {0} | Burst: {0}
 # channels
 channels_title | Channels | Channel
 channels_empty | No storage channel yet | Belum ada channel penyimpanan
-channels_empty_body | Create a private channel. Files are stored there as messages. | Buat channel pribadi. File disimpan di sana sebagai pesan.
+channels_empty_body | Storage channels are saved on this device for now. Telegram channel sync is not available yet. | Channel penyimpanan disimpan di perangkat ini untuk sementara. Sinkronisasi channel Telegram belum tersedia.
 channels_create | Create channel | Buat channel
+channels_local_note | This saves a local storage record; it does not create a Telegram channel. | Tindakan ini menyimpan data channel lokal; belum membuat channel Telegram.
 channels_name | Channel name | Nama channel
 channels_about | Description (optional) | Deskripsi (opsional)
 channels_primary | Primary | Utama

@@ -64,6 +64,7 @@
     <string name="error_database">Indeks lokal tidak dapat dibaca. File Anda di Telegram tidak terpengaruh.</string>
     <string name="error_not_found">Item ini sudah tidak ada. Perbarui daftar lalu coba lagi.</string>
     <string name="error_integrity">File tidak lolos pemeriksaan integritas, jadi tidak dibuka.</string>
+    <string name="error_crypto">Operasi enkripsi tidak dapat diselesaikan. Periksa Diagnostik sebelum mencoba lagi.</string>
     <string name="error_key_unavailable">Kunci enkripsi tidak tersedia di perangkat ini. Buka kunci drive atau pulihkan backup kunci.</string>
     <string name="error_io">File tidak dapat dibaca atau ditulis. Periksa ruang kosong dan akses folder.</string>
     <string name="error_path_blocked">Lokasi itu berada di luar folder yang diizinkan.</string>
@@ -343,8 +344,9 @@
     <string name="bots_burst">Burst: %1$s</string>
     <string name="channels_title">Channel</string>
     <string name="channels_empty">Belum ada channel penyimpanan</string>
-    <string name="channels_empty_body">Buat channel pribadi. File disimpan di sana sebagai pesan.</string>
+    <string name="channels_empty_body">Channel penyimpanan disimpan di perangkat ini untuk sementara. Sinkronisasi channel Telegram belum tersedia.</string>
     <string name="channels_create">Buat channel</string>
+    <string name="channels_local_note">Tindakan ini menyimpan data channel lokal; belum membuat channel Telegram.</string>
     <string name="channels_name">Nama channel</string>
     <string name="channels_about">Deskripsi (opsional)</string>
     <string name="channels_primary">Utama</string>

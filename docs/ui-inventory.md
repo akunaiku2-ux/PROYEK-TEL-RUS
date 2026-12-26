@@ -1,9 +1,9 @@
 # Inventaris UI
 
-Diperbarui: 2026-12-22. Pemilik: AGENT-UI. Kontrak: `core-contract-v0.1.0`.
+Diperbarui: 2026-12-26. Pemilik: AGENT-UI. Kontrak: `core-ready-v1.0.0`.
 
-Status memakai istilah §28.2. `CI VERIFIED` di sini berarti layar, status dan logikanya lolos tes CI memakai gateway tiruan. Artinya bukan bahwa fitur sudah bekerja dengan Telegram.
-Pada engine 0.1.0 belum ada fungsi drive yang tersedia. Build rilis menandai semua fungsi itu "Belum tersedia pada versi ini" beserta nama fungsinya.
+Status memakai istilah §28.2. `CI VERIFIED` pada layar berarti status dan logikanya lolos CI; label gateway langsung menyebut operasi engine mana yang benar-benar terhubung. Ini bukan bukti koneksi Telegram atau uji perangkat fisik.
+Gateway Android dan Windows mulai menghubungkan operasi lokal channel dan baca/tulis laju bot. Operasi jaringan/Telegram yang belum tersedia tetap dinonaktifkan, dan record channel baru hanya disimpan lokal sampai sinkronisasi transport diterapkan.
 
 ## Sumber inspirasi
 
@@ -594,10 +594,11 @@ Menu Lainnya atau sidebar.
 Peringatan mulai 48, penambahan diblokir pada 50. Interval 10–10.000 ms, burst 1–1000.
 
 ### Engine Contract
-- API: `list_bots`, `add_bot_to_channel`, `remove_bot_from_channel`, `check_bots_health`, `get_channel_admin_quota`, `set_rate_limit_preset`, `update_bot_rate_limit`, `get_settings`
+- Core API: `list_bots`, `bot_add`, `bot_remove`, `update_bot_rate_limit`, `get_settings`; UI currently wires only list and rate update.
+- Planned product operations (not yet exposed by core): channel-scoped bot add/remove, health checks, admin quota, and rate presets.
 - Event: `BotPoolChanged`, `BotPromoted`, `BotDemoted`, `AdminQuotaWarning`
 - Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
-- Status kontrak: Tercantum di v0.1.0, belum diimplementasikan engine.
+- Status kontrak: v1.0.0. Live gateway mengimplementasikan `list_bots` dan `update_bot_rate_limit`; operasi tambah/hapus/periksa, kuota, dan preset tetap belum tersedia di adapter UI.
 
 ### Keamanan
 Token hanya dikirim, tidak pernah ditampilkan lagi.
@@ -617,7 +618,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-`BotInfo` tidak memuat waktu tunggu, interval dan burst. Status diblokir dan bukan admin juga tidak ada.
+Bot berasal dari pool in-memory engine; adapter UI hanya membaca daftar dan menyimpan batas laju. Tambah/hapus/health check belum terhubung. Username boleh tidak tersedia; layar menampilkan ID bot tanpa menyamarkannya sebagai username. Status core yang lebih rinci diringkas ke kategori UI; uji Telegram langsung belum dilakukan.
 
 ## [14.10] Storage Channels dan Rollover
 
@@ -657,7 +658,7 @@ Judul 1–128 karakter. Ambang 50–95%. Mengganti channel utama meminta konfirm
 - API: `list_channels`, `create_storage_channel`, `set_primary_channel`, `update_channel_rollover`, `sync_channel_now`, `scan_and_import_channel`, `get_settings`, `update_settings`
 - Event: `ChannelChanged`, `RolloverOccurred`, `Sync*`
 - Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
-- Status kontrak: Tercantum di v0.1.0, belum diimplementasikan engine.
+- Status kontrak: v1.0.0. Live gateway mengimplementasikan daftar, pembuatan record lokal, channel utama, dan rollover. Sync/scan Telegram serta pengaturan sync otomatis masih belum tersedia.
 
 ### Keamanan
 Channel dibuat privat.
@@ -677,7 +678,7 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 - [ ] Diuji pada perangkat fisik.
 
 ### Known Limitations
-`ChannelInfo` tidak memuat status dan ambang pergantian otomatis.
+Record channel dibuat lokal dan tidak membuat channel Telegram. Transport sinkronisasi/pemindaian belum terhubung. Core DTO tidak membawa waktu sinkronisasi terakhir, sehingga layar menampilkan "belum disinkronkan".
 
 ## [14.11] Encryption Wizard
 

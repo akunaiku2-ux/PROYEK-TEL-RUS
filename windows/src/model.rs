@@ -131,8 +131,8 @@ pub enum BotState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bot {
-    pub id: i64,
-    pub username: String,
+    pub id: String,
+    pub username: Option<String>,
     pub state: BotState,
     /// Unix time at which a cooldown ends.
     pub wait_until: Option<i64>,
@@ -442,11 +442,11 @@ pub enum Command {
     SyncChannel(String),
     ScanChannel { channel: String, dry_run: bool },
     AddBot { channel: String, token: Secret },
-    RemoveBot { channel: String, bot: i64 },
+    RemoveBot { channel: String, bot: String },
     CheckBots,
     SetPreset(RatePreset),
     SetAutoSync(bool),
-    SetBotRate { bot: i64, interval_ms: u64, burst: u32 },
+    SetBotRate { bot: String, interval_ms: u64, burst: u32 },
     CreateFolder { parent: Option<String>, name: String },
     Rename { id: String, folder: bool, name: String },
     Move { ids: Vec<String>, to: Option<String>, folders: bool },

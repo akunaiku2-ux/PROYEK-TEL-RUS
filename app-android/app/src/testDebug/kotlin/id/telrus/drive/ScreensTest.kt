@@ -154,7 +154,7 @@ class ScreensTest(private val look: Look, private val route: String) {
         RuntimeEnvironment.setFontScale(look.fontScale)
         rule.activityRule.scenario.recreate()
         val app = RuntimeEnvironment.getApplication()
-        val gateway = if (look.engine) PreviewGateway(System.currentTimeMillis() / 1000) else UniFFIEngineGateway(app.filesDir, app.cacheDir) {}
+        val gateway = if (look.engine) PreviewGateway(System.currentTimeMillis() / 1000) else UniFFIEngineGateway(app.filesDir, app.cacheDir, loadNative = {}, supportedFunctions = emptySet())
         val session = Session(rule, gateway, AppSettings(theme = look.theme), route)
         if (route == Route.PREVIEW) {
             val files = runBlocking { PreviewGateway(NOW).query(Query.Folder(null)) }
@@ -213,7 +213,7 @@ class FlowTest {
     @Test
     fun `adding an account is unavailable when phone auth is not wired`() {
         val app = RuntimeEnvironment.getApplication()
-        val session = open(Route.ACCOUNTS, UniFFIEngineGateway(app.filesDir, app.cacheDir) {})
+        val session = open(Route.ACCOUNTS, UniFFIEngineGateway(app.filesDir, app.cacheDir, loadNative = {}, supportedFunctions = emptySet()))
         rule.onNodeWithContentDescription(session.text(R.string.accounts_add)).assertIsNotEnabled()
         val add = rule.onNodeWithContentDescription(session.text(R.string.accounts_add)).fetchSemanticsNode()
         assertEquals(session.text(R.string.engine_missing_short), add.config[SemanticsProperties.StateDescription])
@@ -535,7 +535,7 @@ class FlowTest {
     fun `no bot can be added when all seats are taken`() {
         val gateway = FakeGateway()
         gateway.answer(Query.Channels, listOf(Channel("c", "Sample", true, 0, null, 90, null)))
-        gateway.answer(Query.Bots, listOf(Bot(1, "sample_bot", BotState.Healthy, null, 60, 5)))
+        gateway.answer(Query.Bots, listOf(Bot("1", "sample_bot", BotState.Healthy, null, 60, 5)))
         gateway.answer(Query.Quota("c"), AdminQuota(49, 50))
         val session = open(Route.BOTS, gateway)
         val add = rule.onNodeWithContentDescription(session.text(R.string.bots_add))
@@ -567,7 +567,7 @@ class FlowTest {
     @Test
     fun `controls without an engine function are off and explained`() {
         val app = RuntimeEnvironment.getApplication()
-        val session = open(Route.SETUP, UniFFIEngineGateway(app.filesDir, app.cacheDir) {})
+        val session = open(Route.SETUP, UniFFIEngineGateway(app.filesDir, app.cacheDir, loadNative = {}, supportedFunctions = emptySet()))
         rule.onNodeWithText(session.text(R.string.setup_api_id)).performTextInput("12345")
         rule.onAllNodes(hasSetTextAction())[1].performTextInput("0123456789abcdef0123456789abcdef")
         rule.onNodeWithText(session.text(R.string.setup_format_ok)).assertIsDisplayed()

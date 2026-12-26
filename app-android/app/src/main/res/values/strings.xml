@@ -65,6 +65,7 @@
     <string name="error_database">The local index could not be read. Your files on Telegram are not affected.</string>
     <string name="error_not_found">This item no longer exists. Refresh the list and try again.</string>
     <string name="error_integrity">The file did not pass its integrity check, so it was not opened.</string>
+    <string name="error_crypto">The encryption operation could not be completed. Review Diagnostics before trying again.</string>
     <string name="error_key_unavailable">The encryption key is not available on this device. Unlock the drive or restore a key backup.</string>
     <string name="error_io">The file could not be read or written. Check free space and folder access.</string>
     <string name="error_path_blocked">That location is outside the allowed folders.</string>
@@ -344,8 +345,9 @@
     <string name="bots_burst">Burst: %1$s</string>
     <string name="channels_title">Channels</string>
     <string name="channels_empty">No storage channel yet</string>
-    <string name="channels_empty_body">Create a private channel. Files are stored there as messages.</string>
+    <string name="channels_empty_body">Storage channels are saved on this device for now. Telegram channel sync is not available yet.</string>
     <string name="channels_create">Create channel</string>
+    <string name="channels_local_note">This saves a local storage record; it does not create a Telegram channel.</string>
     <string name="channels_name">Channel name</string>
     <string name="channels_about">Description (optional)</string>
     <string name="channels_primary">Primary</string>
