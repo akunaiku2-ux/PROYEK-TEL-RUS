@@ -15,7 +15,8 @@ use crate::error::DriveFfiException;
 use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
 use crate::records::{
-    FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiDownloadTaskInfo,
+    FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiChannelSyncReport,
+    FfiDownloadTaskInfo,
 };
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
