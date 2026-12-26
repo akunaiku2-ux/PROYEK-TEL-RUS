@@ -430,14 +430,13 @@ pub(crate) fn seal_bot_token(key: &[u8; 32], token: &str) -> Result<Vec<u8>, Dri
     getrandom::fill(&mut nonce).map_err(|e| DriveError::Network {
         message: format!("sumber acak tak tersedia: {e}"),
     })?;
-    let nonce = Nonce::try_from(nonce.as_slice()).map_err(|e| {
-        DriveError::IntegrityCheckFailed {
+    let nonce =
+        Nonce::try_from(nonce.as_slice()).map_err(|e| DriveError::IntegrityCheckFailed {
             context: format!("nonce seal tak valid: {e}"),
-        }
-    })?;
+        })?;
     let ct = cipher
         .encrypt(
-            nonce,
+            &nonce,
             Payload {
                 msg: token.as_bytes(),
                 aad: b"telrus-bot-token-v1",
@@ -462,7 +461,7 @@ pub(crate) fn unseal_bot_token(key: &[u8; 32], sealed: &[u8]) -> Option<String> 
     let nonce = Nonce::try_from(&sealed[..12]).ok()?;
     let pt = cipher
         .decrypt(
-            nonce,
+            &nonce,
             Payload {
                 msg: &sealed[12..],
                 aad: b"telrus-bot-token-v1",
