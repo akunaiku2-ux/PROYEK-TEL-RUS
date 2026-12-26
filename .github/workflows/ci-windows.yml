@@ -87,6 +87,18 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee "$RUNNER_TEMP/logs/clippy.log"
           cargo clippy --locked --features preview -- -D warnings 2>&1 | tee -a "$RUNNER_TEMP/logs/clippy.log"
 
+      - name: Surface formatter and clippy diagnostics
+        if: failure()
+        run: |
+          for name in fmt clippy; do
+            file="$RUNNER_TEMP/logs/$name.log"
+            if test -f "$file"; then
+              tail -40 "$file" | while IFS= read -r line; do
+                printf '::error title=Windows %s diagnostic::%s\n' "$name" "${line//%/%25}"
+              done
+            fi
+          done
+
       - name: Tests
         env:
           UI_SHOTS: ${{ runner.temp }}/shots
