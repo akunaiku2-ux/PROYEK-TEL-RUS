@@ -73,6 +73,8 @@ impl App {
         header(ui, &p, self.t("setup_title"), |_| {});
         scroll(ui, "setup", |ui| {
             ui.set_max_width(ui.available_width().min(520.0));
+            ui.horizontal_wrapped(|ui| badge(ui, icons::TRIANGLE_ALERT, self.t("auth_mock_only"), p.warning));
+            ui.add_space(space::S);
             muted(ui, &p, self.t("setup_body"));
             if button(ui, &p, Kind::Quiet, Some(icons::EXTERNAL_LINK), self.t("setup_open_site"), true).clicked() {
                 self.open_api_site(webbrowser::open);
@@ -114,6 +116,8 @@ impl App {
         header(ui, &p, self.t("auth_title"), |_| {});
         scroll(ui, "sign-in", |ui| {
             ui.set_max_width(ui.available_width().min(520.0));
+            ui.horizontal_wrapped(|ui| badge(ui, icons::TRIANGLE_ALERT, self.t("auth_mock_only"), p.warning));
+            ui.add_space(space::S);
             match self.store.auth.step.clone() {
                 AuthStep::Phone => self.phone_step(ui),
                 AuthStep::Code { phone_masked, .. } => self.code_step(ui, &phone_masked),
@@ -145,6 +149,9 @@ impl App {
     }
 
     fn cancel_sign_in(&mut self, ui: &mut Ui) {
+        if !self.engine.provides(func::CANCEL_AUTH) {
+            return;
+        }
         let p = self.palette;
         if button(ui, &p, Kind::Quiet, None, self.t("auth_cancel"), true).clicked() {
             self.forms.code = Secret::default();
@@ -167,8 +174,12 @@ impl App {
             {
                 self.run(Command::StartPhone(Secret(phone)));
             }
-            if self.command_button(ui, Kind::Plain, Some(icons::QR_CODE), "auth_use_qr", func::START_QR, !self.must_wait()) {
-                self.run(Command::StartQr);
+            if self.engine.provides(func::START_QR) {
+                if self.command_button(ui, Kind::Plain, Some(icons::QR_CODE), "auth_use_qr", func::START_QR, !self.must_wait()) {
+                    self.run(Command::StartQr);
+                }
+            } else {
+                self.missing_note(ui, func::START_QR);
             }
         });
         ui.add_space(space::S);
@@ -189,15 +200,19 @@ impl App {
                 self.forms.code = Secret::default();
                 self.run(Command::SubmitCode(code));
             }
-            let wait = self.store.auth.resend_in(self.now);
-            if self.command_button(ui, Kind::Plain, None, "auth_resend", func::RESEND_CODE, wait == 0 && !self.must_wait()) {
-                self.run(Command::ResendCode);
+            if self.engine.provides(func::RESEND_CODE) {
+                let wait = self.store.auth.resend_in(self.now);
+                if self.command_button(ui, Kind::Plain, None, "auth_resend", func::RESEND_CODE, wait == 0 && !self.must_wait()) {
+                    self.run(Command::ResendCode);
+                }
             }
             self.cancel_sign_in(ui);
         });
         let wait = self.store.auth.resend_in(self.now);
-        if wait > 0 {
+        if self.engine.provides(func::RESEND_CODE) && wait > 0 {
             muted(ui, &p, &self.tf("auth_resend_in", &[&format::duration(wait, self.lang)]));
+        } else if !self.engine.provides(func::RESEND_CODE) {
+            self.missing_note(ui, func::RESEND_CODE);
         }
     }
 

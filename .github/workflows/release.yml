@@ -108,7 +108,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           cat > notes.md <<'MD'
-          TelRus Drive v1.0.0 is an early UI integration build. It does not provide Telegram file storage or a supported end-user Telegram sign-in flow. Keep this release as a draft until the UI readiness tags, manual device/accessibility checks, and final release review are complete.
+          TelRus Drive v1.0.0 is an early UI integration build. Its phone sign-in path is experimental and has not been tested against Telegram; do not use a real Telegram account or rely on this build for file storage. Keep this release as a draft until the UI readiness tags, manual device/accessibility checks, and final release review are complete.
 
           ## Files
           - Android: APK for `arm64-v8a`, Android 8.0 or newer.
@@ -116,16 +116,16 @@ jobs:
           - `SHA256SUMS.txt`: compare it with your downloads.
 
           ## Features and important changes
-          - Android and Windows production adapters connect channel listing, local storage-channel records, primary-channel and rollover settings, bot-pool listing, and bot rate-limit settings to the engine.
-          - Creating a storage channel writes a local database record only; it does not create a Telegram channel.
+          - Android and Windows adapters connect API-credential storage, phone/code/2FA login calls, channel listing, local storage-channel records, primary-channel and rollover settings, bot-pool listing, and bot rate-limit settings to the engine.
+          - API credentials are saved in the encrypted local database. Creating a storage channel writes a local record only; it does not create a Telegram channel.
           - The bot pool and its rate settings are not persisted across an engine restart.
 
-          ## Setup
-          This build has no supported end-user setup for Telegram. Do not enter real Telegram credentials or rely on this build to sign in, upload, download, or synchronize files. Phone login code in the engine has only been exercised against a mock server and is not exposed by the Android or Windows UI adapters.
+          ## Setup and authentication warning
+          The setup and phone/code/2FA screens are wired to the engine, but this authentication path has only been exercised against a mock server, not Telegram. Do not use real Telegram credentials or accounts with this build. File transfer is not available.
 
           ## Limits
           - Telegram file upload/download, remote channel creation, channel scan/import, live synchronization, bot health checks, and admin quota are not available through these UI adapters.
-          - QR login, automatic data-center migration, and persistent bot-pool storage are not included in this release.
+          - QR login, resend-code, cancel-auth, automatic data-center migration, and persistent bot-pool storage are not included in this release.
           - Core phone-login transport has not had a live or soak test against Telegram. Network authentication and file-transfer readiness must not be inferred from the presence of engine code.
           - Channel capacity/usage values are not maintained by the transfer engine and must not be treated as authoritative.
 

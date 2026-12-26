@@ -122,6 +122,7 @@ fun SetupScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     LaunchedEffect(state.apiSaved) { if (state.apiSaved) hash = "" }
     Screen(stringResource(R.string.setup_title), onBack) {
         Page {
+            item { StatusLabel(R.drawable.ic_warning, stringResource(R.string.auth_mock_only), warning) }
             item { Muted(stringResource(R.string.setup_body)) }
             item {
                 ActionButton(R.string.setup_open_site, icon = R.drawable.ic_open_in_new) {
@@ -156,9 +157,14 @@ fun SignInScreen(onBack: () -> Unit, onSetup: () -> Unit, onChannels: () -> Unit
     val run: (Command) -> Unit = vm.store::execute
     Screen(stringResource(R.string.auth_title), onBack) {
         Page {
+            item { StatusLabel(R.drawable.ic_warning, stringResource(R.string.auth_mock_only), warning) }
             when (val step = auth.step) {
-                AuthStep.Phone -> item { PhoneStep(wait == 0L, vm.store.provides(Fn.START_PHONE), onSetup, run) }
-                is AuthStep.Code -> item { CodeStep(step, auth.resendIn(now), wait == 0L, vm.store.provides(Fn.SUBMIT_CODE), run) }
+                AuthStep.Phone -> item {
+                    PhoneStep(wait == 0L, vm.store.provides(Fn.START_PHONE), vm.store.provides(Fn.START_QR), onSetup, run)
+                }
+                is AuthStep.Code -> item {
+                    CodeStep(step, auth.resendIn(now), wait == 0L, vm.store.provides(Fn.SUBMIT_CODE), vm.store.provides(Fn.RESEND_CODE), run)
+                }
                 AuthStep.Password -> item { PasswordStep(wait == 0L, vm.store.provides(Fn.SUBMIT_PASSWORD), run) }
                 is AuthStep.Qr -> item { QrStep(step, auth.qrExpired(now), run) }
                 AuthStep.Done -> item {
@@ -172,7 +178,7 @@ fun SignInScreen(onBack: () -> Unit, onSetup: () -> Unit, onChannels: () -> Unit
             auth.error?.let { item { InlineError(it) } }
             if (wait > 0) item { StatusLabel(R.drawable.ic_hourglass_top, stringResource(R.string.state_cooldown, format.duration(wait)), warning) }
             item { MissingNote(Fn.START_PHONE) }
-            if (auth.step is AuthStep.Code || auth.step == AuthStep.Password) {
+            if ((auth.step is AuthStep.Code || auth.step == AuthStep.Password) && vm.store.provides(Fn.CANCEL_AUTH)) {
                 item { EngineButton(Fn.CANCEL_AUTH, R.string.auth_cancel, kind = Kind.Quiet) { run(Command.CancelAuth) } }
             }
         }
@@ -180,7 +186,7 @@ fun SignInScreen(onBack: () -> Unit, onSetup: () -> Unit, onChannels: () -> Unit
 }
 
 @Composable
-private fun PhoneStep(ready: Boolean, canSubmit: Boolean, onSetup: () -> Unit, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun PhoneStep(ready: Boolean, canSubmit: Boolean, canUseQr: Boolean, onSetup: () -> Unit, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var phone by remember { mutableStateOf("") }
     val number = Validate.phoneNumber(phone)
     val submit = { if (number != null && ready && canSubmit) run(Command.StartPhone(Secret(number))) }
@@ -189,16 +195,25 @@ private fun PhoneStep(ready: Boolean, canSubmit: Boolean, onSetup: () -> Unit, r
         onDone = submit,
     )
     EngineButton(Fn.START_PHONE, R.string.auth_send_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = number != null && ready, onClick = submit)
-    EngineButton(Fn.START_QR, R.string.auth_use_qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_qr_code_2, enabled = ready) { run(Command.StartQr) }
+    if (canUseQr) {
+        EngineButton(Fn.START_QR, R.string.auth_use_qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_qr_code_2, enabled = ready) { run(Command.StartQr) }
+    } else {
+        MissingNote(Fn.START_QR)
+    }
     ActionButton(R.string.onboarding_start, kind = Kind.Quiet, onClick = onSetup)
 }
 
 @Composable
-private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSubmit: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSubmit: Boolean, canResend: Boolean, run: (Command) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
     var code by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     val problem = Validate.code(code)
-    val submit = { if (problem == null && ready && canSubmit) run(Command.SubmitCode(Secret(code))) }
+    val submit = {
+        if (problem == null && ready && canSubmit) {
+            run(Command.SubmitCode(Secret(code)))
+            code = ""
+        }
+    }
     LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     Muted(
         stringResource(R.string.auth_code_sent, step.phoneMasked),
@@ -209,13 +224,15 @@ private fun CodeStep(step: AuthStep.Code, resendIn: Long, ready: Boolean, canSub
         modifier = Modifier.focusRequester(focusRequester), problem = problem, keyboard = KeyboardType.NumberPassword, onDone = submit,
     )
     EngineButton(Fn.SUBMIT_CODE, R.string.auth_check_code, Modifier.fillMaxWidth(), Kind.Primary, enabled = problem == null && ready, onClick = submit)
-    if (resendIn > 0) {
+    if (canResend && resendIn > 0) {
         Text(
             stringResource(R.string.auth_resend_in, rememberFormat().duration(resendIn)), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium.numbers(),
         )
-    } else {
+    } else if (canResend) {
         EngineButton(Fn.RESEND_CODE, R.string.auth_resend, kind = Kind.Quiet, enabled = ready) { run(Command.ResendCode) }
+    } else {
+        MissingNote(Fn.RESEND_CODE)
     }
 }
 

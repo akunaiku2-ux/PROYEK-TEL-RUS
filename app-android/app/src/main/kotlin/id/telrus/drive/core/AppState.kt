@@ -3,6 +3,14 @@ package id.telrus.drive.core
 import androidx.annotation.StringRes
 import id.telrus.drive.R
 
+private fun maskPhone(phone: String): String {
+    val digits = phone.filter(Char::isDigit)
+    val prefix = digits.take(2)
+    val suffix = digits.takeLast(2)
+    val hidden = "•".repeat((digits.length - prefix.length - suffix.length).coerceAtLeast(3))
+    return "+$prefix $hidden $suffix"
+}
+
 /** Data loaded from the engine. Old data stays visible while it reloads or when a reload fails. */
 data class Slot<out T>(val data: T? = null, val error: UiError? = null, val loading: Boolean = false)
 
@@ -119,9 +127,13 @@ object Reducer {
 
     private fun failed(state: AppState, command: Command, error: UiError, now: Long): Step = when (command) {
         is Command.StartPhone, is Command.SubmitCode, Command.ResendCode, is Command.SubmitPassword, Command.StartQr, is Command.PollQr -> {
-            val step = state.auth.step
-            val next = if (error.code == ErrorCode.AuthQr && step is AuthStep.Qr) step.copy(expiresAt = now) else step
-            Step(state.copy(auth = Auth(next, error, error.retryAfter?.let { now + it })))
+            if (command is Command.SubmitCode && error.code == ErrorCode.AuthPassword) {
+                Step(state.copy(auth = Auth(AuthStep.Password)))
+            } else {
+                val step = state.auth.step
+                val next = if (error.code == ErrorCode.AuthQr && step is AuthStep.Qr) step.copy(expiresAt = now) else step
+                Step(state.copy(auth = Auth(next, error, error.retryAfter?.let { now + it })))
+            }
         }
         is Command.ProbeLink -> Step(state.copy(probe = Slot(error = error)))
         is Command.InspectTorrent, is Command.InspectMagnet -> Step(state.copy(torrent = Slot(error = error)))
@@ -155,6 +167,13 @@ object Reducer {
     /** Decides what to read again after a command. Nothing is assumed about the new state. */
     private fun finished(state: AppState, command: Command, now: Long): Step = when (command) {
         is Command.SetApi -> Step(state.copy(apiSaved = true), listOf(Effect.Notify(R.string.setup_saved)))
+        is Command.StartPhone -> if (state.auth.step == AuthStep.Done) Step(state) else {
+            Step(state.copy(auth = Auth(AuthStep.Code(maskPhone(command.phone.value), now))))
+        }
+        is Command.SubmitCode, is Command.SubmitPassword -> Step(
+            state.copy(auth = Auth(AuthStep.Done)),
+            loads(Query.Accounts, Query.Channels) + Effect.ReloadFiles,
+        )
         Command.CancelAuth -> Step(state.copy(auth = Auth()))
         // Lists of the previous account must not stay visible.
         is Command.SwitchAccount, is Command.Logout ->
@@ -213,6 +232,14 @@ object Reducer {
         EngineEvent.ChannelsChanged -> Step(state, loads(Query.Channels))
         EngineEvent.BotsChanged -> Step(state, loads(Query.Bots))
         EngineEvent.AccountsChanged -> Step(state, loads(Query.Accounts))
+        is EngineEvent.AuthProgress -> when (event.state) {
+            AuthProgressState.AwaitingPassword -> Step(state.copy(auth = Auth(AuthStep.Password)))
+            AuthProgressState.Authorized -> Step(
+                state.copy(auth = Auth(AuthStep.Done)),
+                loads(Query.Accounts, Query.Channels) + Effect.ReloadFiles,
+            )
+            AuthProgressState.LoggedOut, AuthProgressState.AwaitingCode, AuthProgressState.AwaitingQr -> Step(state)
+        }
         EngineEvent.EncryptionChanged -> Step(state, loads(Query.EncryptionStatus))
         is EngineEvent.QuotaWarning -> Step(state.with(Query.Quota(event.channel), Slot(data = event.quota)))
         is EngineEvent.CacheCleared -> Step(state, loads(Query.StorageUse) + Effect.Notify(R.string.storage_freed, bytes = event.freed))

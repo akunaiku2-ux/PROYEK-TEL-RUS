@@ -2,13 +2,21 @@
 
 use std::collections::{BTreeSet, HashMap, VecDeque};
 
-use drive_core::{EngineEvent, ErrorCode, SelfCheckReport};
+use drive_core::{AuthState, EngineEvent, ErrorCode, SelfCheckReport};
 
 use crate::engine::{EngineNotice, Msg};
 use crate::model::{
     Account, AdminQuota, BackupRule, Bot, BotState, Channel, Command, Data, Encryption, EngineSettings, Entry, FileKind, HttpProbe, Proxy, Query, Reply, ScanReport, Secret,
     Storage, Torrent, Transfer, TransferSource, TransferState, UiError,
 };
+
+fn mask_phone(phone: &str) -> String {
+    let digits: String = phone.chars().filter(char::is_ascii_digit).collect();
+    let prefix: String = digits.chars().take(2).collect();
+    let suffix: String = digits.chars().rev().take(2).collect::<String>().chars().rev().collect();
+    let hidden = "•".repeat(digits.chars().count().saturating_sub(prefix.len() + suffix.len()).max(3));
+    format!("+{prefix} {hidden} {suffix}")
+}
 
 /// Data that is loaded from the engine. Old data stays visible while it reloads.
 #[derive(Debug, Clone, PartialEq)]
@@ -324,6 +332,10 @@ impl Store {
     fn failed(&mut self, command: &Command, error: UiError, now: i64) {
         match command {
             Command::StartPhone(_) | Command::SubmitCode(_) | Command::ResendCode | Command::SubmitPassword(_) | Command::StartQr | Command::PollQr(_) => {
+                if matches!(command, Command::SubmitCode(_)) && error.code == ErrorCode::AuthPassword {
+                    self.auth = Auth::at(AuthStep::Password);
+                    return;
+                }
                 self.auth.retry_at = error.retry_after.and_then(|s| i64::try_from(s).ok()).map(|s| now.saturating_add(s));
                 if error.code == ErrorCode::AuthQr
                     && let AuthStep::Qr { expires_at, .. } = &mut self.auth.step
@@ -403,6 +415,16 @@ impl Store {
                 self.api_saved = true;
                 self.toast(Tone::Success, "setup_saved", None, now);
                 Vec::new()
+            }
+            Command::StartPhone(phone) => {
+                if self.auth.step != AuthStep::Done {
+                    self.auth = Auth::at(AuthStep::Code { phone_masked: mask_phone(&phone.0), resend_at: now });
+                }
+                Vec::new()
+            }
+            Command::SubmitCode(_) | Command::SubmitPassword(_) => {
+                self.auth = Auth::at(AuthStep::Done);
+                vec![Effect::Query(Query::Accounts), Effect::Query(Query::Channels), Effect::Query(folder)]
             }
             Command::CancelAuth => {
                 self.auth = Auth::default();
@@ -505,7 +527,16 @@ impl Store {
                 self.toast(Tone::Success, "storage_freed", Some(Arg::Bytes(freed_bytes)), now);
                 ask(Query::Storage)
             }
-            EngineEvent::AuthStateChanged { .. } | EngineEvent::AccountChanged { .. } => ask(Query::Accounts),
+            EngineEvent::AuthStateChanged { state, .. } => {
+                let authorized = state == AuthState::Authorized;
+                match state {
+                    AuthState::AwaitingPassword => self.auth = Auth::at(AuthStep::Password),
+                    AuthState::Authorized => self.auth = Auth::at(AuthStep::Done),
+                    AuthState::LoggedOut | AuthState::AwaitingCode | AuthState::AwaitingQr => {}
+                }
+                if authorized { vec![Effect::Query(Query::Accounts), Effect::Query(Query::Channels), Effect::Query(Query::Folder(self.folder()))] } else { ask(Query::Accounts) }
+            }
+            EngineEvent::AccountChanged { .. } => ask(Query::Accounts),
             EngineEvent::SecurityWarning { kind, .. } => {
                 self.note(now, format!("security -> {kind:?}"));
                 Vec::new()

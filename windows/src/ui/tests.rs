@@ -296,12 +296,14 @@ fn download_limit_is_marked_after_the_engine_accepted_it() {
 }
 
 #[test]
-fn adding_an_account_is_inert_when_phone_auth_is_not_wired() {
+fn adding_an_account_opens_the_mock_only_phone_auth_flow() {
     let mut b = bench(WIDE, true, |app| app.go(Screen::Accounts));
     assert!(b.sees("Add account"));
     b.harness.get_by_label("Add account").click();
     b.settle();
-    assert_eq!(b.app().screen, Screen::Accounts);
+    assert_eq!(b.app().screen, Screen::SignIn);
+    assert!(b.sees("Phone sign-in is experimental and only mock-server tested."));
+    assert!(b.sees("Send code"));
 }
 
 #[test]

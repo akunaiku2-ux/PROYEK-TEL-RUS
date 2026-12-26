@@ -1,8 +1,8 @@
 //! Production gateway over `drive-core`.
 //!
-//! This UI gateway exposes lifecycle, self-check, local channel settings, and bot-pool reads / rate
-//! limits. Telegram transport actions and other operations remain unavailable through the UI adapter
-//! and are reported as not provided; no result is invented here.
+//! This UI gateway exposes lifecycle, self-check, local channel settings, bot rate limits, and the
+//! core phone/code/2FA login path. QR, resend, cancel, and other Telegram actions remain unavailable
+//! through this adapter and are reported as not provided; no result is invented here.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -15,6 +15,7 @@ use crate::portable::DataPaths;
 
 pub struct LiveGateway {
     engine: Arc<DriveEngine>,
+    runtime: tokio::runtime::Runtime,
     events: Mutex<Receiver<EngineEvent>>,
 }
 
@@ -32,15 +33,28 @@ pub fn config(paths: &DataPaths, device_name: String) -> DriveConfig {
 
 impl LiveGateway {
     pub fn open(config: DriveConfig) -> Result<Self, UiError> {
-        let engine = pollster::block_on(DriveEngine::initialize(config))?;
+        let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().map_err(|_| UiError::new(ErrorCode::Internal))?;
+        let engine = runtime.block_on(DriveEngine::initialize(config))?;
         let events = Mutex::new(engine.subscribe_events());
-        Ok(Self { engine, events })
+        Ok(Self { engine, runtime, events })
     }
 }
 
 impl Gateway for LiveGateway {
     fn provides(&self, function: &str) -> bool {
-        matches!(function, func::CREATE_CHANNEL | func::SET_PRIMARY | func::SET_ROLLOVER | func::SET_BOT_RATE) || matches!(function, "list_channels" | "list_bots")
+        matches!(
+            function,
+            func::SET_API
+                | func::START_PHONE
+                | func::SUBMIT_CODE
+                | func::SUBMIT_PASSWORD
+                | func::CREATE_CHANNEL
+                | func::SET_PRIMARY
+                | func::SET_ROLLOVER
+                | func::SET_BOT_RATE
+                | "list_channels"
+                | "list_bots"
+        )
     }
 
     fn query(&self, query: &Query) -> Result<Data, UiError> {
@@ -92,6 +106,10 @@ impl Gateway for LiveGateway {
 
     fn execute(&self, command: Command) -> Result<Reply, UiError> {
         match command {
+            Command::SetApi { id, hash } => self.engine.set_api_credentials(id, hash.0.clone()).map(|_| Reply::Done).map_err(UiError::from),
+            Command::StartPhone(phone) => self.runtime.block_on(self.engine.start_phone_login(phone.0.clone())).map(|_| Reply::Done).map_err(UiError::from),
+            Command::SubmitCode(code) => self.runtime.block_on(self.engine.submit_login_code(code.0.clone())).map(|_| Reply::Done).map_err(UiError::from),
+            Command::SubmitPassword(password) => self.runtime.block_on(self.engine.submit_2fa_password(password.0.clone())).map(|_| Reply::Done).map_err(UiError::from),
             Command::CreateChannel { title, about } => self.engine.create_storage_channel(title, about).map(|_| Reply::Done).map_err(UiError::from),
             Command::SetPrimary(channel_id) => self.engine.set_primary_channel(channel_id).map(|()| Reply::Done).map_err(UiError::from),
             Command::SetRollover { channel, enabled, percent } => {
@@ -103,12 +121,12 @@ impl Gateway for LiveGateway {
     }
 
     fn self_check(&self) -> Result<SelfCheckReport, UiError> {
-        Ok(pollster::block_on(self.engine.self_check())?)
+        Ok(self.runtime.block_on(self.engine.self_check())?)
     }
 
     fn next_event(&self) -> Option<EngineNotice> {
         let mut events = self.events.lock().unwrap_or_else(PoisonError::into_inner);
-        match pollster::block_on(events.recv()) {
+        match self.runtime.block_on(events.recv()) {
             Ok(event) => Some(EngineNotice::Event(event)),
             Err(RecvError::Lagged(_)) => Some(EngineNotice::Missed),
             Err(RecvError::Closed) => None,
@@ -116,7 +134,7 @@ impl Gateway for LiveGateway {
     }
 
     fn shutdown(&self) {
-        pollster::block_on(self.engine.shutdown());
+        self.runtime.block_on(self.engine.shutdown());
     }
 }
 
@@ -185,6 +203,13 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let live = gateway(dir.path());
         assert!(!live.is_preview());
+        assert!(live.provides(func::SET_API));
+        assert!(live.provides(func::START_PHONE));
+        assert!(live.provides(func::SUBMIT_CODE));
+        assert!(live.provides(func::SUBMIT_PASSWORD));
+        assert!(!live.provides(func::RESEND_CODE));
+        assert!(!live.provides(func::START_QR));
+        assert!(!live.provides(func::CANCEL_AUTH));
         let error = live.query(&Query::Folder(None)).expect_err("must fail");
         assert_eq!(error.code, ErrorCode::NotImplemented);
         assert_eq!(error.function, Some("list_folder"));

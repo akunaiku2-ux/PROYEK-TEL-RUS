@@ -3,6 +3,7 @@ package id.telrus.drive
 import id.telrus.drive.core.Account
 import id.telrus.drive.core.AdminQuota
 import id.telrus.drive.core.AuthStep
+import id.telrus.drive.core.AuthProgressState
 import id.telrus.drive.core.BackupRule
 import id.telrus.drive.core.Bot
 import id.telrus.drive.core.BotState
@@ -80,6 +81,30 @@ class EngineStateTest {
         store.execute(Command.SubmitPassword(Secret("x")))
         assertEquals(AuthStep.Done, auth.step)
         assertEquals("a", store.state.value[Query.Accounts].data?.single()?.id)
+    }
+
+    @Test
+    fun `live auth done replies and state events advance phone and password steps without exposing the number`() {
+        gateway.run = { Reply.Done }
+        store.execute(Command.SetApi(1234, Secret("a".repeat(32))))
+        assertTrue(store.state.value.apiSaved)
+
+        val phone = "+628123456789"
+        store.execute(Command.StartPhone(Secret(phone)))
+        val codeStep = auth.step as AuthStep.Code
+        assertTrue(codeStep.phoneMasked.endsWith("89"))
+        assertFalse(codeStep.phoneMasked.contains("8123456789"))
+        assertEquals(NOW, codeStep.resendAt)
+
+        gateway.run = { failure(ErrorCode.AuthPassword) }
+        store.execute(Command.SubmitCode(Secret("12345")))
+        assertEquals(AuthStep.Password, auth.step)
+        assertNull(auth.error)
+
+        gateway.events.tryEmit(EngineEvent.AuthProgress(AuthProgressState.Authorized))
+        assertEquals(AuthStep.Done, auth.step)
+        assertTrue(Query.Accounts in gateway.queried)
+        assertTrue(Query.Channels in gateway.queried)
     }
 
     @Test
@@ -270,6 +295,19 @@ class EngineStateTest {
         assertEquals(125, bot.intervalMs)
         assertEquals(9, bot.burst)
         assertEquals(NOW + 30, bot.waitUntil)
+    }
+
+    @Test
+    fun `production gateway exposes core phone auth only and leaves unsupported actions disabled`() {
+        val dir = Files.createTempDirectory("auth-functions").toFile()
+        val live = UniFFIEngineGateway(dir, dir, loadNative = {})
+        assertTrue(live.provides(Fn.SET_API))
+        assertTrue(live.provides(Fn.START_PHONE))
+        assertTrue(live.provides(Fn.SUBMIT_CODE))
+        assertTrue(live.provides(Fn.SUBMIT_PASSWORD))
+        assertFalse(live.provides(Fn.RESEND_CODE))
+        assertFalse(live.provides(Fn.START_QR))
+        assertFalse(live.provides(Fn.CANCEL_AUTH))
     }
 
     @Test
