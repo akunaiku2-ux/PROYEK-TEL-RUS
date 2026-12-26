@@ -77,7 +77,10 @@ impl Gateway for LiveGateway {
                             "pending" | "registering" | "cooldown" | "flood_wait" | "degraded" | "not_admin" | "demoted" | "offline" | "disabled" => BotState::Cold,
                             _ => return Err(UiError::new(ErrorCode::Internal)),
                         };
-                        let wait_until = if bot.cooldown_until_ms > 0 && bot.cooldown_until_ms < u64::MAX { i64::try_from(bot.cooldown_until_ms / 1000).ok() } else { None };
+                        let wait_until = match bot.cooldown_until_ms {
+                            0 | u64::MAX => None,
+                            millis => i64::try_from(millis / 1000).ok(),
+                        };
                         Ok(Bot { id: bot.bot_id, username: bot.username, state, wait_until, interval_ms: bot.rate_interval_ms, burst: bot.rate_burst })
                     })
                     .collect::<Result<Vec<_>, UiError>>()?;
