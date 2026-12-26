@@ -394,7 +394,8 @@ fn read_sent_code_type(r: &mut Reader<'_>) -> Result<String, ClientError> {
             "setupemail"
         }
         0xd956_5c39 => {
-            r.read_string().map_err(tl_err)?;
+            r.read_string().map_err(tl_err)?; // url
+            r.read_u32().map_err(tl_err)?; // length
             "fragment_sms"
         }
         0x009f_d736 => {
@@ -1018,6 +1019,29 @@ mod tests {
                 assert_eq!(p.len(), 8);
             }
             other => panic!("algo tak disangka: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parse_sent_code_fragment_sms_selaras() {
+        // auth.sentCode: type=fragmentSms(url, length) + hash + timeout —
+        // `length` wajib terkonsumsi agar timeout terbaca selaras.
+        let mut w = Writer::new();
+        w.write_u32(AUTH_SENT_CODE).expect("w");
+        w.write_u32(0x5).expect("w"); // flags: type (bit0) + timeout (bit2)
+        w.write_u32(0xd956_5c39).expect("w"); // sentCodeTypeFragmentSms
+        w.write_string("https://fragment.example/x").expect("w");
+        w.write_u32(6).expect("w"); // length
+        w.write_string("hash-uji").expect("w");
+        w.write_u32(60).expect("w"); // timeout
+        let parsed = parse_sent_code(&w.into_vec()).expect("parse");
+        match parsed {
+            SentCodeParsed::Code(data) => {
+                assert_eq!(data.code_type, "fragment_sms");
+                assert_eq!(data.phone_code_hash, "hash-uji");
+                assert_eq!(data.timeout, Some(60));
+            }
+            SentCodeParsed::Success { .. } => panic!("bukan Code"),
         }
     }
 

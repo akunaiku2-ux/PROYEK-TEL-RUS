@@ -25,6 +25,11 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
   (confirm + hapus sesi) + FFI.
 - **Persistensi pool bot** ke tabel `bot_workers` (muat ulang saat init);
   `get_channel_admin_quota` dari ikatan tersimpan (limit 50, FFI).
+- **Channel Telegram nyata + sinkronisasi manifest** (M7c):
+  `create_channel_on_telegram`, `set_active_channel`, `send_channel_text`,
+  `sync_channel_now` (impor caption manifest idempoten + dedupe LWW) + FFI;
+  skema DB v4 (`tg_channel_id`/`tg_access_hash`); parser `FragmentSms`
+  diperbaiki (baca `length:int`).
 - Mock server AuthFlow + integration test auth (driver & drive-core)
   terhadap mock loopback dengan verifikasi SRP sisi-server independen.
 
@@ -38,7 +43,9 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
 - Belum ada live/soak test ke DC Telegram nyata (menunggu kredensial +
   nomor Test DC dari user); seluruh verifikasi terhadap mock loopback.
 - `check_bots_health`/`add_bot_to_channel` (token bot + `getMe`) dan
-  `sync_channel_now`/`scan_and_import_channel` belum — tercatat di #38.
+  `scan_and_import_channel` belum — tercatat di #38.
+- `sync_channel_now` hanya mengimpor metadata manifest (part fisik
+  menyusul jalur transfer); parser riwayat subset teks-polos.
 - Migrasi DC otomatis (`*_MIGRATE_*`) terpetakan sebagai error terstruktur,
   belum dialihkan otomatis.
 
