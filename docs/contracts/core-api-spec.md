@@ -122,9 +122,9 @@ DTO lain (ringkas; field lengkap mengikuti pemakaian method terkait):
 | Method | Signature | Batas / catatan | Error utama | Event | Efek |
 | --- | --- | --- | --- | --- | --- |
 | `list_bots` | `(&self) -> Result<Vec<BotInfo>, DriveError>` | pool in-memory; rate terbaca dari bucket efektif | — | — | baca |
-| `add_bot_to_channel` | `(channel_id: String, bot_token: String) -> Result<BotInfo, DriveError>` | token divalidasi `getMe`, disimpan terenkripsi, **tidak pernah dikembalikan** | `InvalidArgument`, `Rpc`, `Conflict` (cap 50) | `BotPoolChanged` | jaringan+DB |
-| `remove_bot_from_channel` | `(channel_id: String, bot_id: i64) -> Result<(), DriveError>` | memicu **demote admin** (ADR 0004) sebelum hapus | `NotFound`, `Rpc` | `BotPoolChanged` | jaringan+DB |
-| `check_bots_health` | `(channel_id: Option<String>) -> Result<Vec<BotHealth>, DriveError>` | verifikasi sesi `getMe` + state | `Network`, `Rpc` | `BotPoolChanged` | jaringan |
+| `add_bot_to_channel` | `(channel_id: String, bot_token: String) -> Result<BotInfo, DriveError>` | token divalidasi `getMe`, disimpan terenkripsi (AES-GCM), **tidak pernah dikembalikan**; M7e: terimplementasi — keanggotaan admin diverifikasi `getChatMember` (bot harus sudah admin) | `InvalidArgument`, `Rpc`, `Conflict` (cap 50) | `BotPoolChanged` | jaringan+DB |
+| `remove_bot_from_channel` | `(channel_id: String, bot_id: i64) -> Result<(), DriveError>` | memicu **demote admin** (ADR 0004) sebelum hapus; M7e: demote Bot API best-effort | `NotFound`, `Rpc` | `BotPoolChanged` | jaringan+DB |
+| `check_bots_health` | `(channel_id: Option<String>) -> Result<Vec<BotHealth>, DriveError>` | verifikasi sesi `getMe` + state; M7e: terimplementasi per bot (401→`revoked`, 403→`banned`, tanpa token→`no_token`) | `Network`, `Rpc` | `BotPoolChanged` | jaringan |
 | `set_rate_limit_preset` | `(preset: RatePreset) -> Result<(), DriveError>` | `Conservative/Balanced/Aggressive` | `InvalidArgument` | — | DB |
 | `update_bot_rate_limit` | `(bot_id: String, interval_ms: u64, burst: u32) -> Result<(), DriveError>` | `interval_ms` 10..=10_000; `burst` 1..=1000 | `InvalidArgument`, `NotFound` | — | pool |
 | `get_channel_admin_quota` | `(channel_id: String) -> Result<AdminQuota, DriveError>` | `{used, limit: 50, warnings}` — sumber kebenaran 49/50 | `NotFound` | — | baca |

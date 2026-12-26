@@ -7,9 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
     AccountInfo, AdminQuota, BackupRule, BotHealth, BotInfo, ChannelInfo, ChannelSyncReport,
-    DownloadTaskInfo,
-    EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
-    QrPollResult, ScanReport, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
+    DownloadTaskInfo, EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo,
+    QrLoginHandle, QrPollResult, ScanReport, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
 use crate::engine::DriveEngine;
 use crate::error::DriveError;
@@ -820,7 +819,6 @@ impl DriveEngine {
         }
     }
 
-
     /// Klien Bot API dari setting `bot_api_base_url`
     /// (default `https://api.telegram.org`).
     fn bot_api_client(&self) -> Result<crate::bot_api::BotApiClient, DriveError> {
@@ -846,7 +844,10 @@ impl DriveEngine {
     fn map_bot_api_error(e: crate::bot_api::BotApiError) -> DriveError {
         use crate::bot_api::BotApiError as BE;
         match e {
-            BE::Api { code, description } => DriveError::Rpc { code, message: description },
+            BE::Api { code, description } => DriveError::Rpc {
+                code,
+                message: description,
+            },
             BE::Network(m) | BE::Decode(m) => DriveError::Network { message: m },
             BE::InvalidBaseUrl(m) => DriveError::InvalidArgument {
                 field: "bot_api_base_url".to_string(),
@@ -937,10 +938,12 @@ impl DriveEngine {
             });
         }
         let row = self.with_db(|db| db.channel_by_id(&channel_id).map_err(db_err))?;
-        let tg_channel_id = row.tg_channel_id.ok_or_else(|| DriveError::InvalidArgument {
-            field: "channel_id".to_string(),
-            reason: "channel belum terhubung ke Telegram".to_string(),
-        })?;
+        let tg_channel_id = row
+            .tg_channel_id
+            .ok_or_else(|| DriveError::InvalidArgument {
+                field: "channel_id".to_string(),
+                reason: "channel belum terhubung ke Telegram".to_string(),
+            })?;
         let client = self.bot_api_client()?;
         let me = client
             .get_me(&bot_token)
@@ -952,8 +955,8 @@ impl DriveEngine {
                 .map_err(db_err)
         })?;
         if !already_bound {
-            let used = self
-                .with_db(|db| db.count_channel_bot_bindings(&channel_id).map_err(db_err))?;
+            let used =
+                self.with_db(|db| db.count_channel_bot_bindings(&channel_id).map_err(db_err))?;
             if used >= i64::from(drive_botpool::MAX_CHANNEL_ADMINS) {
                 return Err(DriveError::Conflict {
                     reason: format!("kuota admin channel penuh ({used}/50)"),
@@ -986,11 +989,7 @@ impl DriveEngine {
                 );
             }
             pool.set_worker_identity(&bot_id, me.username.clone(), Some(bot_token.clone()));
-            let _ = pool.set_state(
-                &bot_id,
-                drive_botpool::WorkerState::Active,
-                now_ms() as u64,
-            );
+            let _ = pool.set_state(&bot_id, drive_botpool::WorkerState::Active, now_ms() as u64);
         }
         let mut worker_row = self
             .bot_worker_row(&bot_id)
@@ -1003,10 +1002,11 @@ impl DriveEngine {
             Ok(())
         })?;
         self.emit_bot_pool_changed(&channel_id);
-        self.bot_info_for(&bot_id).ok_or_else(|| DriveError::NotFound {
-            kind: "bot".to_string(),
-            id: bot_id,
-        })
+        self.bot_info_for(&bot_id)
+            .ok_or_else(|| DriveError::NotFound {
+                kind: "bot".to_string(),
+                id: bot_id,
+            })
     }
 
     /// Verifikasi kesehatan bot via `getMe` (kontrak §4, M7e): per bot
@@ -1074,7 +1074,10 @@ impl DriveEngine {
                         detail: String::new(),
                     });
                 }
-                Err(crate::bot_api::BotApiError::Api { code: 401, description }) => {
+                Err(crate::bot_api::BotApiError::Api {
+                    code: 401,
+                    description,
+                }) => {
                     self.set_bot_state_best_effort(&bot_id, drive_botpool::WorkerState::Revoked);
                     out.push(BotHealth {
                         bot_id,
@@ -1084,7 +1087,10 @@ impl DriveEngine {
                         detail: description,
                     });
                 }
-                Err(crate::bot_api::BotApiError::Api { code: 403, description }) => {
+                Err(crate::bot_api::BotApiError::Api {
+                    code: 403,
+                    description,
+                }) => {
                     self.set_bot_state_best_effort(&bot_id, drive_botpool::WorkerState::Banned);
                     out.push(BotHealth {
                         bot_id,

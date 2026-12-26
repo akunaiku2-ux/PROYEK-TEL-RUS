@@ -16,8 +16,7 @@ use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
 use crate::records::{
     FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotHealth, FfiBotInfo, FfiChannelInfo,
-    FfiChannelSyncReport,
-    FfiDownloadTaskInfo,
+    FfiChannelSyncReport, FfiDownloadTaskInfo,
 };
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
 use crate::records::{FfiFolderEntry, FfiLogLine, FfiSelfCheckReport, FfiStorageBreakdown};
@@ -580,7 +579,9 @@ impl EngineHandle {
         channel_id: String,
         bot_token: String,
     ) -> Result<FfiBotInfo, DriveFfiException> {
-        let fut = async { ffi(self.engine.add_bot_to_channel(channel_id, bot_token).await).map(FfiBotInfo::from) };
+        let fut = async {
+            ffi(self.engine.add_bot_to_channel(channel_id, bot_token).await).map(FfiBotInfo::from)
+        };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {
@@ -594,7 +595,12 @@ impl EngineHandle {
         channel_id: String,
         bot_id: i64,
     ) -> Result<(), DriveFfiException> {
-        let fut = async { ffi(self.engine.remove_bot_from_channel(channel_id, bot_id).await) };
+        let fut = async {
+            ffi(self
+                .engine
+                .remove_bot_from_channel(channel_id, bot_id)
+                .await)
+        };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,
             Err(payload) => Err(DriveFfiException::Panic {

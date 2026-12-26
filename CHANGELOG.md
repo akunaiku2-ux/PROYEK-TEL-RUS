@@ -33,6 +33,14 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
 - **`scan_and_import_channel`** (kontrak §3): scan per channel eksplisit +
   `dry_run` tanpa tulis DB; DTO `ScanReport` + FFI. Helper impor manifest
   dipakai bersama oleh `sync_channel_now`.
+- **Bot API nyata** (M7e): klien Bot API (`getMe`/`getChatMember`/
+  `promoteChatMember`, HTTP+HTTPS rustls) di `drive-core::bot_api`;
+  `add_bot_to_channel` (validasi token, kuota 50 `Conflict`, verifikasi
+  admin, token terseal AES-GCM — tidak pernah dikembalikan),
+  `check_bots_health` (per bot; 401→`revoked`, 403→`banned`),
+  `remove_bot_from_channel` (demote best-effort + lepas ikatan);
+  `list_bots` kini mengisi username + `admin_count` dari binding;
+  skema DB v5 (`bot_workers.username`); setting `bot_api_base_url`.
 - Mock server AuthFlow + integration test auth (driver & drive-core)
   terhadap mock loopback dengan verifikasi SRP sisi-server independen.
 
@@ -45,8 +53,9 @@ Format mengikuti semangat Keep a Changelog; versi mengikuti tag kontrak/`.0`.
 ### Known limitations (jujur)
 - Belum ada live/soak test ke DC Telegram nyata (menunggu kredensial +
   nomor Test DC dari user); seluruh verifikasi terhadap mock loopback.
-- `check_bots_health`/`add_bot_to_channel` (token bot + `getMe`) dan
-  `scan_and_import_channel` belum — tercatat di #38.
+- Bot harus sudah menjadi admin channel di Telegram sebelum
+  `add_bot_to_channel` (promote oleh bot itu sendiri tak mungkin);
+  demote saat pencabutan bersifat best-effort.
 - `sync_channel_now` hanya mengimpor metadata manifest (part fisik
   menyusul jalur transfer); parser riwayat subset teks-polos.
 - Migrasi DC otomatis (`*_MIGRATE_*`) terpetakan sebagai error terstruktur,

@@ -145,9 +145,9 @@ impl Db {
 
     /// Semua pasangan (bot_id, jumlah channel) — untuk `list_bots`.
     pub fn bot_binding_counts(&mut self) -> Result<Vec<(String, i64)>, DbError> {
-        let mut stmt = self.conn().prepare(
-            "SELECT bot_id, COUNT(*) FROM channel_bot_bindings GROUP BY bot_id",
-        )?;
+        let mut stmt = self
+            .conn()
+            .prepare("SELECT bot_id, COUNT(*) FROM channel_bot_bindings GROUP BY bot_id")?;
         let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?;
         let mut out = Vec::new();
         for row in rows {
@@ -172,10 +172,7 @@ impl Db {
     }
 
     /// Daftar bot_id yang terikat pada satu channel (urut id).
-    pub fn list_channel_bot_bindings(
-        &mut self,
-        channel_id: &str,
-    ) -> Result<Vec<String>, DbError> {
+    pub fn list_channel_bot_bindings(&mut self, channel_id: &str) -> Result<Vec<String>, DbError> {
         let mut stmt = self.conn().prepare(
             "SELECT bot_id FROM channel_bot_bindings WHERE channel_id = ?1 ORDER BY bot_id",
         )?;

@@ -410,7 +410,6 @@ fn worker_state_from_str(s: &str) -> Option<drive_botpool::WorkerState> {
     })
 }
 
-
 /// Turunkan kunci seal token bot dari master key (SHA-256 domain-separated).
 pub(crate) fn derive_bot_token_key(master_key: &[u8; 32]) -> [u8; 32] {
     use sha2::{Digest, Sha256};
