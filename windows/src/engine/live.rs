@@ -6,11 +6,11 @@
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-use drive_core::{DriveConfig, DriveEngine, EngineEvent, MasterKeyProvider, SelfCheckReport};
+use drive_core::{DriveConfig, DriveEngine, EngineEvent, ErrorCode, MasterKeyProvider, SelfCheckReport};
 use tokio::sync::broadcast::{Receiver, error::RecvError};
 
 use super::{EngineNotice, Gateway};
-use crate::model::{Bot, BotState, Channel, Command, Data, ErrorCode, Query, Reply, UiError, func};
+use crate::model::{Bot, BotState, Channel, Command, Data, Query, Reply, UiError, func};
 use crate::portable::DataPaths;
 
 pub struct LiveGateway {
@@ -123,8 +123,6 @@ impl Gateway for LiveGateway {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use drive_core::ErrorCode;
-
     fn gateway(dir: &std::path::Path) -> LiveGateway {
         let paths = DataPaths { root: dir.join("data"), cache: dir.join("cache"), portable: true };
         LiveGateway::open(config(&paths, "test-pc".into())).expect("engine")
