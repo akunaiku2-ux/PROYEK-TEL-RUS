@@ -150,11 +150,8 @@ impl BotApiClient {
         query: &str,
         body: Option<&str>,
     ) -> Result<serde_json::Value, BotApiError> {
-        match tokio::time::timeout(
-            CALL_TIMEOUT,
-            self.request_inner(token, method, query, body),
-        )
-        .await
+        match tokio::time::timeout(CALL_TIMEOUT, self.request_inner(token, method, query, body))
+            .await
         {
             Ok(r) => r,
             Err(_) => Err(BotApiError::Network("timeout".into())),
@@ -199,7 +196,12 @@ impl BotApiClient {
         parse_http_json_response(&raw)
     }
 
-    async fn connect(&self, host: &str, port: u16, use_tls: bool) -> Result<BoxedConn, BotApiError> {
+    async fn connect(
+        &self,
+        host: &str,
+        port: u16,
+        use_tls: bool,
+    ) -> Result<BoxedConn, BotApiError> {
         let tcp = TcpStream::connect((host, port)).await.map_err(net)?;
         if !use_tls {
             return Ok(Box::new(tcp));
@@ -375,7 +377,10 @@ mod tests {
             parse_authority("http://127.0.0.1:8081").expect("a"),
             ("127.0.0.1".to_string(), 8081, false)
         );
-        assert_eq!(host_header("api.telegram.org", 443, true), "api.telegram.org");
+        assert_eq!(
+            host_header("api.telegram.org", 443, true),
+            "api.telegram.org"
+        );
         assert_eq!(host_header("127.0.0.1", 8081, false), "127.0.0.1:8081");
         assert!(matches!(
             BotApiClient::new("ftp://x"),

@@ -209,8 +209,10 @@ impl DriveEngine {
         })?;
         *self.db.lock().unwrap_or_else(|p| p.into_inner()) = Some(opened);
         *self.account_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(id);
-        *self.token_seal_key.lock().unwrap_or_else(|p| p.into_inner()) =
-            Some(derive_bot_token_key(&key));
+        *self
+            .token_seal_key
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = Some(derive_bot_token_key(&key));
         self.load_bots_into_pool();
         Ok(())
     }
@@ -235,7 +237,10 @@ impl DriveEngine {
         if rows.is_empty() {
             return;
         }
-        let seal_key = *self.token_seal_key.lock().unwrap_or_else(|p| p.into_inner());
+        let seal_key = *self
+            .token_seal_key
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
