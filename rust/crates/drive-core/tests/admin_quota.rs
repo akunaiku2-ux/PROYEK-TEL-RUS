@@ -17,7 +17,9 @@ fn cfg(root: &std::path::Path) -> DriveConfig {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn kuota_kosong_dan_tak_dikenal() {
     let tmp = tempfile::tempdir().expect("tempdir");
-    let e = DriveEngine::initialize(cfg(tmp.path())).await.expect("init");
+    let e = DriveEngine::initialize(cfg(tmp.path()))
+        .await
+        .expect("init");
 
     let err = e
         .get_channel_admin_quota("hantu".to_string())
@@ -27,7 +29,9 @@ async fn kuota_kosong_dan_tak_dikenal() {
     let ch = e
         .create_storage_channel("utama".to_string(), "".to_string())
         .expect("channel");
-    let quota = e.get_channel_admin_quota(ch.channel_id.clone()).expect("quota");
+    let quota = e
+        .get_channel_admin_quota(ch.channel_id.clone())
+        .expect("quota");
     assert_eq!(quota.used, 0);
     assert_eq!(quota.limit, 50);
     assert!(quota.warnings.is_empty());
@@ -40,7 +44,9 @@ async fn kuota_membaca_ikatan_tersimpan() {
     let tmp = tempfile::tempdir().expect("tempdir");
     let channel_id;
     {
-        let e = DriveEngine::initialize(cfg(tmp.path())).await.expect("init");
+        let e = DriveEngine::initialize(cfg(tmp.path()))
+            .await
+            .expect("init");
         let ch = e
             .create_storage_channel("utama".to_string(), "".to_string())
             .expect("channel");
@@ -60,8 +66,12 @@ async fn kuota_membaca_ikatan_tersimpan() {
             .expect("ikat");
     }
     {
-        let e = DriveEngine::initialize(cfg(tmp.path())).await.expect("init2");
-        let quota = e.get_channel_admin_quota(channel_id.clone()).expect("quota");
+        let e = DriveEngine::initialize(cfg(tmp.path()))
+            .await
+            .expect("init2");
+        let quota = e
+            .get_channel_admin_quota(channel_id.clone())
+            .expect("quota");
         assert_eq!(quota.used, 1);
         assert_eq!(quota.limit, 50);
         e.shutdown().await;
