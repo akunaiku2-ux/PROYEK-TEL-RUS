@@ -15,7 +15,8 @@ use crate::error::DriveFfiException;
 use crate::events::{FfiEngineEvent, ProgressThrottle};
 use crate::listener::{EngineEventListener, ListenerRegistry};
 use crate::records::{
-    FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotInfo, FfiChannelInfo, FfiChannelSyncReport,
+    FfiAccountInfo, FfiAdminQuota, FfiBackupRule, FfiBotHealth, FfiBotInfo, FfiChannelInfo,
+    FfiChannelSyncReport,
     FfiDownloadTaskInfo,
 };
 use crate::records::{FfiDriveConfig, FfiEncryptionStatus, FfiEngineSettings, FfiFileInfo};
@@ -565,6 +566,50 @@ impl EngineHandle {
                 .scan_and_import_channel(channel_id, dry_run)
                 .await)
             .map(FfiScanReport::from)
+        };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn add_bot_to_channel(
+        &self,
+        channel_id: String,
+        bot_token: String,
+    ) -> Result<FfiBotInfo, DriveFfiException> {
+        let fut = async { ffi(self.engine.add_bot_to_channel(channel_id, bot_token).await).map(FfiBotInfo::from) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn remove_bot_from_channel(
+        &self,
+        channel_id: String,
+        bot_id: i64,
+    ) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.remove_bot_from_channel(channel_id, bot_id).await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn check_bots_health(
+        &self,
+        channel_id: Option<String>,
+    ) -> Result<Vec<FfiBotHealth>, DriveFfiException> {
+        let fut = async {
+            ffi(self.engine.check_bots_health(channel_id).await)
+                .map(|v| v.into_iter().map(FfiBotHealth::from).collect())
         };
         match AssertUnwindSafe(fut).catch_unwind().await {
             Ok(result) => result,

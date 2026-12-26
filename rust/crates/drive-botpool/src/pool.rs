@@ -69,6 +69,11 @@ pub struct Worker {
     pub ewma_latency_ms: f64,
     /// Cooldown absolut (ms) — 0 bila tidak dingin.
     pub cooldown_until_ms: u64,
+    /// Username bot hasil `getMe` (`None` bila belum terverifikasi, M7e).
+    pub username: Option<String>,
+    /// Token Bot API hasil verifikasi — HANYA in-memory (M7e); persistensi
+    /// menyimpan seal-nya di `bot_workers.token_sealed`, bukan mentah.
+    pub token: Option<String>,
     /// Hitungan flood (untuk jitter deterministik).
     flood_seq: u64,
 }
@@ -144,10 +149,34 @@ impl BotPool {
             ewma_latency_ms: 0.0,
             cooldown_until_ms: 0,
             flood_seq: 0,
+            username: None,
+            token: None,
         });
         Ok(vec![PoolEvent::WorkerAdded {
             worker: id.to_string(),
         }])
+    }
+
+    /// Tetapkan username/token hasil verifikasi Bot API (M7e); `None`
+    /// mempertahankan nilai lama. Mengembalikan `false` bila tak ada.
+    pub fn set_worker_identity(
+        &mut self,
+        id: &str,
+        username: Option<String>,
+        token: Option<String>,
+    ) -> bool {
+        match self.workers.iter_mut().find(|w| w.id == id) {
+            Some(w) => {
+                if username.is_some() {
+                    w.username = username;
+                }
+                if token.is_some() {
+                    w.token = token;
+                }
+                true
+            }
+            None => false,
+        }
     }
 
     /// Terapkan transisi status — idempoten (state sama = `NoOp`, nol event).

@@ -103,6 +103,21 @@ pub struct BotInfo {
     pub cooldown_until_ms: u64,
 }
 
+/// Hasil pemeriksaan satu bot (`check_bots_health`, kontrak §4, M7e).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BotHealth {
+    /// Id worker.
+    pub bot_id: String,
+    /// Username terakhir terverifikasi (`getMe`).
+    pub username: Option<String>,
+    /// Sehat (token valid & terverifikasi)?
+    pub ok: bool,
+    /// State stabil: `active|revoked|banned|unreachable|no_token`.
+    pub state: String,
+    /// Rincian kegagalan (kosong bila sehat).
+    pub detail: String,
+}
+
 /// Handle login QR (kontrak §2): `url` dirender UI sebagai QR;
 /// `handle_id` adalah korelasi untuk `poll_qr_login`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

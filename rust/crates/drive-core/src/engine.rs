@@ -108,6 +108,9 @@ pub struct DriveEngine {
     pub(crate) auth: Mutex<AuthRuntime>,
     /// Konteks channel Telegram aktif (M7c).
     pub(crate) messaging: Mutex<MsgRuntime>,
+    /// Kunci seal token bot (turunan master key, M7e). `None` sebelum
+    /// master key tersedia (External sebelum `supply_master_key`).
+    pub(crate) token_seal_key: Mutex<Option<[u8; 32]>>,
 }
 
 /// Debug manual: slot transport tidak pernah dicetak (driver memegang
@@ -146,6 +149,7 @@ impl fmt::Debug for DriveEngine {
             .field("transport", &"<slot>")
             .field("auth", &self.auth)
             .field("messaging", &self.messaging)
+            .field("token_seal_key", &"<slot>")
             .finish()
     }
 }
@@ -161,8 +165,10 @@ impl DriveEngine {
         // External → platform memasok lewat `supply_master_key` (DB belum dibuka).
         let mut db = None;
         let mut account_id = None;
+        let mut token_seal_key: Option<[u8; 32]> = None;
         if config.master_key_provider == MasterKeyProvider::Internal {
             let key = load_or_create_master_key(&config.data_dir)?;
+            token_seal_key = Some(derive_bot_token_key(&key));
             let id = "default".to_string();
             let opened = drive_db::Db::open_account(&config.data_dir, &id, &key).map_err(|e| {
                 DriveError::Database {
@@ -185,6 +191,7 @@ impl DriveEngine {
             transport: Mutex::new(None),
             auth: Mutex::new(AuthRuntime::default()),
             messaging: Mutex::new(MsgRuntime::default()),
+            token_seal_key: Mutex::new(token_seal_key),
         });
         engine.load_bots_into_pool();
         Ok(engine)
@@ -202,6 +209,8 @@ impl DriveEngine {
         })?;
         *self.db.lock().unwrap_or_else(|p| p.into_inner()) = Some(opened);
         *self.account_id.lock().unwrap_or_else(|p| p.into_inner()) = Some(id);
+        *self.token_seal_key.lock().unwrap_or_else(|p| p.into_inner()) =
+            Some(derive_bot_token_key(&key));
         self.load_bots_into_pool();
         Ok(())
     }
@@ -226,6 +235,7 @@ impl DriveEngine {
         if rows.is_empty() {
             return;
         }
+        let seal_key = *self.token_seal_key.lock().unwrap_or_else(|p| p.into_inner());
         let now_ms = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
@@ -251,6 +261,8 @@ impl DriveEngine {
             if let Some(state) = worker_state_from_str(&row.status) {
                 let _ = pool.set_state(&row.id, state, now_ms);
             }
+            let token = seal_key.and_then(|k| unseal_bot_token(&k, &row.token_sealed));
+            pool.set_worker_identity(&row.id, row.username.clone(), token);
         }
     }
 
@@ -391,6 +403,63 @@ fn worker_state_from_str(s: &str) -> Option<drive_botpool::WorkerState> {
         "retired" => W::Retired,
         _ => return None,
     })
+}
+
+
+/// Turunkan kunci seal token bot dari master key (SHA-256 domain-separated).
+pub(crate) fn derive_bot_token_key(master_key: &[u8; 32]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(b"telrus-bot-token-seal-v1");
+    h.update(master_key.as_slice());
+    h.finalize().into()
+}
+
+/// Seal token bot dengan AES-256-GCM (nonce acak 12 B di depan ciphertext).
+pub(crate) fn seal_bot_token(key: &[u8; 32], token: &str) -> Result<Vec<u8>, DriveError> {
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| DriveError::IntegrityCheckFailed {
+        context: format!("kunci seal tak valid: {e}"),
+    })?;
+    let mut nonce = [0u8; 12];
+    getrandom::fill(&mut nonce).map_err(|e| DriveError::Network {
+        message: format!("sumber acak tak tersedia: {e}"),
+    })?;
+    let ct = cipher
+        .encrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: token.as_bytes(),
+                aad: b"telrus-bot-token-v1",
+            },
+        )
+        .map_err(|e| DriveError::IntegrityCheckFailed {
+            context: format!("seal token gagal: {e}"),
+        })?;
+    let mut out = nonce.to_vec();
+    out.extend_from_slice(&ct);
+    Ok(out)
+}
+
+/// Buka seal token bot; `None` bila blob kosong/format/auth gagal.
+pub(crate) fn unseal_bot_token(key: &[u8; 32], sealed: &[u8]) -> Option<String> {
+    use aes_gcm::aead::{Aead, KeyInit, Payload};
+    use aes_gcm::{Aes256Gcm, Nonce};
+    if sealed.len() <= 12 {
+        return None;
+    }
+    let cipher = Aes256Gcm::new_from_slice(key).ok()?;
+    let pt = cipher
+        .decrypt(
+            Nonce::from_slice(&sealed[..12]),
+            Payload {
+                msg: &sealed[12..],
+                aad: b"telrus-bot-token-v1",
+            },
+        )
+        .ok()?;
+    String::from_utf8(pt).ok()
 }
 
 pub(crate) fn load_or_create_master_key(data_dir: &Path) -> Result<[u8; 32], DriveError> {

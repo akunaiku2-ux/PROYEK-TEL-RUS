@@ -6,7 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::dto::{
-    AccountInfo, AdminQuota, BackupRule, BotInfo, ChannelInfo, ChannelSyncReport, DownloadTaskInfo,
+    AccountInfo, AdminQuota, BackupRule, BotHealth, BotInfo, ChannelInfo, ChannelSyncReport,
+    DownloadTaskInfo,
     EncryptionStatus, EngineSettings, FileInfo, FolderEntry, LogLine, PartInfo, QrLoginHandle,
     QrPollResult, ScanReport, StorageBreakdown, StreamUrl, SyncStatus, TransferInfo,
 };
@@ -26,6 +27,19 @@ fn now_ms() -> i64 {
 }
 
 /// Base64URL tanpa padding (encoding token URL QR resmi Telegram).
+/// Format token Bot API: `<id digit>:<secret >=30 [A-Za-z0-9_-]>`.
+fn bot_token_format_ok(token: &str) -> bool {
+    let Some((id, rest)) = token.split_once(':') else {
+        return false;
+    };
+    !id.is_empty()
+        && id.bytes().all(|b| b.is_ascii_digit())
+        && rest.len() >= 30
+        && rest
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 fn base64url_nopad(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let mut out = String::with_capacity(data.len() * 4 / 3 + 4);
@@ -161,6 +175,8 @@ impl DriveEngine {
             "dc_addr",
             // Keyring RSA publik kustom (Test DC/mock) — bukan rahasia.
             "mtproto_keyring_json",
+            // Base URL Bot API (server bot lokal/mock) — bukan rahasia.
+            "bot_api_base_url",
         ];
         if !KNOWN.contains(&key) {
             return Err(DriveError::InvalidArgument {
@@ -172,6 +188,14 @@ impl DriveEngine {
             return Err(DriveError::InvalidArgument {
                 field: "value".to_string(),
                 reason: "mtproto_keyring_json bukan Keyring JSON valid".to_string(),
+            });
+        }
+        if key == "bot_api_base_url"
+            && !(value.starts_with("http://") || value.starts_with("https://"))
+        {
+            return Err(DriveError::InvalidArgument {
+                field: "value".to_string(),
+                reason: "bot_api_base_url harus http:// atau https://".to_string(),
             });
         }
         if key == "dc_addr" && value.parse::<std::net::SocketAddr>().is_err() {
@@ -698,15 +722,24 @@ impl DriveEngine {
     /// Daftar worker bot dari pool.
     pub fn list_bots(&self) -> Result<Vec<BotInfo>, DriveError> {
         self.ensure_running()?;
+        let counts: std::collections::HashMap<String, u32> = self
+            .with_db(|db| {
+                let rows = db.bot_binding_counts().map_err(db_err)?;
+                Ok(rows
+                    .into_iter()
+                    .map(|(id, n)| (id, n.max(0) as u32))
+                    .collect())
+            })
+            .unwrap_or_default();
         let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
         Ok(pool
             .workers()
             .iter()
             .map(|w| BotInfo {
                 bot_id: w.id.clone(),
-                username: None,
+                username: w.username.clone(),
                 state: w.state.as_str().to_string(),
-                admin_count: 0,
+                admin_count: counts.get(&w.id).copied().unwrap_or(0),
                 rate_preset: format!("{:?}", w.preset).to_lowercase(),
                 rate_interval_ms: w.bucket.rate_interval_ms,
                 rate_burst: w.bucket.burst,
@@ -754,6 +787,8 @@ impl DriveEngine {
                 max_parallel: w.max_parallel as i64,
                 total_uploads: 0,
                 total_flood_waits: 0,
+                token_sealed: Vec::new(),
+                username: None,
             }
         };
         // Persistensi (kontrak §4): gagal DB → rollback pool, error jujur.
@@ -783,6 +818,334 @@ impl DriveEngine {
             Err(DriveError::NotFound { .. }) => Ok(()),
             Err(e) => Err(e),
         }
+    }
+
+
+    /// Klien Bot API dari setting `bot_api_base_url`
+    /// (default `https://api.telegram.org`).
+    fn bot_api_client(&self) -> Result<crate::bot_api::BotApiClient, DriveError> {
+        let base = self
+            .with_db(|db| db.get_setting("bot_api_base_url").map_err(db_msg))?
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| "https://api.telegram.org".to_string());
+        crate::bot_api::BotApiClient::new(&base).map_err(|e| DriveError::Network {
+            message: e.to_string(),
+        })
+    }
+
+    fn bot_token_seal_key(&self) -> Result<[u8; 32], DriveError> {
+        self.token_seal_key
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .ok_or(DriveError::KeyUnavailable {
+                alias: "bot_token_seal".to_string(),
+            })
+    }
+
+    /// Petakan error Bot API → error kontrak.
+    fn map_bot_api_error(e: crate::bot_api::BotApiError) -> DriveError {
+        use crate::bot_api::BotApiError as BE;
+        match e {
+            BE::Api { code, description } => DriveError::Rpc { code, message: description },
+            BE::Network(m) | BE::Decode(m) => DriveError::Network { message: m },
+            BE::InvalidBaseUrl(m) => DriveError::InvalidArgument {
+                field: "bot_api_base_url".to_string(),
+                reason: m,
+            },
+        }
+    }
+
+    /// Pancarkan `BotPoolChanged` dengan hitungan pool saat ini.
+    fn emit_bot_pool_changed(&self, channel_id: &str) {
+        let (healthy, total) = {
+            let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            let healthy = pool
+                .workers()
+                .iter()
+                .filter(|w| w.state.as_str() == "active")
+                .count() as u32;
+            (healthy, pool.workers().len() as u32)
+        };
+        self.emit(EngineEvent::BotPoolChanged {
+            channel_id: channel_id.to_string(),
+            healthy,
+            total,
+        });
+    }
+
+    /// Snapshot `BotInfo` satu worker dari pool (+ hitungan ikatannya).
+    fn bot_info_for(&self, bot_id: &str) -> Option<BotInfo> {
+        let w = {
+            let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            pool.worker(bot_id)?.clone()
+        };
+        let admin_count = self
+            .with_db(|db| db.count_bot_channel_bindings(bot_id).map_err(db_err))
+            .unwrap_or(0)
+            .max(0) as u32;
+        Some(BotInfo {
+            bot_id: w.id.clone(),
+            username: w.username.clone(),
+            state: w.state.as_str().to_string(),
+            admin_count,
+            rate_preset: format!("{:?}", w.preset).to_lowercase(),
+            rate_interval_ms: w.bucket.rate_interval_ms,
+            rate_burst: w.bucket.burst,
+            cooldown_until_ms: w.cooldown_until_ms,
+        })
+    }
+
+    /// Baris DB satu worker dari snapshot pool (token kosong — seal lama
+    /// dipertahankan oleh `upsert`).
+    fn bot_worker_row(&self, bot_id: &str) -> Option<drive_db::BotWorkerRow> {
+        let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        let w = pool.worker(bot_id)?;
+        Some(drive_db::BotWorkerRow {
+            id: w.id.clone(),
+            status: w.state.as_str().to_string(),
+            cooldown_until_ms: w.cooldown_until_ms as i64,
+            rate_interval_ms: w.bucket.rate_interval_ms as i64,
+            rate_burst: w.bucket.burst as i64,
+            max_parallel: w.max_parallel as i64,
+            total_uploads: 0,
+            total_flood_waits: 0,
+            token_sealed: Vec::new(),
+            username: w.username.clone(),
+        })
+    }
+
+    fn set_bot_state_best_effort(&self, bot_id: &str, state: drive_botpool::WorkerState) {
+        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+        let _ = pool.set_state(bot_id, state, now_ms() as u64);
+    }
+
+    /// Tambah bot ke channel (kontrak §4, M7e): token divalidasi `getMe`,
+    /// keanggotaan admin diverifikasi `getChatMember`, token disimpan
+    /// terseal (tidak pernah dikembalikan), ikatan dicatat. Bot harus
+    /// sudah menjadi admin channel di Telegram (ditambahkan manual).
+    pub async fn add_bot_to_channel(
+        &self,
+        channel_id: String,
+        bot_token: String,
+    ) -> Result<BotInfo, DriveError> {
+        self.ensure_running()?;
+        let bot_token = bot_token.trim().to_string();
+        if !bot_token_format_ok(&bot_token) {
+            return Err(DriveError::InvalidArgument {
+                field: "bot_token".to_string(),
+                reason: "format token bot tak valid (<id>:<secret>)".to_string(),
+            });
+        }
+        let row = self.with_db(|db| db.channel_by_id(&channel_id).map_err(db_err))?;
+        let tg_channel_id = row.tg_channel_id.ok_or_else(|| DriveError::InvalidArgument {
+            field: "channel_id".to_string(),
+            reason: "channel belum terhubung ke Telegram".to_string(),
+        })?;
+        let client = self.bot_api_client()?;
+        let me = client
+            .get_me(&bot_token)
+            .await
+            .map_err(Self::map_bot_api_error)?;
+        let bot_id = me.id.to_string();
+        let already_bound = self.with_db(|db| {
+            db.channel_bot_binding_exists(&channel_id, &bot_id)
+                .map_err(db_err)
+        })?;
+        if !already_bound {
+            let used = self
+                .with_db(|db| db.count_channel_bot_bindings(&channel_id).map_err(db_err))?;
+            if used >= i64::from(drive_botpool::MAX_CHANNEL_ADMINS) {
+                return Err(DriveError::Conflict {
+                    reason: format!("kuota admin channel penuh ({used}/50)"),
+                });
+            }
+            let chat_api_id = format!("-100{tg_channel_id}");
+            let status = client
+                .get_chat_member_status(&bot_token, &chat_api_id, me.id)
+                .await
+                .map_err(Self::map_bot_api_error)?;
+            if status != "creator" && status != "administrator" {
+                return Err(DriveError::Rpc {
+                    code: 403,
+                    message: format!(
+                        "bot bukan admin channel (status: {status}) — tambahkan sebagai admin dulu"
+                    ),
+                });
+            }
+        }
+        // Persist worker (token terseal + username), lalu ikatan.
+        let seal_key = self.bot_token_seal_key()?;
+        let sealed = crate::engine::seal_bot_token(&seal_key, &bot_token)?;
+        {
+            let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            if pool.worker(&bot_id).is_none() {
+                let _ = pool.add_worker(
+                    &bot_id,
+                    drive_botpool::RatePreset::Balanced,
+                    now_ms() as u64,
+                );
+            }
+            pool.set_worker_identity(&bot_id, me.username.clone(), Some(bot_token.clone()));
+            let _ = pool.set_state(
+                &bot_id,
+                drive_botpool::WorkerState::Active,
+                now_ms() as u64,
+            );
+        }
+        let mut worker_row = self
+            .bot_worker_row(&bot_id)
+            .expect("worker baru saja dibuat");
+        worker_row.token_sealed = sealed;
+        self.with_db(|db| {
+            db.upsert_bot_worker(&worker_row).map_err(db_err)?;
+            db.insert_channel_bot_binding(&channel_id, &bot_id, true)
+                .map_err(db_err)?;
+            Ok(())
+        })?;
+        self.emit_bot_pool_changed(&channel_id);
+        self.bot_info_for(&bot_id).ok_or_else(|| DriveError::NotFound {
+            kind: "bot".to_string(),
+            id: bot_id,
+        })
+    }
+
+    /// Verifikasi kesehatan bot via `getMe` (kontrak §4, M7e): per bot
+    /// dilaporkan `BotHealth` (token hilang/API error tidak menggagalkan
+    /// keseluruhan); username & state pool diperbarui.
+    pub async fn check_bots_health(
+        &self,
+        channel_id: Option<String>,
+    ) -> Result<Vec<BotHealth>, DriveError> {
+        self.ensure_running()?;
+        let target_ids: Vec<String> = match &channel_id {
+            Some(cid) => self.with_db(|db| {
+                db.channel_by_id(cid).map_err(db_err)?;
+                db.list_channel_bot_bindings(cid).map_err(db_err)
+            })?,
+            None => {
+                let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+                pool.workers().iter().map(|w| w.id.clone()).collect()
+            }
+        };
+        let client = self.bot_api_client()?;
+        let mut out = Vec::new();
+        for bot_id in target_ids {
+            let (username, token) = {
+                let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+                match pool.worker(&bot_id) {
+                    Some(w) => (w.username.clone(), w.token.clone()),
+                    None => (None, None),
+                }
+            };
+            let Some(token) = token else {
+                out.push(BotHealth {
+                    bot_id,
+                    username,
+                    ok: false,
+                    state: "no_token".to_string(),
+                    detail: "token tidak tersimpan".to_string(),
+                });
+                continue;
+            };
+            match client.get_me(&token).await {
+                Ok(me) => {
+                    {
+                        let mut pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+                        pool.set_worker_identity(&bot_id, me.username.clone(), None);
+                        let _ = pool.set_state(
+                            &bot_id,
+                            drive_botpool::WorkerState::Active,
+                            now_ms() as u64,
+                        );
+                    }
+                    if me.username != username {
+                        if let Some(row) = self.bot_worker_row(&bot_id) {
+                            let _ = self.with_db(|db| {
+                                db.upsert_bot_worker(&row).map_err(db_err)?;
+                                Ok(())
+                            });
+                        }
+                    }
+                    out.push(BotHealth {
+                        bot_id,
+                        username: me.username,
+                        ok: true,
+                        state: "active".to_string(),
+                        detail: String::new(),
+                    });
+                }
+                Err(crate::bot_api::BotApiError::Api { code: 401, description }) => {
+                    self.set_bot_state_best_effort(&bot_id, drive_botpool::WorkerState::Revoked);
+                    out.push(BotHealth {
+                        bot_id,
+                        username,
+                        ok: false,
+                        state: "revoked".to_string(),
+                        detail: description,
+                    });
+                }
+                Err(crate::bot_api::BotApiError::Api { code: 403, description }) => {
+                    self.set_bot_state_best_effort(&bot_id, drive_botpool::WorkerState::Banned);
+                    out.push(BotHealth {
+                        bot_id,
+                        username,
+                        ok: false,
+                        state: "banned".to_string(),
+                        detail: description,
+                    });
+                }
+                Err(e) => {
+                    out.push(BotHealth {
+                        bot_id,
+                        username,
+                        ok: false,
+                        state: "unreachable".to_string(),
+                        detail: e.to_string(),
+                    });
+                }
+            }
+        }
+        self.emit_bot_pool_changed(channel_id.as_deref().unwrap_or_default());
+        Ok(out)
+    }
+
+    /// Cabut bot dari channel (kontrak §4, M7e): demote via Bot API
+    /// (best-effort) lalu hapus ikatan; worker tetap di pool.
+    pub async fn remove_bot_from_channel(
+        &self,
+        channel_id: String,
+        bot_id: i64,
+    ) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        let bot_id_s = bot_id.to_string();
+        let row = self.with_db(|db| db.channel_by_id(&channel_id).map_err(db_err))?;
+        let bound = self.with_db(|db| {
+            db.channel_bot_binding_exists(&channel_id, &bot_id_s)
+                .map_err(db_err)
+        })?;
+        if !bound {
+            return Err(DriveError::NotFound {
+                kind: "bot".to_string(),
+                id: bot_id_s,
+            });
+        }
+        let token = {
+            let pool = self.botpool.lock().unwrap_or_else(|p| p.into_inner());
+            pool.worker(&bot_id_s).and_then(|w| w.token.clone())
+        };
+        if let (Some(token), Some(tg_id)) = (token, row.tg_channel_id)
+            && let Ok(client) = self.bot_api_client()
+        {
+            let _ = client
+                .demote_chat_admin(&token, &format!("-100{tg_id}"), bot_id)
+                .await;
+        }
+        self.with_db(|db| {
+            db.delete_channel_bot_binding(&channel_id, &bot_id_s)
+                .map_err(db_err)
+        })?;
+        self.emit_bot_pool_changed(&channel_id);
+        Ok(())
     }
 
     /// Ubah rate-limit worker (kontrak §4, issue #9) — nilai terbaca
