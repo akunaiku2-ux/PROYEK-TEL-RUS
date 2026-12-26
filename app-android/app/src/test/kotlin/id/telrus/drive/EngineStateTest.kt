@@ -300,16 +300,17 @@ class EngineStateTest {
     }
 
     @Test
-    fun `production gateway exposes core phone auth only and leaves unsupported actions disabled`() {
+    fun `production gateway exposes auth actions implemented by the FFI adapter`() {
         val dir = Files.createTempDirectory("auth-functions").toFile()
         val live = UniFFIEngineGateway(dir, dir, loadNative = {})
         assertTrue(live.provides(Fn.SET_API))
         assertTrue(live.provides(Fn.START_PHONE))
         assertTrue(live.provides(Fn.SUBMIT_CODE))
         assertTrue(live.provides(Fn.SUBMIT_PASSWORD))
-        assertFalse(live.provides(Fn.RESEND_CODE))
-        assertFalse(live.provides(Fn.START_QR))
-        assertFalse(live.provides(Fn.CANCEL_AUTH))
+        assertTrue(live.provides(Fn.RESEND_CODE))
+        assertTrue(live.provides(Fn.START_QR))
+        assertTrue(live.provides(Fn.POLL_QR))
+        assertTrue(live.provides(Fn.CANCEL_AUTH))
     }
 
     @Test

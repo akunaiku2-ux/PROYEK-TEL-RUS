@@ -20,6 +20,7 @@ import uniffi.drive_ffi.FfiChannelInfo
 import uniffi.drive_ffi.FfiDriveConfig
 import uniffi.drive_ffi.FfiEngineEvent
 import uniffi.drive_ffi.FfiMasterKeyProvider
+import uniffi.drive_ffi.FfiQrPollResult
 
 /**
  * Production gateway over the generated UniFFI bindings.
@@ -65,6 +66,17 @@ class UniFFIEngineGateway(
             is Command.StartPhone -> ffiCallSuspend { live.startPhoneLogin(command.phone.value) }
             is Command.SubmitCode -> ffiCallSuspend { live.submitLoginCode(command.code.value) }
             is Command.SubmitPassword -> ffiCallSuspend { live.submit2faPassword(command.password.value) }
+            Command.ResendCode -> ffiCallSuspend { live.resendLoginCode() }
+            Command.StartQr -> {
+                val qr = ffiCallSuspend { live.startQrLogin() }
+                return@withContext Reply.Qr(qr.handleId, Secret(qr.url), qr.expiresAt)
+            }
+            is Command.PollQr -> when (ffiCallSuspend { live.pollQrLogin(command.handle) }) {
+                FfiQrPollResult.PENDING -> return@withContext Reply.QrPending
+                FfiQrPollResult.EXPIRED -> throw EngineException(UiError(ErrorCode.AuthQr))
+                FfiQrPollResult.AUTHORIZED -> return@withContext Reply.SignedIn
+            }
+            Command.CancelAuth -> ffiCallSuspend { live.cancelAuth() }
             is Command.CreateChannel -> ffiCall { live.createStorageChannel(command.title, command.about) }
             is Command.SetPrimary -> ffiCall { live.setPrimaryChannel(command.id) }
             is Command.SetRollover -> ffiCall { live.updateChannelRollover(command.channel, command.enabled, command.percent.toUInt()) }
@@ -269,6 +281,10 @@ class UniFFIEngineGateway(
             Fn.START_PHONE,
             Fn.SUBMIT_CODE,
             Fn.SUBMIT_PASSWORD,
+            Fn.RESEND_CODE,
+            Fn.START_QR,
+            Fn.POLL_QR,
+            Fn.CANCEL_AUTH,
             Fn.SET_BOT_RATE,
             Fn.CREATE_CHANNEL,
             Fn.SET_PRIMARY,
