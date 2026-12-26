@@ -58,6 +58,30 @@ fn sign_in_moves_from_phone_to_code_to_password_to_done() {
 }
 
 #[test]
+fn live_phone_auth_reduces_done_replies_and_engine_state_events() {
+    let mut s = Store::default();
+    let phone = "+628123456789";
+    reply(&mut s, Command::SetApi { id: 1234, hash: Secret("a".repeat(32)) }, Ok(Reply::Done), 99);
+    assert!(s.api_saved);
+
+    reply(&mut s, Command::StartPhone(Secret(phone.into())), Ok(Reply::Done), 100);
+    let AuthStep::Code { phone_masked, .. } = &s.auth.step else { panic!("code step") };
+    assert!(!phone_masked.contains("8123456789"));
+    assert!(phone_masked.ends_with("89"));
+
+    s.apply(event(EngineEvent::AuthStateChanged { account_id: "local".into(), state: AuthState::AwaitingPassword }), 101);
+    assert_eq!(s.auth.step, AuthStep::Password);
+    reply(&mut s, Command::SubmitCode(Secret("12345".into())), Err(UiError::new(ErrorCode::AuthPassword)), 102);
+    assert_eq!(s.auth.step, AuthStep::Password);
+    assert!(s.auth.error.is_none(), "password-required is a transition, not an error to display");
+
+    let effects = s.apply(event(EngineEvent::AuthStateChanged { account_id: "local".into(), state: AuthState::Authorized }), 103);
+    assert_eq!(s.auth.step, AuthStep::Done);
+    assert!(effects.contains(&Effect::Query(Query::Accounts)));
+    assert!(effects.contains(&Effect::Query(Query::Channels)));
+}
+
+#[test]
 fn expired_qr_is_not_shown_as_valid() {
     let mut s = Store::default();
     let qr = |expires_at| Ok(Reply::Qr { handle: "h".into(), url: "tg://login?token=x".into(), expires_at });

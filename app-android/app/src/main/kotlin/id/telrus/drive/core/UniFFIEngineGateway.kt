@@ -6,14 +6,19 @@ import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import uniffi.drive_ffi.DriveFfiException
+import uniffi.drive_ffi.EngineEventListener
 import uniffi.drive_ffi.EngineHandle
+import uniffi.drive_ffi.FfiAuthState
 import uniffi.drive_ffi.FfiBotInfo
 import uniffi.drive_ffi.FfiChannelInfo
 import uniffi.drive_ffi.FfiDriveConfig
+import uniffi.drive_ffi.FfiEngineEvent
 import uniffi.drive_ffi.FfiMasterKeyProvider
 
 /**
@@ -55,14 +60,16 @@ class UniFFIEngineGateway(
     override suspend fun execute(command: Command): Reply = withContext(Dispatchers.IO) {
         if (!provides(command.function)) throw EngineException(UiError.notProvided(command.function))
         val live = requireEngine()
-        ffiCall {
-            when (command) {
-                is Command.CreateChannel -> live.createStorageChannel(command.title, command.about)
-                is Command.SetPrimary -> live.setPrimaryChannel(command.id)
-                is Command.SetRollover -> live.updateChannelRollover(command.channel, command.enabled, command.percent.toUInt())
-                is Command.SetBotRate -> live.updateBotRateLimit(command.bot, command.intervalMs.toULong(), command.burst.toUInt())
-                else -> throw EngineException(UiError.notProvided(command.function))
-            }
+        when (command) {
+            is Command.SetApi -> ffiCall { live.setApiCredentials(command.id, command.hash.value) }
+            is Command.StartPhone -> ffiCallSuspend { live.startPhoneLogin(command.phone.value) }
+            is Command.SubmitCode -> ffiCallSuspend { live.submitLoginCode(command.code.value) }
+            is Command.SubmitPassword -> ffiCallSuspend { live.submit2faPassword(command.password.value) }
+            is Command.CreateChannel -> ffiCall { live.createStorageChannel(command.title, command.about) }
+            is Command.SetPrimary -> ffiCall { live.setPrimaryChannel(command.id) }
+            is Command.SetRollover -> ffiCall { live.updateChannelRollover(command.channel, command.enabled, command.percent.toUInt()) }
+            is Command.SetBotRate -> ffiCall { live.updateBotRateLimit(command.bot, command.intervalMs.toULong(), command.burst.toUInt()) }
+            else -> throw EngineException(UiError.notProvided(command.function))
         }
         Reply.Done
     }
@@ -92,7 +99,25 @@ class UniFFIEngineGateway(
         }
     }
 
-    override val events: Flow<EngineEvent> = emptyFlow()
+    override val events: Flow<EngineEvent> = callbackFlow {
+        val live = try {
+            requireEngine()
+        } catch (_: Exception) {
+            close()
+            return@callbackFlow
+        }
+        val listener = object : EngineEventListener {
+            override fun onEvent(event: FfiEngineEvent) {
+                if (event == FfiEngineEvent.EngineShutdown) {
+                    close()
+                } else {
+                    event.toUiEvent()?.let { trySend(it) }
+                }
+            }
+        }
+        val subscription = live.subscribeEvents(listener)
+        awaitClose { live.unsubscribeEvents(subscription) }
+    }.flowOn(Dispatchers.IO)
 
     override fun shutdown() {
         synchronized(engineLock) {
@@ -151,6 +176,12 @@ class UniFFIEngineGateway(
         throw e.asGatewayException()
     }
 
+    private suspend fun <T> ffiCallSuspend(call: suspend () -> T): T = try {
+        call()
+    } catch (e: DriveFfiException) {
+        throw e.asGatewayException()
+    }
+
     private fun DriveFfiException.asGatewayException(): EngineException = when (this) {
         is DriveFfiException.Drive -> EngineException(UiError(code.toString().toUiErrorCode(), retryAfterSecs))
         is DriveFfiException.Panic -> EngineException(UiError(ErrorCode.Internal))
@@ -183,6 +214,20 @@ class UniFFIEngineGateway(
         "NOTIMPLEMENTED" -> ErrorCode.NotImplemented
         "UNSUPPORTED" -> ErrorCode.Unsupported
         else -> ErrorCode.Internal
+    }
+
+    private fun FfiEngineEvent.toUiEvent(): EngineEvent? = when (this) {
+        is FfiEngineEvent.AuthStateChanged -> EngineEvent.AuthProgress(
+            when (state) {
+                FfiAuthState.LOGGED_OUT -> AuthProgressState.LoggedOut
+                FfiAuthState.AWAITING_CODE -> AuthProgressState.AwaitingCode
+                FfiAuthState.AWAITING_PASSWORD -> AuthProgressState.AwaitingPassword
+                FfiAuthState.AWAITING_QR -> AuthProgressState.AwaitingQr
+                FfiAuthState.AUTHORIZED -> AuthProgressState.Authorized
+            },
+        )
+        is FfiEngineEvent.AccountChanged -> EngineEvent.AccountsChanged
+        else -> null
     }
 
     internal fun FfiChannelInfo.toUiChannel() = Channel(
@@ -220,6 +265,10 @@ class UniFFIEngineGateway(
         private const val MAX_DEVICE_NAME = 128
         private const val OK = "ok"
         private val LIVE_FUNCTIONS = setOf(
+            Fn.SET_API,
+            Fn.START_PHONE,
+            Fn.SUBMIT_CODE,
+            Fn.SUBMIT_PASSWORD,
             Fn.SET_BOT_RATE,
             Fn.CREATE_CHANNEL,
             Fn.SET_PRIMARY,

@@ -3,24 +3,24 @@
 Diperbarui: 2026-12-22. Pemilik: AGENT-UI. Kontrak: `core-ready-v1.0.0`.
 
 Status memakai istilah §28.2. `CI VERIFIED` pada layar berarti status dan logikanya lolos CI; label gateway langsung menyebut operasi engine mana yang benar-benar terhubung. Ini bukan bukti koneksi Telegram atau uji perangkat fisik.
-Gateway Android dan Windows mulai menghubungkan operasi lokal channel dan baca/tulis laju bot. Operasi jaringan/Telegram yang belum tersedia tetap dinonaktifkan, dan record channel baru hanya disimpan lokal sampai sinkronisasi transport diterapkan.
+Perubahan adapter Android dan Windows di branch ini memetakan penyimpanan API credentials serta method phone/code/2FA yang ada di FFI/core. Kecocokan binding dan build belum diverifikasi oleh CI pada perubahan ini; auth tetap eksperimental dan hanya pernah diuji oleh core dengan mock, bukan Telegram live. Jangan masukkan kredensial atau akun nyata. Operasi transfer jaringan tetap tidak tersedia, dan record channel baru hanya disimpan lokal.
 
 ## Gerbang penerimaan UI v1.0.0
 
-Status pada 2026-12-22: **BLOCKED — belum ada validasi perangkat fisik atau aksesibilitas**. Tag `core-ready-v1.0.0` tersedia; tag `ui-android-ready-v1.0.0` dan `ui-windows-ready-v1.0.0` belum dibuat. CI hijau membuktikan build/test otomatis saja, bukan kesiapan UI pada perangkat nyata.
+Status pada 2026-12-22: **BELUM DIVERIFIKASI**. Pengujian perangkat fisik dilewati sesuai instruksi pengguna; status `PHYSICAL DEVICE VERIFIED` tetap tidak diberikan. Tag `core-ready-v1.0.0` tersedia; tag `ui-android-ready-v1.0.0` dan `ui-windows-ready-v1.0.0` belum dibuat. CI hijau membuktikan build/test otomatis saja, bukan kesiapan UI pada perangkat nyata.
 
 | Pemeriksaan | Status | Bukti / tindak lanjut |
 |---|---|---|
 | CI integrasi UI pada head PR #41 | LULUS | Android, Android arm64 16 KB, Rust, Windows, dan `windows-core-check` lulus pada `55eb845`. |
 | Screenshot Android dan Windows dari CI | BELUM DITINJAU | Artifact dibuat; unduhan untuk inspeksi dari runner ini gagal dengan EOF. Tinjau artifact pada run PR #41 sebelum sign-off visual. |
-| Android fisik (arm64, Android 8.0+) | BELUM DIJALANKAN | Catat model, versi OS, build/commit, hasil alur channel/bot lokal, lifecycle, dan bukti. |
-| Windows fisik (Windows 10/11 x64) | BELUM DIJALANKAN | Catat model, versi OS, build/commit, portable startup, alur channel/bot lokal, dan bukti. |
-| TalkBack dan Narrator | BELUM DIJALANKAN | Periksa nama kontrol, urutan fokus, status dinamis, skala teks, keyboard, dan tidak adanya aksi palsu. |
-| Kesiapan Telegram live | TIDAK TERMASUK | Jangan gunakan kredensial nyata atau klaim auth, upload/download, scan, dan sync; adapter UI belum mengeksposnya dan live/soak test belum dilakukan. |
+| Android fisik (arm64, Android 8.0+) | DILEWATI ATAS INSTRUKSI PENGGUNA | Tidak berstatus `PHYSICAL DEVICE VERIFIED`; CI tetap satu-satunya bukti build Android. |
+| Windows fisik (Windows 10/11 x64) | DILEWATI ATAS INSTRUKSI PENGGUNA | Tidak berstatus `PHYSICAL DEVICE VERIFIED`; CI tetap satu-satunya bukti build Windows. |
+| TalkBack dan Narrator | DILEWATI ATAS INSTRUKSI PENGGUNA | Belum diverifikasi secara manual; jangan membuat klaim kesiapan aksesibilitas. |
+| Kesiapan Telegram live | BELUM DIVERIFIKASI | UI mengekspos API setup dan phone/code/2FA, tetapi jalurnya hanya diuji dengan mock, bukan Telegram live/soak. Jangan gunakan akun nyata atau klaim auth/sync siap produksi. |
 
-### Form bukti manual sebelum tag UI
+### Form bukti perangkat (bila pengujian dijalankan kembali)
 
-Untuk setiap perangkat, simpan: platform/model, versi OS, commit aplikasi, versi APK/ZIP, tester dan tanggal; hasil lulus/gagal per alur; hasil TalkBack/Narrator; serta lokasi screenshot/log yang telah disamarkan. Uji hanya fungsi yang memang terhubung: daftar channel/bot, buat record channel lokal, primary/rollover, dan batas laju bot. Pastikan operasi Telegram yang belum tersedia tetap tidak aktif dan tidak mengirim request jaringan. Jangan tandai `PHYSICAL DEVICE VERIFIED` atau buat tag UI tanpa bukti ini.
+Instruksi pengguna saat ini melewati pengujian perangkat fisik; daftar ini tidak dijalankan pada pekerjaan sekarang. Bila pengujian diaktifkan kembali, simpan platform/model, versi OS, commit aplikasi, versi APK/ZIP, tester dan tanggal; hasil per alur; hasil TalkBack/Narrator; serta lokasi screenshot/log yang telah disamarkan. Jangan tandai `PHYSICAL DEVICE VERIFIED` tanpa bukti manual. Tag kesiapan UI tetap memerlukan CI, peninjauan artifact, serta keputusan penerimaan rilis yang terdokumentasi.
 
 ## Sumber inspirasi
 
@@ -38,8 +38,8 @@ Referensi hanya dipelajari. Tidak ada kode, teks, atau aset yang disalin.
 
 | Fitur | Android | Windows | Kontrak engine | Terhubung |
 |---|---|---|---|---|
-| 14.1 Onboarding dan API Setup | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
-| 14.2 Auth Wizard | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
+| 14.1 Onboarding dan API Setup | Perubahan memetakan adapter; belum di-build/CI | Perubahan memetakan adapter; belum di-build/CI | `set_api_credentials` tersedia, kredensial belum diuji ke Telegram | Belum diverifikasi |
+| 14.2 Auth Wizard | Perubahan memetakan phone/code/2FA; mock-only; belum di-build/CI | Perubahan memetakan phone/code/2FA; mock-only; belum di-build/CI | Phone/code/2FA tersedia; QR/resend/cancel dan live test belum ada | Belum diverifikasi |
 | 14.3 Home / Drive Browser | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
 | 14.4 Selection Mode dan File Detail | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
 | 14.5 Unified Transfers dan Downloader | CI VERIFIED (preview) | CI VERIFIED (preview) | Ada, belum diimplementasikan | Belum |
@@ -70,9 +70,9 @@ Alur data sama di kedua platform: layar mengirim `Command` atau `Query`, gateway
 
 Setiap `ErrorCode` memiliki kalimat sendiri dalam EN dan ID. `FloodWait` dan `RateLimited` membawa hitung mundur. Bila event terlewat, UI membaca ulang `list_transfers` dan folder.
 
-## Kesenjangan kontrak
+## Handoff UI → core (riwayat)
 
-Handoff berlabel `handoff:ui-to-core`:
+Issue handoff berikut sudah ditutup; penutupannya tidak menyiratkan seluruh layar UI telah terhubung atau siap dipakai live:
 
 - [#7](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/7): ekspor fungsi engine lewat UniFFI (Android).
 - [#8](https://github.com/akunaiku2-ux/PROYEK-TEL-RUS/issues/8): kunci database dari DPAPI (Windows).
@@ -124,13 +124,13 @@ Pembukaan pertama; kemudian dari Tambah akun.
 `api_id` bilangan positif; `api_hash` 32 karakter heksadesimal. UI hanya menyatakan format benar, bukan kredensial sah.
 
 ### Engine Contract
-- API: `set_api_credentials`
+- API: `set_api_credentials` melalui UniFFI Android dan `drive-core` langsung pada Windows.
 - Event: —
 - Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
-- Status kontrak: Tercantum di v0.1.0, belum diimplementasikan engine.
+- Status: method tersedia di core; adapter produksi kini memetakan penyimpanan credential ke DB terenkripsi. Belum diverifikasi dengan login Telegram live.
 
 ### Keamanan
-Hash bertipe `Secret`: tersembunyi, tidak masuk log.
+`api_hash` dikirim sebagai `Secret` dari UI, disimpan pada DB terenkripsi, tidak dibaca kembali atau ditulis ke log. Gunakan hanya nilai uji; alur login belum diuji dengan Telegram live.
 
 ### Aksesibilitas
 Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard.
@@ -138,16 +138,17 @@ Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); d
 ### Test
 - Unit dan state: Validasi input (keduanya), redaksi secret, tangkapan layar.
 - UI: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
-- Failure path: mode tanpa engine digambar dan diperiksa.
+- Pemeriksaan CI untuk perubahan ini belum dijalankan; validasi kredensial ke Telegram live juga belum dilakukan.
 
 ### Acceptance Criteria
 - [x] Layar dan statusnya tergambar dalam EN dan ID.
 - [x] Kontrol tanpa fungsi engine nonaktif dan dijelaskan.
-- [ ] Bekerja dengan engine nyata.
-- [ ] Diuji pada perangkat fisik.
+- [ ] Pemetaan `set_api_credentials` lulus build/test adapter pada Windows dan Android (belum dijalankan).
+- [ ] Kredensial diverifikasi terhadap Telegram live.
+- [ ] Diuji pada perangkat fisik (dilewati atas instruksi pengguna).
 
 ### Known Limitations
-Engine belum menyediakan `set_api_credentials`.
+Penyimpanan credential tidak membuktikan `api_id`/`api_hash` valid; jangan gunakan credential atau akun nyata sebelum live test.
 
 ## [14.2] Auth Wizard
 
@@ -162,15 +163,13 @@ Masuk ke Telegram dengan nomor telepon atau QR.
 Setelah API Setup, atau Tambah akun.
 
 ### Komponen
-- Langkah telepon, kode, kata sandi 2FA
-- QR dengan masa berlaku
-- Hitung mundur kirim ulang
+- Langkah telepon, kode, kata sandi 2FA dengan peringatan bahwa jalur ini hanya diuji terhadap mock.
+- QR, kirim ulang, dan pembatalan belum diekspos oleh kontrak FFI/core yang dipakai adapter produksi; kontrolnya tidak ditampilkan.
 
 ### Aksi
-- Kirim kode
-- Kirim ulang
-- Beralih ke QR
-- Batalkan
+- Simpan API credentials terenkripsi.
+- Kirim telepon, kirim kode, dan kirim kata sandi 2FA melalui method core yang tersedia.
+- Kirim ulang, QR, dan batalkan tetap tidak tersedia dan tidak aktif.
 
 ### State
 - Loading: Tombol langkah aktif terkunci.
@@ -183,34 +182,36 @@ Setelah API Setup, atau Tambah akun.
 - FloodWait/Cooldown: Tombol terkunci sampai waktu dari engine.
 
 ### Validasi
-Nomor E.164. Kirim ulang hanya setelah batas engine. Aksi IME `Done` mengirim langkah aktif hanya saat input valid, batas retry sudah lewat, dan fungsi engine untuk langkah itu tersedia; perilakunya sama dengan tombol utama.
+Nomor E.164, kode numerik 5–6 digit, dan kata sandi 2FA tidak kosong. Aksi IME `Done` mengirim hanya saat input valid dan method tersedia. Tidak ada timer/klaim kirim ulang karena endpoint resend tidak tersedia.
 
 ### Engine Contract
-- API: `start_phone_login`, `submit_login_code`, `resend_login_code`, `submit_2fa_password`, `start_qr_login`, `poll_qr_login`, `cancel_auth`
-- Event: `AuthStateChanged`, `AccountChanged`
-- Error: dipetakan lewat `ErrorCode`; `NotImplemented` tampil sebagai belum tersedia.
-- Status kontrak: Tercantum di v0.1.0, belum diimplementasikan engine.
+- API: `set_api_credentials`, `start_phone_login`, `submit_login_code`, `submit_2fa_password`.
+- Event: `AuthStateChanged` dan `AccountChanged`; event menentukan transisi menunggu kata sandi/authorized.
+- Error: dipetakan lewat `ErrorCode`; `AuthPassword` pada submit kode diperlakukan sebagai transisi 2FA, bukan kegagalan; error lain tetap ditampilkan.
+- Belum diekspos oleh adapter: `resend_login_code`, `start_qr_login`, `poll_qr_login`, `cancel_auth`.
+- Status: jalur dipetakan ke metode core di Android/Windows; uji otomatis CORE memakai mock. Tidak ada live/soak test Telegram.
 
 ### Keamanan
-Nomor, kode dan kata sandi tidak dicatat di log dan tidak disimpan.
+Peringatan EN/ID melarang memasukkan kredensial/akun nyata selama belum ada live test. Nomor, kode dan kata sandi tidak masuk log; nomor hanya ditampilkan tersamarkan. `api_hash` disimpan terenkripsi dan tidak dibaca kembali. Jangan memasukkan nilai nyata pada build ini.
 
 ### Aksesibilitas
-Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard. Kesalahan validasi pada kolom autentikasi tersedia sebagai teks pendamping sekaligus properti error semantik untuk pembaca layar. Pengiriman kode dan kedaluwarsa QR diumumkan sebagai live region sopan; fokus input berpindah ke kolom kode atau kata sandi ketika langkah tersebut muncul.
+Setiap kontrol bernama dan minimal 48 dp di Android (diperiksa `ScreensTest`); di Windows kontrol memakai nama AccessKit dan urutan fokus keyboard. Kesalahan validasi pada kolom autentikasi tersedia sebagai teks pendamping sekaligus properti error semantik untuk pembaca layar. Fokus input berpindah ke kolom kode atau kata sandi ketika langkah tersebut muncul. Pengujian TalkBack/Narrator manual dilewati atas instruksi pengguna.
 
 ### Test
-- Unit dan state: Transisi login, hitung mundur OTP, 2FA salah, QR kedaluwarsa (keduanya).
-- UI Android: `ScreensTest` memverifikasi aksi IME `Done` mengirim telepon, kode, dan kata sandi melalui alur autentikasi, memindahkan fokus ke kolom kode/kata sandi, tidak mengirim saat fungsi engine belum tersedia, mengosongkan kata sandi setelah dikirim, mengekspos kesalahan validasi telepon/kode lewat semantik aksesibilitas, serta menguji live region sopan untuk pemberitahuan kode dan kedaluwarsa QR.
-- UI umum: `ScreensTest` (4 tampilan) dan `ui/tests.rs` (dua bahasa, tema, ukuran terkecil).
-- Failure path: mode tanpa engine digambar dan diperiksa.
+- Unit/state: transisi phone/code/2FA, masking nomor, error flood wait, dan event state engine.
+- UI Android: `ScreensTest` menguji alur preview, aksi IME, fokus, validasi aksesibilitas, dan QR preview; CI compile menguji binding UniFFI produksi.
+- UI Windows: reducer dan gateway menguji pemetaan event serta bahwa hanya method auth yang tersedia yang diiklankan.
+- Preview tetap memakai mock; belum ada test auth terhadap akun Telegram nyata.
 
 ### Acceptance Criteria
 - [x] Layar dan statusnya tergambar dalam EN dan ID.
 - [x] Kontrol tanpa fungsi engine nonaktif dan dijelaskan.
-- [ ] Bekerja dengan engine nyata.
-- [ ] Diuji pada perangkat fisik.
+- [ ] Pemetaan API phone/code/2FA lulus build/test adapter Windows dan Android (belum dijalankan).
+- [ ] Login berhasil dengan Telegram live; tidak diklaim sampai live/soak test selesai.
+- [ ] Diuji pada perangkat fisik (dilewati atas instruksi pengguna).
 
 ### Known Limitations
-Pemilihan channel dilakukan di layar Channel. Login nyata belum pernah diuji.
+Resend, QR, dan cancel belum tersedia. Phone auth hanya diuji oleh CORE terhadap mock; jangan masukkan kredensial atau nomor nyata. Login sukses belum dapat memulai upload, download, atau sync karena adapter transfer belum terhubung.
 
 ## [14.3] Home / Drive Browser
 

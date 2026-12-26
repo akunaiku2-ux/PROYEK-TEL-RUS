@@ -111,6 +111,7 @@
     <string name="setup_saved">Akses API tersimpan</string>
     <string name="setup_security">Hash disimpan terenkripsi, tidak pernah ditampilkan lagi, dan tidak ditulis ke log.</string>
     <string name="auth_title">Masuk ke Telegram</string>
+    <string name="auth_mock_only">Masuk dengan telepon masih eksperimental dan baru diuji dengan server tiruan. Jangan masukkan credential API, nomor telepon, kode, atau kata sandi nyata.</string>
     <string name="auth_phone">Nomor telepon</string>
     <string name="auth_phone_help">Sertakan kode negara, misalnya +62.</string>
     <string name="auth_send_code">Kirim kode</string>

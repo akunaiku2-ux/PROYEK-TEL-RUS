@@ -410,7 +410,10 @@ sealed interface EngineEvent {
     data object EncryptionChanged : EngineEvent
     data class QuotaWarning(val channel: String, val quota: AdminQuota) : EngineEvent
     data class CacheCleared(val freed: Long) : EngineEvent
+    data class AuthProgress(val state: AuthProgressState) : EngineEvent
 
     /** Events were dropped, so state must be read again. */
     data object Missed : EngineEvent
 }
+
+enum class AuthProgressState { LoggedOut, AwaitingCode, AwaitingPassword, AwaitingQr, Authorized }

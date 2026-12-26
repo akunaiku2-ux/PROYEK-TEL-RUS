@@ -112,6 +112,7 @@
     <string name="setup_saved">API access saved</string>
     <string name="setup_security">The hash is stored encrypted and is never shown again or written to logs.</string>
     <string name="auth_title">Sign in to Telegram</string>
+    <string name="auth_mock_only">Phone sign-in is experimental and only mock-server tested. Do not enter real API credentials, phone numbers, codes, or passwords.</string>
     <string name="auth_phone">Phone number</string>
     <string name="auth_phone_help">Include the country code, for example +62.</string>
     <string name="auth_send_code">Send code</string>

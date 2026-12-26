@@ -122,6 +122,7 @@ setup_saved | API access saved | Akses API tersimpan
 setup_security | The hash is stored encrypted and is never shown again or written to logs. | Hash disimpan terenkripsi, tidak pernah ditampilkan lagi, dan tidak ditulis ke log.
 # auth
 auth_title | Sign in to Telegram | Masuk ke Telegram
+auth_mock_only | Phone sign-in is experimental and only mock-server tested. Do not enter real API credentials, phone numbers, codes, or passwords. | Masuk dengan telepon masih eksperimental dan baru diuji dengan server tiruan. Jangan masukkan credential API, nomor telepon, kode, atau kata sandi nyata.
 auth_phone | Phone number | Nomor telepon
 auth_phone_help | Include the country code, for example +62. | Sertakan kode negara, misalnya +62.
 auth_send_code | Send code | Kirim kode
