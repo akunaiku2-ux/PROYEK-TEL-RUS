@@ -22,6 +22,7 @@ const AUTH_SEND_CODE: u32 = 0xa677_244f;
 const AUTH_SIGN_IN: u32 = 0x8d52_a951;
 const AUTH_RESEND_CODE: u32 = 0xcae4_7523;
 const AUTH_CANCEL_CODE: u32 = 0x1f04_0578;
+const AUTH_LOG_OUT: u32 = 0x3e72_ba19;
 const AUTH_CHECK_PASSWORD: u32 = 0xd18b_4d16;
 const ACCOUNT_GET_PASSWORD: u32 = 0x548a_30f5;
 const AUTH_EXPORT_LOGIN_TOKEN: u32 = 0xb7e0_85fe;
@@ -171,6 +172,14 @@ pub fn auth_check_password_body(srp_id: i64, a: &[u8], m1: &[u8]) -> Result<Vec<
     w.write_u64(srp_id as u64).map_err(tl_err)?;
     w.write_bytes(a).map_err(tl_err)?;
     w.write_bytes(m1).map_err(tl_err)?;
+    Ok(w.into_vec())
+}
+
+/// `auth.logOut` (akhiri sesi server; hasil `auth.LoggedOut` diabaikan
+/// pemanggil — cukup tahu RPC selesai).
+pub fn auth_log_out_body() -> Result<Vec<u8>, ClientError> {
+    let mut w = Writer::new();
+    w.write_u32(AUTH_LOG_OUT).map_err(tl_err)?;
     Ok(w.into_vec())
 }
 

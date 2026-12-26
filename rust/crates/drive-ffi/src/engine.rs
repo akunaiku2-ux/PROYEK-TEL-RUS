@@ -498,6 +498,36 @@ impl EngineHandle {
             }),
         }
     }
+
+    pub async fn resend_login_code(&self) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.resend_login_code().await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn cancel_auth(&self) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.cancel_auth().await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
+
+    pub async fn logout_account(&self, confirm: bool) -> Result<(), DriveFfiException> {
+        let fut = async { ffi(self.engine.logout_account(confirm).await) };
+        match AssertUnwindSafe(fut).catch_unwind().await {
+            Ok(result) => result,
+            Err(payload) => Err(DriveFfiException::Panic {
+                detail: panic_message(payload),
+            }),
+        }
+    }
 }
 
 #[cfg(test)]

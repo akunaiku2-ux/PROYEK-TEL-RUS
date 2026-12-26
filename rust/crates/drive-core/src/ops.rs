@@ -1380,6 +1380,102 @@ impl DriveEngine {
         Ok(())
     }
 
+    /// Kirim ulang kode login (`auth.resendCode`) — hash di runtime
+    /// diperbarui ke hash baru dari server.
+    pub async fn resend_login_code(&self) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        let (phone, phone_code_hash) = {
+            let auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            match (&auth.phone, &auth.phone_code_hash) {
+                (Some(p), Some(h)) => (p.clone(), h.clone()),
+                _ => return Err(DriveError::AuthRequired),
+            }
+        };
+        let driver = self.ensure_transport().await?;
+        let body = mtproto_client::rpc::auth_resend_code_body(&phone, &phone_code_hash)
+            .map_err(Self::map_client_error)?;
+        let resp = driver.call(body).await.map_err(Self::map_client_error)?;
+        match mtproto_client::rpc::parse_sent_code(&resp).map_err(Self::map_client_error)? {
+            mtproto_client::rpc::SentCodeParsed::Code(data) => {
+                let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+                auth.phone_code_hash = Some(data.phone_code_hash);
+            }
+            mtproto_client::rpc::SentCodeParsed::Success { .. } => {
+                self.persist_session(&driver).await?;
+                self.set_auth_state(AuthState::Authorized);
+            }
+        }
+        Ok(())
+    }
+
+    /// Batalkan alur login berjalan: state sementara dibersihkan;
+    /// `auth.cancelCode` dikirim best-effort bila transport sudah hidup.
+    pub async fn cancel_auth(&self) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        let (phone, phone_code_hash, driver) = {
+            let auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            let driver = self
+                .transport
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .clone();
+            (
+                auth.phone.clone(),
+                auth.phone_code_hash.clone(),
+                driver,
+            )
+        };
+        if let (Some(phone), Some(hash), Some(driver)) = (phone, phone_code_hash, driver) {
+            if let Ok(body) = mtproto_client::rpc::auth_cancel_code_body(&phone, &hash) {
+                let _ = driver.call(body).await;
+            }
+        }
+        {
+            let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            auth.phone = None;
+            auth.phone_code_hash = None;
+            auth.qr_handle_id = None;
+            auth.qr_token = None;
+            auth.qr_expires_at = None;
+        }
+        self.set_auth_state(AuthState::LoggedOut);
+        Ok(())
+    }
+
+    /// Logout akun: `auth.logOut` best-effort (bila transport hidup),
+    /// transport dilepas, semua sesi tersimpan dihapus. Wajib confirm.
+    pub async fn logout_account(&self, confirm: bool) -> Result<(), DriveError> {
+        self.ensure_running()?;
+        if !confirm {
+            return Err(DriveError::InvalidArgument {
+                field: "confirm".to_string(),
+                reason: "logout wajib confirm=true".to_string(),
+            });
+        }
+        let driver = self
+            .transport
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone();
+        if let Some(driver) = driver {
+            if let Ok(body) = mtproto_client::rpc::auth_log_out_body() {
+                let _ = driver.call(body).await;
+            }
+        }
+        *self.transport.lock().unwrap_or_else(|p| p.into_inner()) = None;
+        self.with_db(|db| db.delete_all_user_sessions().map_err(db_msg))?;
+        {
+            let mut auth = self.auth.lock().unwrap_or_else(|p| p.into_inner());
+            auth.phone = None;
+            auth.phone_code_hash = None;
+            auth.qr_handle_id = None;
+            auth.qr_token = None;
+            auth.qr_expires_at = None;
+        }
+        self.set_auth_state(AuthState::LoggedOut);
+        Ok(())
+    }
+
     /// Mulai login QR: `auth.exportLoginToken` → handle berisi URL
     /// (`tg://login?token=...`) untuk dirender UI sebagai QR.
     pub async fn start_qr_login(&self) -> Result<QrLoginHandle, DriveError> {

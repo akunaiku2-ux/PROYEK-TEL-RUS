@@ -93,6 +93,13 @@ impl Db {
         }))
     }
 
+    /// Hapus semua sesi user (logout akun — semua DC sekaligus).
+    pub fn delete_all_user_sessions(&mut self) -> Result<(), DbError> {
+        self.conn()
+            .execute("DELETE FROM sessions WHERE owner_kind = 'user'", [])?;
+        Ok(())
+    }
+
     /// Hapus sesi user untuk satu DC (mis. setelah `logOut`/sesi ditolak).
     pub fn delete_session(&mut self, dc_id: i32) -> Result<(), DbError> {
         self.conn().execute(
